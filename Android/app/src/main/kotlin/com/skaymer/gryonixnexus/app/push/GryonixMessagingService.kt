@@ -40,7 +40,19 @@ class GryonixMessagingService : FirebaseMessagingService() {
         }
         val title = message.data["title"] ?: return
         val body = message.data["body"].orEmpty()
+        recordEvent(message, title, body, data)
         show(this, title, body, (title + body).hashCode(), AlertAction.verbs(kind), gnx, kind)
+    }
+
+    /** Copies the alert into the events list */
+    private fun recordEvent(message: RemoteMessage, title: String, body: String, data: kotlinx.serialization.json.JsonObject?) {
+        val app = application as? com.skaymer.gryonixnexus.app.GryonixApplication ?: return
+        val serverID = com.skaymer.gryonixnexus.app.notify.AlertDestination.from(data) {
+            com.skaymer.gryonixnexus.app.notify.RelayServers.target(app.store, it)?.first
+        }?.deploymentID
+        val server = serverID?.let { id -> app.fleet.deployments.value.firstOrNull { it.id == id }?.name }.orEmpty()
+        val id = message.messageId ?: "$title|$body|${message.sentTime}"
+        app.events.recordNotification(id, title, body, serverID, server, message.sentTime.takeIf { it > 0 } ?: System.currentTimeMillis())
     }
 
     override fun onNewToken(token: String) {

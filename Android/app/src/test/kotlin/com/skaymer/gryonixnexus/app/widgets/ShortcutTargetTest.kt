@@ -41,8 +41,9 @@ class ShortcutTargetTest {
 
     @Test
     fun theTileIsLitOnlyWhenEveryServiceIsWell() {
-        val well = FleetSnapshot(servers = listOf(servers[0].copy(services = FleetSnapshot.ServicesSummary(3, 0, 1))))
-        val sick = FleetSnapshot(servers = listOf(servers[0].copy(services = FleetSnapshot.ServicesSummary(3, 2, 1))))
+        val now = System.currentTimeMillis()
+        val well = FleetSnapshot(servers = listOf(servers[0].copy(services = FleetSnapshot.ServicesSummary(3, 0, now))))
+        val sick = FleetSnapshot(servers = listOf(servers[0].copy(services = FleetSnapshot.ServicesSummary(3, 2, now))))
         assertTrue(ServerTileModel.of(well).active)
         assertFalse(ServerTileModel.of(sick).active)
         assertEquals(2, ServerTileModel.of(sick).attention)

@@ -1,11 +1,14 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupDatabase
 import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -30,6 +33,8 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class ImmichService : ManagedService {
     override val id = ServiceID.IMMICH
     override val displayName = "Immich"
+    override val adminPath: String? = "/admin"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Immich", "1613945652", null, "app.alextran.immich"))
     override val systemImage = "photo.on.rectangle.angled"
     override val category = ServiceCategory.PHOTOS
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -63,7 +68,7 @@ class ImmichService : ManagedService {
                   DB_PASSWORD: ${SH}{DB_PASSWORD}
                   DB_DATABASE_NAME: immich
                   REDIS_HOSTNAME: redis
-                  IMMICH_SERVER_URL: https://${hostname(context)}
+                  IMMICH_SERVER_URL: https://${hostname(context)}@ENV@
                 volumes:
                   - $path/library:/usr/src/app/upload
                   - /etc/localtime:/etc/localtime:ro
@@ -86,7 +91,7 @@ class ImmichService : ManagedService {
                   POSTGRES_DB: immich
                 volumes:
                   - $path/postgres:/var/lib/postgresql/data
-            """.trimIndent(),
+            """.trimIndent().embedding("ENV" to AppSettingEnvLines.immich(context.settings)),
             envTemplate = """
             DB_PASSWORD=__RANDOM__
             """.trimIndent()

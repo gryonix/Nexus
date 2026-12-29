@@ -8,8 +8,6 @@ public enum TVLinkService {
     public static let awakeKey = "at"
     public static let awakeInterval: TimeInterval = 60
     public static let awakeFreshness: TimeInterval = 180
-    public static let linkScheme = "gryonixnexus"
-    public static let linkHost = "tv"
 }
 
 /// Length-prefixed frames

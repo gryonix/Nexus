@@ -59,6 +59,33 @@ class AddServiceViewModelTests {
         persist = { saved += it },
     )
 
+    // ------------------------------------------------------- Changing a setting
+
+    /** The new value shows at once, before the install ends */
+    @Test
+    fun `a changed setting is kept at once and put back when the install fails`() = runTest {
+        val recorder = Recorder().apply { failOn = ServiceID.NEXTCLOUD }
+        val saved = mutableListOf<Deployment>()
+        val model = model(CoroutineScope(StandardTestDispatcher(testScheduler)), recorder, saved)
+        val before = server()
+        val changed = before.copy(name = "changed")
+        model.reapply(changed, ServiceRegistry.service(ServiceID.NEXTCLOUD)!!, revertTo = before)
+        assertEquals(listOf(changed), saved)
+        runCurrent()
+        assertEquals(listOf(changed, before), saved)
+    }
+
+    @Test
+    fun `a changed setting stays when the install succeeds`() = runTest {
+        val saved = mutableListOf<Deployment>()
+        val model = model(CoroutineScope(StandardTestDispatcher(testScheduler)), saved = saved)
+        val before = server()
+        val changed = before.copy(name = "changed")
+        model.reapply(changed, ServiceRegistry.service(ServiceID.NEXTCLOUD)!!, revertTo = before)
+        runCurrent()
+        assertEquals(changed, saved.last())
+    }
+
     // ------------------------------------------------------- Who may offer
 
     @Test

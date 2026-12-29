@@ -4,6 +4,7 @@ import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -28,6 +29,8 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class HomeAssistantService : ManagedService {
     override val id = ServiceID.HOME_ASSISTANT
     override val displayName = "Home Assistant"
+    override val adminPath: String? = "/config"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Home Assistant", "1099568401", "homeassistant", "io.homeassistant.companion.android"))
     override val systemImage = "house"
     override val category = ServiceCategory.SMART_HOME
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)

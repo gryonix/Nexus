@@ -111,6 +111,23 @@ data class AccessAccount(
             updatedBy = entry.updated_by,
         )
 
+        /** Local credentials that no install report accounts for */
+        fun orphans(overrides: Map<String, AccessCredential>, known: Set<String>): List<AccessAccount> =
+            overrides.entries.sortedBy { it.key }.mapNotNull { (key, credential) ->
+                if (key in known || '|' !in key) return@mapNotNull null
+                val host = key.substringBefore('|')
+                val title = key.substringAfter('|')
+                AccessAccount(
+                    host = host, title = title, website = null,
+                    reportLogin = "", reportPassword = "", reportToken = "",
+                    login = credential.login.orEmpty(),
+                    password = credential.password.orEmpty(),
+                    token = credential.token.orEmpty(),
+                    hasToken = !credential.token.isNullOrEmpty(),
+                    isVaultwarden = false,
+                )
+            }
+
         fun cards(
             host: String,
             sections: List<InstallReportParser.Section>,

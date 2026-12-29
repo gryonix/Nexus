@@ -1,9 +1,12 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -27,6 +30,8 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class JellyfinService : ManagedService {
     override val id = ServiceID.JELLYFIN
     override val displayName = "Jellyfin"
+    override val adminPath: String? = "/web/#/dashboard"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Jellyfin", "1480192618", null, "org.jellyfin.mobile"))
     override val systemImage = "play.rectangle"
     override val category = ServiceCategory.MEDIA
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -55,7 +60,7 @@ class JellyfinService : ManagedService {
                 restart: unless-stopped
                 environment:
                   # Jellyfin builds absolute URLs for clients from this.
-                  JELLYFIN_PublishedServerUrl: "https://${hostname(context)}"
+                  JELLYFIN_PublishedServerUrl: "@URL@"
                 volumes:
                   - $path/config:/config
                   - $path/cache:/cache
@@ -64,7 +69,7 @@ class JellyfinService : ManagedService {
                   - $media:/media:ro
                 ports:
                   - "127.0.0.1:$WEB_UI_PORT:8096"
-            """.trimIndent(),
+            """.trimIndent().embedding("URL" to AppSettingEnvLines.jellyfinUrl(context.settings, hostname(context))),
             envTemplate = null
         )
     }

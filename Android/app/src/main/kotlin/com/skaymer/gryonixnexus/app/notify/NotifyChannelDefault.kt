@@ -52,7 +52,7 @@ data class NotifyChannelDefault(
                 ?: NotifyViewModel.randomTopic().also { store.setString(NTFY_TOPIC, it) }
             return NotifyChannelDefault(
                 channel = channel(store.string(CHANNEL)),
-                relayUrl = store.string(RELAY_URL)?.trim()?.ifEmpty { null } ?: NotifyViewModel.DEFAULT_RELAY_URL,
+                relayUrl = store.string(RELAY_URL)?.trim()?.ifEmpty { null }?.let(NotifyViewModel::currentRelay) ?: NotifyViewModel.DEFAULT_RELAY_URL,
                 ntfyUrl = store.string(NTFY_URL)?.trim()?.ifEmpty { null } ?: "https://ntfy.sh",
                 ntfyTopic = topic,
             )
@@ -70,10 +70,9 @@ data class NotifyChannelDefault(
             return own
         }
 
-        /** The public relay, on any port */
         fun isOurRelay(settings: NotifySettings): Boolean =
             settings.channel == NotifyChannel.NOTIFY_CHANNEL_RELAY &&
-                host(settings.relay_url) == host(NotifyViewModel.DEFAULT_RELAY_URL)
+                host(NotifyViewModel.currentRelay(settings.relay_url)) == host(NotifyViewModel.DEFAULT_RELAY_URL)
 
         private fun host(url: String): String? = runCatching { URI(url).host }.getOrNull()
 

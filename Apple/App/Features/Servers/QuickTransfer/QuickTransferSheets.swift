@@ -19,18 +19,18 @@ struct QuickTransferSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $choosing, onDismiss: sendChosen) {
+            .paneSheet(isPresented: $choosing, onDismiss: sendChosen) {
                 ServerMultiExportView(deployments: viewModel.deployments, onExport: { picked in
                     chosen = picked
                     choosing = false
                 }, title: "Send by QR code", actionTitle: "Next")
             }
-            .sheet(item: $sending) { target in
+            .paneSheet(item: $sending) { target in
                 QuickTransferSendView(model: QuickTransferSendModel(deployments: target.deployments) { deployment in
                     await viewModel.transferText(for: deployment)
                 })
             }
-            .sheet(isPresented: $receiving, onDismiss: { transfer.askNextReplacement() }) {
+            .paneSheet(isPresented: $receiving, onDismiss: { transfer.askNextReplacement() }) {
                 QuickTransferReceiveView(model: QuickTransferReceiveModel { transfers in
                     transfer.offer(transfers, into: viewModel)
                 })

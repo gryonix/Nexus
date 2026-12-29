@@ -1,6 +1,7 @@
 import Foundation
 import ServerControl
 import ServiceCatalog
+import VPNTunnel
 
 @MainActor
 final class ServerListViewModel: ObservableObject {
@@ -22,8 +23,8 @@ final class ServerListViewModel: ObservableObject {
     func load() {
         #if DEBUG
         if let demo = DemoDeployments.fromEnvironment() {
-            deployments = demo
-            errorMessage = nil
+            if deployments != demo { deployments = demo }
+            if errorMessage != nil { errorMessage = nil }
             return
         }
         #endif
@@ -32,9 +33,9 @@ final class ServerListViewModel: ObservableObject {
             if let migrated = LegacyDashboardMigrator.migrateIfNeeded(store: store) {
                 loaded.append(migrated)
             }
-            deployments = loaded
-            applyDemoRule()
-            errorMessage = nil
+            show(loaded)
+            if errorMessage != nil { errorMessage = nil }
+            forgetRemovedServersInWidgets()
         } catch {
             errorMessage = UIL10n.string("Failed to load the server list: %@", error.localizedDescription)
         }
@@ -176,6 +177,7 @@ final class ServerListViewModel: ObservableObject {
         do {
             try DeploymentEraser.removeEntry(deployment, store: store)
             DemoServer.forget(installed: deployment.id)
+            DashboardModels.shared.forget(deployment.id)
             deployments.removeAll { $0.id == deployment.id }
             applyDemoRule()
             errorMessage = nil
@@ -190,14 +192,28 @@ final class ServerListViewModel: ObservableObject {
         }
     }
 
-    private func applyDemoRule() {
-        DemoServer.releaseReal(deployments)
-        let real = deployments.filter { !DemoServer.isDemo($0) }
-        guard real.isEmpty || !LicenseStore.isUnlocked, DemoServer.isEnabled else {
-            deployments = real
-            return
+    /// Widgets keep only servers still in the list
+    private func forgetRemovedServersInWidgets() {
+        guard store is FileDeploymentStore else { return }
+        let ids = Set(deployments.map(\.id))
+        WidgetFeedSync.sync(deployments: deployments)
+        Task.detached(priority: .utility) {
+            if FleetSnapshotStore().keepServers(ids) { WidgetRefresh.reload() }
         }
-        let installed = deployments.filter { DemoServer.isInstalled($0.id) && !DemoServer.isBuiltIn($0.id) }
-        deployments = DemoServer.deployments().map { demoAppearance[$0.id] ?? $0 } + installed
+    }
+
+    private func applyDemoRule() { show(deployments) }
+
+    private func show(_ all: [Deployment]) {
+        let next = withDemoRule(all)
+        if deployments != next { deployments = next }
+    }
+
+    private func withDemoRule(_ all: [Deployment]) -> [Deployment] {
+        DemoServer.releaseReal(all)
+        let real = all.filter { !DemoServer.isDemo($0) }
+        guard real.isEmpty || !LicenseStore.isUnlocked, DemoServer.isEnabled else { return real }
+        let installed = all.filter { DemoServer.isInstalled($0.id) && !DemoServer.isBuiltIn($0.id) }
+        return DemoServer.deployments().map { demoAppearance[$0.id] ?? $0 } + installed
     }
 }

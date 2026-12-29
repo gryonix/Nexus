@@ -14,13 +14,10 @@ struct SimpleConfiguratorView: View {
                             .font(.title2)
                             .foregroundStyle(.tint)
                             .frame(width: 36)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(option.title).font(.headline)
-                            Text(option.subtitle)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 6)
+                        Text(option.title).font(.headline)
+                            .padding(.vertical, 10)
+                        Spacer(minLength: 8)
+                        InfoNote(option.title, option.subtitle)
                     }
                 }
             }
@@ -106,7 +103,7 @@ struct SimpleWizardView: View {
             }
         }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             .screenTitle("Setup")
             .raisedNavigationTitle()
@@ -137,17 +134,17 @@ struct SimpleWizardView: View {
 
     private func sheets(_ base: some View) -> some View {
         base
-            .sheet(item: $picking) { category in
+            .paneSheet(item: $picking) { category in
                 ServicePickerSheet(category: category,
                                    scope: viewModel.scope,
                                    selected: viewModel.selectedServices,
                                    binding: { viewModel.serviceBinding($0) },
                                    note: { Self.serviceNote(for: $0) })
             }
-            .sheet(item: $protocolInfo) { info in
+            .paneSheet(item: $protocolInfo) { info in
                 VPNProtocolInfoView(info: info)
             }
-            .sheet(isPresented: $showHistory) {
+            .paneSheet(isPresented: $showHistory) {
                 ConfiguratorHistoryView(
                     topology: viewModel.topology,
                     scope: viewModel.scope,
@@ -156,7 +153,7 @@ struct SimpleWizardView: View {
                     onDelete: { viewModel.deleteHistoryEntries(ids: $0) }
                 )
             }
-            .navigationDestination(isPresented: showResult) {
+            .paneDestination(isPresented: showResult) {
                 if let bundle = viewModel.bundle {
                     SimpleResultView(bundle: bundle, deployment: viewModel.savedDeployment,
                                      openPorts: viewModel.openPorts,
@@ -287,23 +284,18 @@ struct SimpleWizardView: View {
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
-                Label(modelBackendCost, systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 if viewModel.modelBackend != .external {
-                    Toggle("Use the NVIDIA graphics card", isOn: $viewModel.ollamaUsesGPU)
-                    Label(gpuCost, systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Toggle(isOn: $viewModel.ollamaUsesGPU) {
+                        Text("Use the NVIDIA graphics card").infoNote("Use the NVIDIA graphics card", gpuCost)
+                    }
                     if viewModel.ollamaUsesGPU {
-                        Toggle("Install the NVIDIA driver", isOn: $viewModel.ollamaInstallsGPUDriver)
-                        Label(driverInstallCost, systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Toggle(isOn: $viewModel.ollamaInstallsGPUDriver) {
+                            Text("Install the NVIDIA driver").infoNote("Install the NVIDIA driver", driverInstallCost)
+                        }
                     }
                 }
             } header: {
-                Text("Where do the models run?")
+                InfoSectionHeader("Where do the models run?", note: modelBackendCost)
             }
             .onChange(of: viewModel.topology) { _, topology in
                 if viewModel.modelBackend == .home, topology != .vpsRelayWithHomeBackend {
@@ -336,6 +328,10 @@ struct SimpleWizardView: View {
         if !advancedServices.isEmpty {
             AdvancedSection {
                 ForEach(advancedServices, id: \.self) { id in
+                    ServiceFieldsHeader(name: viewModel.serviceDisplayName(id),
+                                        systemImage: viewModel.serviceSystemImage(id), id: id)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     ServiceAdvancedFields(viewModel: viewModel, id: id)
                 }
             }
@@ -424,12 +420,6 @@ struct SimpleWizardView: View {
                     Text("In the app only").tag(VPNClientAccess.app)
                     Text("In the panel only").tag(VPNClientAccess.panel)
                 }
-                if viewModel.vpnClientAccess == .app {
-                    Label("The panel keeps running, but its page is not published — no vpn address, no certificate, no login form on the internet. Devices are added from the app, which needs the agent installed on the server.",
-                          systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 Toggle(isOn: Binding(
                     get: { viewModel.allVPNProtocolsSelected },
                     set: { viewModel.setAllVPNProtocols($0) }
@@ -453,7 +443,12 @@ struct SimpleWizardView: View {
                     }
                 }
             } header: {
-                InfoSectionHeader("Which VPN?", note: "Pick one or more. They all share one address and one panel — WireGuard works well on most devices. Keep WireGuard: the admin panels (mail, cloud, photos, vault) open only over it, the other protocols carry internet traffic only.")
+                InfoSectionHeader(title: "Which VPN?") {
+                    Text("Pick one or more. They all share one address and one panel — WireGuard works well on most devices. Keep WireGuard: the admin panels (mail, cloud, photos, vault) open only over it, the other protocols carry internet traffic only.")
+                    Text("In the app only: the panel keeps running, but its page is not published — no vpn address, no certificate, no login form on the internet. Devices are added from the app, which needs the agent installed on the server.")
+                        .foregroundStyle(.secondary)
+                    ServiceComparisonTable(category: .vpn)
+                }
             }
 
             if !viewModel.selection(in: .vpn).isEmpty {
@@ -520,9 +515,7 @@ struct SimpleWizardView: View {
                                    selection: $viewModel.homeDistribution)
             }
         } header: {
-            Text("Your server")
-        } footer: {
-            Text(viewModel.addressFooter)
+            InfoSectionHeader("Your server", note: viewModel.addressFooter)
         }
 
         if viewModel.scope == .tailscaleOnly {
@@ -568,13 +561,14 @@ struct SimpleWizardView: View {
         return Group {
             Section {
                 Text("Add these records at your domain provider. Until they exist and have spread, nothing on your domain will work.")
-                if viewModel.scope.maintainsItsOwnDNSRecords {
-                    Label("Create them once. This server then keeps them pointing at its current address by itself — switch that on from the server's own screen after the install, with a provider token.",
-                          systemImage: "arrow.triangle.2.circlepath")
-                        .font(.callout)
-                }
             } header: {
-                Text("DNS records")
+                InfoSectionHeader(title: "DNS records") {
+                    if viewModel.scope.maintainsItsOwnDNSRecords {
+                        Text("Create them once. This server then keeps them pointing at its current address by itself — switch that on from the server's own screen after the install, with a provider token.")
+                    }
+                    Text("Cloudflare: DNS → Records → “Import and Export” → “Import DNS records” → upload the zone file (Cloudflare accepts only that one, not the CSV). Then set every record to “DNS only” (grey cloud) — the orange cloud breaks mail and the VPN. The CSV is for panels that import a spreadsheet instead.")
+                        .foregroundStyle(.secondary)
+                }
             }
 
             if zones.isEmpty {
@@ -584,8 +578,7 @@ struct SimpleWizardView: View {
                 }
             } else {
                 ForEach(zones) { zone in
-                    zoneSection(zone, showHeading: zones.count > 1,
-                                isLast: zone.domain == zones.last?.domain)
+                    zoneSection(zone, showHeading: zones.count > 1)
                 }
             }
 
@@ -603,17 +596,13 @@ struct SimpleWizardView: View {
 
     @ViewBuilder
     private func zoneSection(_ zone: ServiceConfigViewModel.DNSZonePreview,
-                             showHeading: Bool, isLast: Bool) -> some View {
+                             showHeading: Bool) -> some View {
         Section {
             RecordShareButtons(copyText: recordsText(zone.records, in: zone.domain),
                                zoneFile: zone.zoneFile,
                                csvFile: zone.csvFile)
         } header: {
             if showHeading { Text(verbatim: zone.domain) }
-        } footer: {
-            if isLast {
-                Text("Cloudflare: DNS → Records → “Import and Export” → “Import DNS records” → upload the zone file (Cloudflare accepts only that one, not the CSV). Then set every record to “DNS only” (grey cloud) — the orange cloud breaks mail and the VPN. The CSV is for panels that import a spreadsheet instead.")
-            }
         }
     }
 
@@ -760,15 +749,18 @@ struct SimpleWizardView: View {
         }
     }
 
-    /// The category's label, with an "i" where it needs explaining
-    @ViewBuilder
+    /// The category's label; its "i" compares what it installs
     private func categoryLabel(_ category: ServiceCategory) -> some View {
-        if category == .singleSignOn {
-            ServiceCategoryLabel(category: category)
-                .infoNote(LocalizedStringKey(category.title), Self.autheliaNote)
-        } else {
-            ServiceCategoryLabel(category: category)
-        }
+        ServiceCategoryLabel(category: category)
+            .infoNote(LocalizedStringKey(category.title)) {
+                VStack(alignment: .leading, spacing: 14) {
+                    ServiceComparisonTable(category: category, scope: viewModel.scope,
+                                           selected: viewModel.selectedServices)
+                    if category == .singleSignOn {
+                        Text(Self.autheliaNote).foregroundStyle(.secondary)
+                    }
+                }
+            }
     }
 
     static let autheliaNote: LocalizedStringKey = "Authelia asks for one shared login before the sites you choose. By default these are only the services without a login of their own: the start page, AdGuard Home, Pi-hole and Crafty.\n\nServices with their own phone or desktop apps — Vaultwarden, Nextcloud, mailcow and others — stay outside it. Those apps sign in with their own account and cannot pass a web login, so they would stop connecting. Their websites still ask for their own password.\n\nTo put more behind it, open Authelia under Advanced below and switch on the services you want."
@@ -790,7 +782,11 @@ struct SimpleWizardView: View {
         case .snapclient:
             return "Plays the multi-room server's music through this machine's speakers, in sync with the other rooms. The audio hub (odio) already includes it."
         case .upmpdcli:
+            #if STORE_EDITION
+            return "Lets DLNA apps play music through this machine's speakers. The audio hub (odio) already includes it."
+            #else
             return "Lets Android phones and other DLNA apps play music through this machine's speakers. The audio hub (odio) already includes it."
+            #endif
         case .bluealsa:
             return "Lets any phone connect over Bluetooth, without a PIN, and play through this machine's speakers. The machine needs Bluetooth. The audio hub (odio) already includes it."
         case .mympd:

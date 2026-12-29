@@ -64,7 +64,7 @@ class InstallReportImport(
             deployment.nodes.map { node -> key(node, deployment) to node.sshHost }
 
         /** The name one machine's report is filed under */
-        private fun key(node: DeploymentNode, deployment: Deployment): String =
+        fun key(node: DeploymentNode, deployment: Deployment): String =
             when (node.legacySlot) {
                 DeploymentNode.LegacySlot.VPS -> if (deployment.hasRelayIngress) "vps" else "single"
                 DeploymentNode.LegacySlot.HOME -> "home"

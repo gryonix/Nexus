@@ -1,3 +1,4 @@
+import AgentClient
 import Foundation
 
 struct AccessCredential: Codable, Hashable {
@@ -44,6 +45,17 @@ struct AccessCredentialStore {
 
     func delete() {
         try? keychain.delete(account)
+    }
+
+    /// Keeps one vault entry's login and password on this device
+    @discardableResult
+    func add(_ entry: Gryonixnexusd_V1_VaultEntry) -> Bool {
+        var all = load()
+        all[AccessCredentialStore.key(host: entry.host, title: entry.title)] = AccessCredential(
+            login: entry.login, password: entry.password,
+            updatedAt: Date(timeIntervalSince1970: Double(entry.updatedAt) / 1000), updatedBy: entry.updatedBy)
+        save(all)
+        return load()[AccessCredentialStore.key(host: entry.host, title: entry.title)] != nil
     }
 
     static func key(host: String, title: String) -> String { "\(host)|\(title)" }

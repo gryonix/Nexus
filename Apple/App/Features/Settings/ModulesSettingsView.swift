@@ -22,12 +22,12 @@ struct ModulesSettingsView: View {
             }
             if modules.keptOnServers {
                 ForEach(servers) { server in
-                    NavigationLink(server.name) { ServerModulesView(server: server, ask: ask) }
+                    PaneLink(server.name) { ServerModulesView(server: server, ask: ask) }
                 }
                 if servers.isEmpty { Text("No servers yet").foregroundStyle(.secondary) }
             } else {
                 Section {
-                    ForEach(AppModule.allCases) { module in
+                    ForEach(ModuleToggle.offered) { module in
                         ModuleToggle(module: module, isOn: modules.localIsOn(module)) { on in
                             ask(module, on) { modules.set(module, on: on) }
                         }
@@ -37,7 +37,7 @@ struct ModulesSettingsView: View {
         }
         .screenTitle("Modules")
         .task { servers = (try? FileDeploymentStore().load()) ?? [] }
-        .sheet(isPresented: Binding(get: { askingAgreement != nil }, set: { if !$0 { askingAgreement = nil } })) {
+        .paneSheet(isPresented: Binding(get: { askingAgreement != nil }, set: { if !$0 { askingAgreement = nil } })) {
             AIModuleAgreementSheet(
                 onAgree: { ai.agreed = true; askingAgreement?(); askingAgreement = nil },
                 onCancel: { askingAgreement = nil })
@@ -69,10 +69,23 @@ struct ModuleToggle: View {
         }
     }
 
+    /// The modules this edition has
+    static var offered: [AppModule] {
+        #if STORE_EDITION
+        AppModule.allCases.filter { $0 != .vpnAdvanced }
+        #else
+        AppModule.allCases
+        #endif
+    }
+
     static func note(_ module: AppModule) -> LocalizedStringKey {
         switch module {
         case .ai: return "A tab where an AI explains problems, logs and commands. It only advises and never runs anything."
+        #if STORE_EDITION
+        case .vpnAdvanced: return ""
+        #else
         case .vpnAdvanced: return "Subscriptions, rules, server groups, DNS, ad blocking and traffic statistics for this device's VPN."
+        #endif
         case .portForwarding: return "Reach a port on the server through the SSH connection, as if it were on this device."
         case .scripts: return "Your own shell scripts, kept on this device, run on a server you pick."
         case .dockerAdvanced: return "Docker's networks and disk use, next to containers, images and volumes."

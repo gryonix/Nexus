@@ -1,6 +1,8 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnv
 import com.skaymer.gryonixnexus.catalog.BackupSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.EncryptedVolumeCommands
 import com.skaymer.gryonixnexus.catalog.FirewallPort
@@ -12,6 +14,8 @@ import com.skaymer.gryonixnexus.catalog.SH
 import com.skaymer.gryonixnexus.catalog.ServiceActions
 import com.skaymer.gryonixnexus.catalog.ServiceCategory
 import com.skaymer.gryonixnexus.catalog.ServiceCommand
+import com.skaymer.gryonixnexus.catalog.SMTPEnvironment
+import com.skaymer.gryonixnexus.catalog.SMTPNames
 import com.skaymer.gryonixnexus.catalog.ServiceContext
 import com.skaymer.gryonixnexus.catalog.ServiceDefaultHostnames
 import com.skaymer.gryonixnexus.catalog.ServiceID
@@ -21,10 +25,15 @@ import com.skaymer.gryonixnexus.catalog.StatusProbe
 import com.skaymer.gryonixnexus.catalog.UninstallSpec
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
 import com.skaymer.gryonixnexus.catalog.WebIngress
+import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.isOnForKey
+import com.skaymer.gryonixnexus.catalog.isStored
 
 class VaultwardenService : ManagedService {
     override val id = ServiceID.VAULTWARDEN
     override val displayName = "Vaultwarden"
+    override val adminPath: String? = "/admin"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Bitwarden", "1137397744", "bitwarden", "com.x8bit.bitwarden"))
     override val systemImage = "key"
     override val category = ServiceCategory.PASSWORDS
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -52,22 +61,41 @@ class VaultwardenService : ManagedService {
                 restart: unless-stopped
                 environment:
                   DOMAIN: "https://${hostname(context)}"
-                  SIGNUPS_ALLOWED: "$signups"
+                  SIGNUPS_ALLOWED: "$signups"@INVITATIONS@
                   ADMIN_TOKEN: ${SH}{ADMIN_TOKEN}
-                  IP_HEADER: X-Forwarded-For
+                  IP_HEADER: X-Forwarded-For@SMTP@
                 volumes:
                   - $dataPath:/data
                 ports:
                   - "127.0.0.1:$WEB_UI_PORT:80"
-            """.trimIndent(),
+            """.trimIndent().embedding("INVITATIONS" to invitationsLine(context), "SMTP" to SMTPEnvironment.lines(context, SMTP_NAMES)),
             envTemplate = """
             ADMIN_TOKEN=__RANDOM__
             """.trimIndent()
         )
     }
 
+    private val SMTP_NAMES = SMTPNames(
+        "vaultwarden", emptyList(), "SMTP_HOST", "SMTP_PORT", "SMTP_SECURITY",
+        listOf("starttls", "force_tls", "off"), "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM",
+    )
+
+    /** Written only when changed from the defaults */
+    private fun invitationsLine(context: ServiceContext): String =
+        (if (context.settings.isOnForKey(INVITATIONS_KEY)) "" else "\n      INVITATIONS_ALLOWED: \"false\"") +
+            AppSettingEnv.leading(context, AppSettingEnv.VAULTWARDEN)
+
+    /** jq pieces that keep a stored invitations flag in step */
+    private fun invitationsFilters(context: ServiceContext): Pair<String, String> {
+        if (!context.settings.isStored(INVITATIONS_KEY)) return "" to ""
+        val wanted = if (context.settings.isOnForKey(INVITATIONS_KEY)) "true" else "false"
+        return " and (if has(\"invitations_allowed\") then .invitations_allowed == $wanted else true end)" to
+            " | if has(\"invitations_allowed\") then .invitations_allowed = $wanted else . end"
+    }
+
     override fun setupSteps(context: ServiceContext): List<String> {
         val signups = if (context.settings.vaultwardenAllowSignups) "true" else "false"
+        val (invitationsCheck, invitationsSet) = invitationsFilters(context)
         val dataPath = context.settings.vaultwardenDataPath
         val container = context.settings.vaultwardenContainer
         return listOf("""
@@ -82,11 +110,11 @@ class VaultwardenService : ManagedService {
           # it IS present it outranks env, so a reinstall onto another domain
           # would keep serving links to the old one.
           if ! jq -e --arg d "${SH}VW_DOMAIN" \
-               '.signups_allowed == $signups and ((.domain // ${SH}d) == ${SH}d)' \
+               '.signups_allowed == $signups and ((.domain // ${SH}d) == ${SH}d)$invitationsCheck' \
                "${SH}VW_CONFIG" >/dev/null 2>&1; then
             VW_TMP="${SH}(mktemp)"
             jq --arg d "${SH}VW_DOMAIN" \
-               '.signups_allowed = $signups | if has("domain") then .domain = ${SH}d else . end' \
+               '.signups_allowed = $signups | if has("domain") then .domain = ${SH}d else . end$invitationsSet' \
                "${SH}VW_CONFIG" > "${SH}VW_TMP"
             mv "${SH}VW_TMP" "${SH}VW_CONFIG"
             chmod 600 "${SH}VW_CONFIG"
@@ -172,5 +200,6 @@ class VaultwardenService : ManagedService {
 
         /** Legacy path pinned by the original spec's sudoers list */
         const val IMAGE = "vaultwarden/server:latest"
+        const val INVITATIONS_KEY = "vaultwarden_invitations_allowed"
     }
 }

@@ -392,20 +392,6 @@ enum L10nGeneration {
         ])
     }
 
-    static func dnsZoneNote(_ l: AppLanguage) -> String {
-        l.pick([
-            .en: "Standard BIND zone file (SOA/NS are managed by your DNS provider and aren't included) — most providers accept it under \"import zone\".",
-            .de: "Standard-BIND-Zonendatei (SOA/NS werden von Ihrem DNS-Anbieter verwaltet und sind nicht enthalten) — die meisten Anbieter akzeptieren sie unter „Zone importieren“.",
-            .fr: "Fichier de zone BIND standard (les enregistrements SOA/NS sont gérés par votre fournisseur DNS et ne sont pas inclus) — la plupart des fournisseurs l'acceptent via « importer une zone ».",
-            .es: "Archivo de zona BIND estándar (SOA/NS los gestiona su proveedor de DNS y no se incluyen) — la mayoría de los proveedores lo aceptan en «importar zona».",
-            .ru: "Стандартный BIND zone-файл (SOA/NS управляются вашим DNS-провайдером и не включены) — большинство провайдеров принимают его в разделе «импорт зоны».",
-            .uk: "Стандартний BIND zone-файл (SOA/NS керуються вашим DNS-провайдером і не включені) — більшість провайдерів приймають його в розділі «імпорт зони».",
-            .it: "File di zona BIND standard (SOA/NS sono gestiti dal tuo provider DNS e non sono inclusi) — la maggior parte dei provider lo accetta tramite \"importa zona\".",
-            .ja: "標準的な BIND ゾーンファイルです（SOA/NS は DNS プロバイダーが管理するため含まれていません）。多くのプロバイダーは「ゾーンのインポート」で受け付けます。",
-            .zh: "标准 BIND 区域文件（SOA/NS 由您的 DNS 服务商管理，未包含在内）——大多数服务商在「导入区域」中可接受此文件。"
-        ])
-    }
-
     static func dnsZoneSummary(_ l: AppLanguage) -> String {
         l.pick([
             .en: "Standard BIND zone file with the same records — import it directly at most DNS providers.",
@@ -445,20 +431,6 @@ enum L10nGeneration {
             .it: "Gli stessi record sono disponibili anche come file di zona BIND (<domain>.zone) e come CSV (dns-records.csv) — la maggior parte dei provider DNS (Cloudflare, Route 53, Google, Namecheap, GoDaddy, Gandi, Hetzner, deSEC, DNSimple, Porkbun e altri) può importarne uno automaticamente.",
             .ja: "同じレコードは BIND ゾーンファイル（<domain>.zone）と CSV（dns-records.csv）としても用意されています。多くの DNS プロバイダー（Cloudflare、Route 53、Google、Namecheap、GoDaddy、Gandi、Hetzner、deSEC、DNSimple、Porkbun など）はどちらかを自動でインポートできます。",
             .zh: "相同的记录还提供 BIND 区域文件（<domain>.zone）和 CSV（dns-records.csv）两种格式——大多数 DNS 服务商（Cloudflare、Route 53、Google、Namecheap、GoDaddy、Gandi、Hetzner、deSEC、DNSimple、Porkbun 等）都能自动导入其中之一。"
-        ])
-    }
-
-    static func errNoServices(_ l: AppLanguage) -> String {
-        l.pick([
-            .en: "No services selected: enable mail or at least one additional service.",
-            .de: "Kein Dienst ausgewählt: Aktivieren Sie E-Mail oder mindestens einen zusätzlichen Dienst.",
-            .fr: "Aucun service sélectionné : activez la messagerie ou au moins un service supplémentaire.",
-            .es: "No se ha seleccionado ningún servicio: active el correo o al menos un servicio adicional.",
-            .ru: "Не выбран ни один сервис: включите почту или хотя бы один доп. сервис.",
-            .uk: "Не вибрано жодного сервісу: увімкніть пошту або хоча б один додатковий сервіс.",
-            .it: "Nessun servizio selezionato: attiva la posta o almeno un servizio aggiuntivo.",
-            .ja: "サービスが選択されていません。メールか、少なくとも 1 つの追加サービスを有効にしてください。",
-            .zh: "未选择任何服务：请启用邮件或至少一个附加服务。"
         ])
     }
 

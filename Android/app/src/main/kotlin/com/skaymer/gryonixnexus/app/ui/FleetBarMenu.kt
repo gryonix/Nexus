@@ -22,7 +22,7 @@ import com.skaymer.gryonixnexus.R
 import com.skaymer.gryonixnexus.app.ui.design.BarIconButton
 
 class FleetBarCommands {
-    enum class Command { ADD_SERVER, IMPORT, EXPORT_SEVERAL, REORDER }
+    enum class Command { ADD_SERVER, IMPORT, EXPORT_SEVERAL, REORDER, LOOK, EVENTS }
 
     var pending by mutableStateOf<Command?>(null)
         private set
@@ -37,6 +37,7 @@ class FleetBarCommands {
 @Composable
 fun FleetBarMenu(commands: FleetBarCommands, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
+    if (commands.count > 0) EventsBell { commands.ask(FleetBarCommands.Command.EVENTS) }
     BarIconButton(onClick = { open = true }, modifier = modifier) {
         Icon(
             Icons.Filled.MoreHoriz,
@@ -78,11 +79,19 @@ fun FleetBarMenu(commands: FleetBarCommands, modifier: Modifier = Modifier) {
                 },
             )
         }
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.card_look_title)) },
+            onClick = {
+                open = false
+                commands.ask(FleetBarCommands.Command.LOOK)
+            },
+        )
     }
 }
 
 class MetricsBarCommands {
-    enum class Command { ADD_PANEL, ARRANGE }
+    enum class Command { ADD_PANEL, ARRANGE, CHARTS }
 
     var pending by mutableStateOf<Command?>(null)
         private set
@@ -111,7 +120,7 @@ fun MetricsBarActions(commands: MetricsBarCommands) {
             
         )
     }
-    BarIconButton(onClick = { open = true }, enabled = commands.canArrange) {
+    BarIconButton(onClick = { open = true }) {
         Icon(
             Icons.Filled.MoreHoriz,
             contentDescription = stringResource(R.string.metrics_board_options),
@@ -121,16 +130,24 @@ fun MetricsBarActions(commands: MetricsBarCommands) {
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.metrics_arrange_panels)) },
+            enabled = commands.canArrange,
             onClick = {
                 open = false
                 commands.ask(MetricsBarCommands.Command.ARRANGE)
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.settings_appearance_charts)) },
+            onClick = {
+                open = false
+                commands.ask(MetricsBarCommands.Command.CHARTS)
             },
         )
     }
 }
 
 class ServerBarCommands {
-    enum class Command { CONNECTION, KEY, SECTIONS }
+    enum class Command { CONNECTION, SECTIONS }
 
     var pending by mutableStateOf<Command?>(null)
         private set
@@ -150,8 +167,7 @@ fun ServerBarMenu(commands: ServerBarCommands) {
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         listOf(
             ServerBarCommands.Command.CONNECTION to R.string.server_menu_connection,
-            ServerBarCommands.Command.KEY to R.string.server_menu_key,
-            ServerBarCommands.Command.SECTIONS to R.string.server_menu_sections,
+            ServerBarCommands.Command.SECTIONS to R.string.settings_server_screen,
         ).forEach { (command, title) ->
             DropdownMenuItem(
                 text = { Text(stringResource(title)) },

@@ -1,3 +1,4 @@
+import NetworkExtension
 import VPNProfile
 import VPNTunnel
 import XCTest
@@ -47,6 +48,15 @@ final class PacketTunnelDatapathTests: XCTestCase {
         } else {
             XCTAssertNotNil(configuration[VPNTunnelKeys.config], "no key at all would break the tunnel")
         }
+    }
+
+    func testAMissingTunnelExtensionIsRecognised() {
+        let missing = NSError(domain: NEVPNConnectionErrorDomain,
+                              code: NEVPNConnectionError.pluginDisabled.rawValue)
+        let other = NSError(domain: NEVPNConnectionErrorDomain,
+                            code: NEVPNConnectionError.serverNotResponding.rawValue)
+        XCTAssertTrue(SystemTunnelEngine.isMissingExtension(missing))
+        XCTAssertFalse(SystemTunnelEngine.isMissingExtension(other))
     }
 
     func testASystemExtensionGetsTheKeyInsideTheConfiguration() {

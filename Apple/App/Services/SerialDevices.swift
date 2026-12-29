@@ -38,8 +38,8 @@ enum SerialDevices {
             return Listing(failure: String(localized: "This server has no agent to ask."))
         }
         do {
-            let session = try await AgentConnection.open(deployment: deployment)
-            defer { Task { await session.runner.disconnect() } }
+            let session = try await AgentConnection.open(deployment: deployment, shared: true)
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             let answer = try await session.client.listSerialDevices()
             return Listing(devices: answer.devices.map {
                 SerialDeviceOption(path: $0.path, target: $0.target, label: $0.label)

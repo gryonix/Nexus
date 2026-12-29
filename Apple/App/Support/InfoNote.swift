@@ -78,6 +78,52 @@ extension InfoSectionHeader where Content == Text {
     }
 }
 
+extension InfoSectionHeader where Content == InfoNoteText {
+    /// A written note: its first sentence leads
+    init(_ title: LocalizedStringKey, note: String) {
+        self.title = title
+        self.content = { InfoNoteText(key: note) }
+    }
+}
+
+/// The first sentence, the rest on request
+struct InfoNoteText: View {
+    let key: String
+    @State private var expanded = false
+
+    var body: some View {
+        let parts = NoteLead.split(UIL10n.string(key))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Self.styled(parts.lead))
+            if !parts.rest.isEmpty {
+                if expanded {
+                    Text(Self.styled(parts.rest)).foregroundStyle(.secondary)
+                } else {
+                    Button("More") { expanded = true }
+                        .buttonStyle(.borderless)
+                }
+            }
+        }
+    }
+
+    private static func styled(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+    }
+}
+
+/// Splits a note after its first sentence
+enum NoteLead {
+    static func split(_ note: String) -> (lead: String, rest: String) {
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let cut = text.range(of: #"(?<=[.!?。！？])\s+"#, options: .regularExpression) else {
+            return (text, "")
+        }
+        return (String(text[..<cut.lowerBound]),
+                String(text[cut.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
 extension InfoSectionHeader {
     /// Composed note — `InfoSectionHeader("Agent") { Text(…); if x { Text(…) } }`
     init(_ title: LocalizedStringKey, @ViewBuilder note: @escaping () -> Content) {

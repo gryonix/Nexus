@@ -10,15 +10,17 @@ struct TerminalScreen: View {
     let profile: TerminalProfile
 
     @ObservedObject private var controller: TerminalController
+    #if !STORE_EDITION
     @ObservedObject private var tunnelMark = TunnelStatusMark.shared
+    @State private var turningOnVPN = false
+    #endif
     @ObservedObject private var looks = TerminalAppearanceStore.shared
     @ObservedObject private var keys = TerminalAccessoryModel.shared
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var designing = false
     @State private var shakes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var turningOnVPN = false
 
     init(deployment: Deployment, profile: TerminalProfile) {
         self.deployment = deployment
@@ -44,8 +46,8 @@ struct TerminalScreen: View {
             guard case .closed(let reason) = state, reason != nil, !reduceMotion else { return }
             withAnimation(.easeOut(duration: 0.45)) { shakes += 1 }
         }
-        .sheet(isPresented: $designing) {
-            NavigationStack { TerminalDesignView(serverID: deployment.id) }
+        .paneSheet(isPresented: $designing) {
+            PaneStack { TerminalDesignView(serverID: deployment.id) }
         }
         .toolbar { terminalToolbar }
         // The emulator and its keyboard accessory own the bottom edge.
@@ -91,6 +93,7 @@ struct TerminalScreen: View {
                     HStack(spacing: 8) {
                         Button("Reconnect") { Task { await start() } }
                             .secondaryActionButtonStyle()
+                        #if !STORE_EDITION
                         if reason != nil, let offer = vpnOffer {
                             Button("Turn on VPN and reconnect") {
                                 Task { await connectVPN(offer) }
@@ -98,6 +101,7 @@ struct TerminalScreen: View {
                             .secondaryActionButtonStyle()
                             .disabled(turningOnVPN)
                         }
+                        #endif
                     }
                 }
             }
@@ -155,7 +159,7 @@ struct TerminalScreen: View {
             Spacer()
             content()
                 .padding(14)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .glassPanel(in: RoundedRectangle(cornerRadius: 14))
                 .padding()
         }
     }
@@ -166,6 +170,7 @@ struct TerminalScreen: View {
 
     @State private var routes: [TerminalEndpoint] = []
 
+    #if !STORE_EDITION
     private var tunnel: TunnelController { .shared }
 
     /// A tunnel worth turning on when no route answered
@@ -190,6 +195,7 @@ struct TerminalScreen: View {
         }
         await start()
     }
+    #endif
 
     private func routeBadge(_ route: TerminalEndpoint.Kind) -> some View {
         VStack {
@@ -199,7 +205,7 @@ struct TerminalScreen: View {
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(.regularMaterial, in: Capsule())
+                    .glassPanel(in: Capsule())
                     .padding(8)
             }
             Spacer()

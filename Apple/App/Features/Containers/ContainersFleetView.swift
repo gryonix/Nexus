@@ -14,7 +14,7 @@ struct ContainersFleetView: View {
     @State private var busyKey: String?
     @StateObject private var edits = PendingRowEdits()
     @State private var path = NavigationPath()
-    @ObservedObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
 
     private func open(_ deploymentID: UUID) {
         navigator.clearSectionServer(for: .containers)
@@ -25,7 +25,7 @@ struct ContainersFleetView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            GroupedList {
                 if servers.deployments.isEmpty {
                     Section {
                         Text("No servers yet.").foregroundStyle(.secondary)
@@ -69,13 +69,12 @@ struct ContainersFleetView: View {
                 guard phase == .active else { return }
                 Task { await model.load(servers.deployments) }
             }
-            .sheet(item: $inspecting) { inspected in
+            .paneSheet(item: $inspecting) { inspected in
                 ContainerDetailSheet(container: inspected.container) { name in
                     try await model.detail(for: name, on: inspected.deployment)
                 }
             }
         }
-        .popToRootOnReselect(.containers) { path = NavigationPath() }
     }
 
     @ViewBuilder
@@ -149,7 +148,7 @@ private struct ContainersServerView: View {
     @State private var tab = DockerTab.containers
 
     var body: some View {
-        List {
+        GroupedList {
             Section { DockerTabPicker(tab: $tab, server: deployment.id.uuidString) }
             Section {
                 if tab == .containers {
@@ -165,7 +164,7 @@ private struct ContainersServerView: View {
         .screenTitle(Text(verbatim: deployment.name))
         .raisedNavigationTitle()
         .refreshableWithShortcut { await model.load([deployment]) }
-        .sheet(item: $inspecting) { inspected in
+        .paneSheet(item: $inspecting) { inspected in
             ContainerDetailSheet(container: inspected.container) { name in
                 try await model.detail(for: name, on: inspected.deployment)
             }
@@ -206,16 +205,16 @@ struct ContainerGroupRows: View {
 
     var body: some View {
         content
-            .sheet(item: $showingLogs) { group in
+            .paneSheet(item: $showingLogs) { group in
                 ContainerGroupLogSheet(deployment: deployment, group: group, model: model)
             }
-            .sheet(item: $showingBackup) { group in
+            .paneSheet(item: $showingBackup) { group in
                 ContainerBackupPlanSheet(deployment: deployment, group: group, model: model)
             }
-            .sheet(item: $removing) { group in
+            .paneSheet(item: $removing) { group in
                 ContainerRemovalSheet(deployment: deployment, group: group, model: model)
             }
-            .sheet(item: $operating) { target in
+            .paneSheet(item: $operating) { target in
                 ContainerOperationSheet(deployment: deployment, group: target.group,
                                         kind: target.kind, model: model)
             }

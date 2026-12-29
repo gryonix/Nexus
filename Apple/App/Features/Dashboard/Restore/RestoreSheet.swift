@@ -27,12 +27,12 @@ struct RestoreSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     Label("Restoring replaces the service's current data. Its containers go down while it runs.",
                           systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                         .font(.callout)
                 }
 
@@ -53,7 +53,7 @@ struct RestoreSheet: View {
                     } else if let loadError {
                         Label(loadError, systemImage: HealthLevel.critical.systemImageName)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(StatusColor.critical)
                     } else if shownBackups.isEmpty {
                         Text("No backups")
                             .font(.caption)
@@ -80,7 +80,7 @@ struct RestoreSheet: View {
                     if let importError {
                         Label(importError, systemImage: HealthLevel.critical.systemImageName)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(StatusColor.critical)
                     }
                 } header: {
                     InfoSectionHeader("From this device", note: "The file is uploaded to the server before the restore starts. Very large backups are better restored from the list above — they never have to leave the server.")
@@ -114,6 +114,7 @@ struct RestoreSheet: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .contentTransition(.numericText())
             if let drive = entry.drive {
                 Label(UIL10n.string("On the drive %@", drive), systemImage: "externaldrive")
                     .font(.caption2)

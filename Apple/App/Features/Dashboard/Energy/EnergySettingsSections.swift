@@ -104,6 +104,7 @@ private struct PowerPartRow: View {
         LabeledContent {
             Text(verbatim: EnergyFormat.range(part.idleWatts, part.peakWatts))
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .foregroundStyle(.secondary)
         } label: {
             Text(verbatim: title)

@@ -244,6 +244,10 @@ class AgentContainerOperations(
 ) {
     suspend fun inventory(): ContainerInventory = inventory(gate.gated { client.listContainers() })
 
+    /** Removes one container started by hand; the name it removed */
+    suspend fun removeForeign(name: String): String =
+        gate.gated { client.removeForeignContainer(name) }.removed
+
     suspend fun rename(key: String, to: String): ContainerInventory =
         inventory(gate.gated { client.setContainerGroupName(key, to.trim()) })
 

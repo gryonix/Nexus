@@ -23,11 +23,15 @@ struct ServerListView: View {
 
     @State private var addingServer = false
     @State private var reordering = false
+    @State private var editingLook = false
+    @State private var showingEvents = false
+    @ObservedObject private var events = FleetEventLog.shared
     @State private var deploymentToEdit: Deployment?
     @State private var deploymentToDelete: Deployment?
     @State private var confirmedRemoval: Deployment?
     @State private var selectedPage: ServerPage = .all
     @State private var problemFilter: ServerProblem?
+    @State private var searchText = ""
     @State private var openedOnlyServer = false
     @State private var navigationPath = NavigationPath()
     @StateObject private var sidePane = SidePaneModel()
@@ -38,10 +42,14 @@ struct ServerListView: View {
     /// Which card of a pair the finger landed on
     @State private var pressTracker = CardPressTracker()
     @State private var growing: Set<UUID> = []
+    /// Row partners hidden while a card grows over them
+    @State private var fading: Set<UUID> = []
+    /// Bumped per grow so the list swaps the row
+    @State private var regrown: [UUID: Int] = [:]
     /// One card per row, or two half-width ones
     @AppStorage(MetricsDisplaySettings.cardColumnsKey)
     private var cardColumnsRaw = ServerCardColumns.one.rawValue
-    @StateObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     @ObservedObject private var barSettings = TabBarSettings.shared
 
     @State private var deploymentPendingExport: Deployment?
@@ -61,27 +69,46 @@ struct ServerListView: View {
     @State private var renamingGroup: String?
     /// A group being made from the strip's own menu
     @State private var namingNewGroup = false
+    #if os(macOS)
+    @State private var macPlace = MacPagePlace()
+    #endif
     @State private var groupToFill: String?
     /// The strip's group order, one name per line
     @AppStorage(ServerGroups.orderKey) private var groupOrderRaw = ""
 
+    /// Width of this screen, for the server column
+    @State private var screenWidth: CGFloat = 0
+
+    /// Room to keep the list beside an open server
+    private var serverColumn: Bool { screenWidth >= Self.twoColumnWidth }
+    private static let twoColumnWidth: CGFloat = 860
+
     var body: some View {
-        SidePaneSplit(model: sidePane, wide: wideLayout) {
+        SidePaneSplit(model: sidePane, wide: wideLayout || serverColumn) {
             NavigationStack(path: $navigationPath) {
                 fleetScreen
             }
         } pane: { entry in
-            NavigationStack {
+            #if os(macOS)
+            PaneStackHost {
                 screenDestinations(entry.content)
-                    #if os(iOS) || os(tvOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                    #endif
             }
             .id(entry.id)
+            #else
+            NavigationStack {
+                screenDestinations(entry.content)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .id(entry.id)
+            #endif
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onChange(of: navigationPath.count) { sidePane.close() }
+        .onChange(of: problemFilter) {
+            // One down service: open it straight away.
+            if problemFilter == .serviceDown, downServices.count == 1, let only = downServices.first { openDown(only) }
+        }
         .onReceive(navigator.$serversTabOpened.dropFirst()) { _ in openOnlyServer() }
-        .popToRootOnReselect(.servers) { navigationPath = NavigationPath() }
     }
 
     private var fleetScreen: some View {
@@ -107,6 +134,10 @@ struct ServerListView: View {
             #if DEBUG
             if ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_ADD"] != nil {
                 addingServer = true
+            }
+            if ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_EVENTS"] != nil {
+                events.seedDemo(servers: viewModel.deployments)
+                showingEvents = true
             }
             if ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_DASHBOARD"] != nil {
                 for _ in 0..<40 where viewModel.deployments.isEmpty {
@@ -148,7 +179,7 @@ struct ServerListView: View {
             navigator.incomingServerFile = nil
             importFile(at: url)
         }
-        .sheet(isPresented: $exportingSeveral, onDismiss: {
+        .paneSheet(isPresented: $exportingSeveral, onDismiss: {
             let chosen = chosenForExport
             chosenForExport = []
             Task { await startExport(of: chosen) }
@@ -158,35 +189,46 @@ struct ServerListView: View {
                 exportingSeveral = false
             }
         }
-        .sheet(isPresented: $reordering) {
+        .paneSheet(isPresented: $reordering) {
             ServerReorderView(viewModel: viewModel)
         }
+        .paneSheet(isPresented: $editingLook) {
+            MenuPageSheet { ServerCardsLookView() }
+        }
+        .paneSheet(isPresented: $showingEvents) {
+            MenuPageSheet {
+                FleetEventsView { id in
+                    showingEvents = false
+                    navigator.openServer(id)
+                }
+            }
+        }
         .modifier(quickTransferSheets)
-        .sheet(item: Binding(get: { groupToFill.map(GroupTarget.init) },
+        .paneSheet(item: Binding(get: { groupToFill.map(GroupTarget.init) },
                              set: { groupToFill = $0?.name })) { target in
             GroupMembershipView(group: target.name, deployments: viewModel.deployments) {
                 setMembership($0, of: target.name)
             }
         }
-        .sheet(item: Binding(get: { renamingGroup.map(GroupTarget.init) },
+        .paneSheet(item: Binding(get: { renamingGroup.map(GroupTarget.init) },
                              set: { renamingGroup = $0?.name })) { target in
             NameEditSheet(title: "Rename group", fieldTitle: "Group", initial: target.name,
                           valid: { ServerGroups.clean($0) != nil }) { name in
                 if let name = ServerGroups.clean(name) { rename(group: target.name, to: name) }
             }
         }
-        .sheet(isPresented: $namingNewGroup) {
+        .paneSheet(isPresented: $namingNewGroup) {
             NameEditSheet(title: "New group", fieldTitle: "Group", initial: "",
                           valid: { ServerGroups.clean($0) != nil }) { name in
                 if let name = ServerGroups.clean(name) { groupToFill = name }
             }
         }
-        .sheet(isPresented: $addingServer) {
+        .paneSheet(isPresented: $addingServer) {
             ServerFormView(mode: .add) { deployment in
                 if LicenseStore.isUnlocked { viewModel.upsert(deployment) }
             }
         }
-        .sheet(item: $deploymentToEdit) { deployment in
+        .paneSheet(item: $deploymentToEdit) { deployment in
             ServerFormView(mode: .edit(deployment),
                            onSave: { updated in viewModel.upsert(updated) })
         })
@@ -194,6 +236,9 @@ struct ServerListView: View {
 
     private func openOnlyServerOnce() {
         guard !openedOnlyServer else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_STAY_ON_LIST"] != nil { return }
+        #endif
         openedOnlyServer = true
         openOnlyServer()
     }
@@ -215,11 +260,7 @@ struct ServerListView: View {
     private func screenDestinations(_ base: some View) -> some View {
         base
         .navigationDestination(for: Deployment.self) { deployment in
-            DashboardView(deployment: deployment, onUpdate: { updated in
-                viewModel.upsert(updated)
-            }, onDelete: { deleted in
-                viewModel.delete(deleted)
-            })
+            dashboard(deployment)
         }
         .navigationDestination(for: MetricsHistoryTarget.self) { ServerPageDestination(value: $0) }
         .navigationDestination(for: EnergyTarget.self) { ServerPageDestination(value: $0) }
@@ -239,7 +280,7 @@ struct ServerListView: View {
 
     private func serverAlerts(_ base: some View) -> some View {
         base
-            .sheet(item: $deploymentToDelete, onDismiss: removeConfirmed) { deployment in
+            .paneSheet(item: $deploymentToDelete, onDismiss: removeConfirmed) { deployment in
                 ServerRemovalSheet(deployment: deployment) { confirmedRemoval = deployment }
             }
             .alert("Export this server?",
@@ -270,7 +311,7 @@ struct ServerListView: View {
                 Button("QR code") { startChoosingForQR() }
             }
             .shareSheet(isPresented: $showingShareSheet, items: exportFileURLs)
-            .sheet(item: $transfer.prompt) { prompt in
+            .paneSheet(item: $transfer.prompt) { prompt in
                 TransferPassphraseSheet(prompt: prompt, error: transfer.promptError) { passphrase in
                     submit(prompt, passphrase: passphrase)
                 } onCancel: {
@@ -301,6 +342,12 @@ struct ServerListView: View {
                 emptyState
             } else {
                 cardList
+                    .searchable(text: $searchText, prompt: Text("Search servers"))
+                    .overlay {
+                        if !searchText.isEmpty, filteredDeployments.isEmpty {
+                            ContentUnavailableView.search(text: searchText)
+                        }
+                    }
             }
         }
         #if DEBUG
@@ -314,7 +361,9 @@ struct ServerListView: View {
         }
         #endif
         .screenTitle("Servers")
-        .sectionToolbar(.servers) {
+        .sectionToolbar(.servers, actions: {
+            if !viewModel.deployments.isEmpty { eventsButton }
+        }, menu: {
             Button {
                 if LicensePrompt.shared.allow() { addingServer = true }
             } label: {
@@ -340,6 +389,15 @@ struct ServerListView: View {
                     Label("Reorder Servers", systemImage: "arrow.up.arrow.down")
                 }
             }
+            Divider()
+            Button {
+                editingLook = true
+            } label: {
+                Label("Card look", systemImage: "paintbrush")
+            }
+        })
+        .onChange(of: metrics.healthFacts(for: viewModel.deployments), initial: true) { _, facts in
+            events.observe(facts, names: Dictionary(uniqueKeysWithValues: viewModel.deployments.map { ($0.id, $0.name) }))
         }
         #if os(macOS)
         .toolbar {
@@ -404,6 +462,7 @@ struct ServerListView: View {
         #if os(macOS)
         serverList(for: filteredDeployments)
             .background(listBackground)
+            .macPagePlace(macPlace)
         #else
         serverList(for: filteredDeployments)
             .background(listBackground)
@@ -430,10 +489,13 @@ struct ServerListView: View {
                                        alignment: .leading)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity,
                                        alignment: .leading)
+                                .opacity(fading.contains(deployment.id) ? 0 : 1)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity,
                            alignment: .top)
+                    // The growing card is drawn over its partners.
+                    .zIndex(column.contains { growing.contains($0.id) } ? 1 : 0)
                 }
                 if row.columns.count == 1, row.all.count == 1,
                    cellWidth(for: row.all[0]) == nil,
@@ -452,14 +514,21 @@ struct ServerListView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 6, leading: Self.rowInset, bottom: 6, trailing: Self.rowInset))
+            if problemFilter == .serviceDown {
+                DownServiceRows(entries: downServices) { openDown($0) }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: Self.rowInset, bottom: 6, trailing: Self.rowInset))
+            }
             if let error = viewModel.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
                     .font(.callout)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            ForEach(rows(of: deployments)) { row in
+            ForEach(rows(of: deployments).map { KeyedRow(key: rowKey($0), row: $0) }, id: \.key) { keyed in
+                let row = keyed.row
                 ServerCardsRow(columns: row.columns.map { column in
                     column.map {
                         ServerCardsRow.Member(id: $0.id,
@@ -542,7 +611,9 @@ struct ServerListView: View {
     @ViewBuilder
     private var tagPicker: some View {
         #if os(iOS)
-        if barSettings.groupStripStyle == .custom {
+        if #available(iOS 26.0, *) {
+            glassTagPicker
+        } else if barSettings.groupStripStyle == .custom {
             GlassSegmentStrip(
                 items: tagSegments.map {
                     StripItem(id: $0.identifier, title: $0.title,
@@ -564,10 +635,39 @@ struct ServerListView: View {
         } else {
             systemTagPicker
         }
+        #elseif os(macOS)
+        if #available(macOS 26.0, *) {
+            MacSectionBar(
+                buttons: tagSegments.map { MacStrip.Button(title: $0.title, iconName: "", labels: .text) },
+                title: UIL10n.string("Servers"), place: macPlace, beside: 40, chosen: chosenTag)
+                .id(macPlace.putAway)
+        } else {
+            systemTagPicker
+        }
         #else
         systemTagPicker
         #endif
     }
+
+    #if !os(tvOS)
+    private var chosenTag: Binding<Int> {
+        Binding(get: { tagSegments.firstIndex { $0.value == selectedPage } ?? -1 },
+                set: { if tagSegments.indices.contains($0) { selectedPage = tagSegments[$0].value } })
+    }
+    #endif
+
+    #if os(iOS)
+    @available(iOS 26.0, *)
+    private var glassTagPicker: some View {
+        GlassTabBar(buttons: tagSegments.map {
+                        TabStrip.Button(title: $0.title, iconName: "", identifier: "fleet.group.\($0.identifier)",
+                                        spoken: $0.title)
+                    },
+                    chosen: chosenTag.wrappedValue, identifier: "fleet.groups", probe: "groups",
+                    select: { chosenTag.wrappedValue = $0 },
+                    menu: { tagSegments.indices.contains($0) ? groupMenu(for: tagSegments[$0].value) : nil })
+    }
+    #endif
 
     private var systemTagPicker: some View {
         Picker("Tag", selection: $selectedPage) {
@@ -592,8 +692,7 @@ struct ServerListView: View {
         if showsTagStrip {
             tagPicker
                 .padding(.horizontal, 16)
-                // Room above for the lens that lifts while held.
-                .padding(.top, 14)
+                .padding(.top, tagStripTop)
         }
     }
 
@@ -616,11 +715,22 @@ struct ServerListView: View {
             + allTags.map { TagSegment(.tag($0), $0) }
     }
 
+    /// Room above, where the lens lifts while held
+    private var tagStripTop: CGFloat {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return 4 }
+        #endif
+        return 14
+    }
+
     private var tagStripHeight: CGFloat {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return tagStripTop + GlassTabBar.height(isInline: true) + 8 }
+        #endif
         #if os(iOS) || os(tvOS)
-        barSettings.groupStripStyle == .custom ? Self.customTagStripHeight : 14 + stripHeight + 6
+        return barSettings.groupStripStyle == .custom ? Self.customTagStripHeight : 14 + stripHeight + 6
         #else
-        Self.customTagStripHeight
+        return Self.customTagStripHeight
         #endif
     }
 
@@ -681,10 +791,60 @@ struct ServerListView: View {
         }
     }
 
+    @ViewBuilder
+    private var unseenBadge: some View {
+        if events.unseenCount > 0 {
+            Text(verbatim: events.unseenCount > 99 ? "99+" : "\(events.unseenCount)")
+                .font(.caption2.weight(.bold).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 4)
+                .frame(minWidth: 16, minHeight: 16)
+                .background(Color.red, in: Capsule())
+                .offset(x: 8, y: -6)
+        }
+    }
+
+    private var eventsButton: some View {
+        Button { showingEvents = true } label: {
+            ToolbarIcon("Events", systemImage: "bell")
+                .overlay(alignment: .topTrailing) { unseenBadge }
+        }
+        .toolbarGlassButtonStyle()
+        .accessibilityValue(Text(verbatim: "\(events.unseenCount)"))
+    }
+
     /// A tap on the card; buttons inside it answer first
     private func open(_ deployment: Deployment) {
         guard !pressTracker.wasHeld(deployment.id), LicensePrompt.shared.allow(deployment) else { return }
-        navigationPath.append(deployment)
+        show(deployment)
+    }
+
+    /// Opens beside the list when wide, else on top
+    private func show(_ deployment: Deployment) {
+        guard serverColumn, navigationPath.isEmpty else {
+            navigationPath.append(deployment)
+            return
+        }
+        sidePane.open(deployment.id) {
+            dashboard(deployment)
+                .toolbar {
+                    ColumnCloseItem { sidePane.close() }
+                }
+        }
+    }
+
+    private func dashboard(_ deployment: Deployment) -> some View {
+        DashboardView(deployment: deployment, onUpdate: { updated in
+            viewModel.upsert(updated)
+        }, onDelete: { deleted in
+            sidePane.close()
+            navigationPath = NavigationPath()
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                viewModel.delete(deleted)
+            }
+        })
+        .id(deployment.id)
     }
 
     private func rows(of deployments: [Deployment]) -> [ServerCardLayout.Row] {
@@ -707,11 +867,20 @@ struct ServerListView: View {
 
     @ViewBuilder
     private func contextMenu(_ target: @escaping () -> Deployment) -> some View {
+        ServerQuickActionsMenu(deployment: target(),
+                               reachable: !metrics.offlineIDs.contains(target().id)) { id, action in
+            guard LicensePrompt.shared.allow(target()) else { return }
+            AppNavigator.shared.openServer(id, for: action)
+        }
+        Divider()
         Menu {
             appearanceChoices(target)
         } label: {
             Label("Appearance", systemImage: "paintbrush")
         }
+        #if os(macOS)
+        OpenServerWindowButton(deploymentID: target().id)
+        #endif
         Button {
             let deployment = target()
             if LicensePrompt.shared.allow(deployment) { deploymentToEdit = deployment }
@@ -734,6 +903,7 @@ struct ServerListView: View {
     private func appearanceChoices(_ target: @escaping () -> Deployment) -> some View {
         ServerAppearanceChoices(deployment: target,
                                 setCardSize: { setCardSize($0, for: target()) },
+                                setCardDensity: { setCardDensity($0, for: target()) },
                                 setIndicatorStyle: { setIndicatorStyle($0, for: target()) },
                                 setTint: { setTint($0, for: target()) })
     }
@@ -889,6 +1059,13 @@ struct ServerListView: View {
             let draft = ConfiguratorDraft(recovering: first)
             ConfiguratorStore.shared.saveDeploymentConfig(draft)
         }
+        if env["GRYONIXNEXUS_DEMO_OPEN_IN_COLUMN"] != nil {
+            Task {
+                for _ in 0..<60 where !serverColumn { try? await Task.sleep(for: .milliseconds(50)) }
+                show(first)
+            }
+            return
+        }
         var path = NavigationPath()
         path.append(first)
         if env["GRYONIXNEXUS_DEMO_OPEN_HISTORY"] != nil {
@@ -936,7 +1113,7 @@ struct ServerListView: View {
         navigator.openServerID = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.openAfterSheets) {
             navigationPath = NavigationPath()
-            navigationPath.append(deployment)
+            show(deployment)
         }
     }
 
@@ -992,6 +1169,12 @@ struct ServerListView: View {
         withAnimation(.snappy(duration: 0.3)) { viewModel.updateAppearance(updated) }
     }
 
+    private func setCardDensity(_ density: ServerCardDensity?, for deployment: Deployment) {
+        var updated = deployment
+        updated.cardDensity = density
+        withAnimation(.snappy(duration: 0.3)) { viewModel.updateAppearance(updated) }
+    }
+
     private func setTint(_ tint: String?, for deployment: Deployment) {
         var updated = deployment
         updated.tintName = tint
@@ -1006,6 +1189,8 @@ struct ServerListView: View {
         if grows { growing.insert(deployment.id) }
         withAnimation(.snappy(duration: 0.3)) { viewModel.updateAppearance(updated) }
         guard grows else { return }
+        let partners = rowPartners(of: deployment.id)
+        withAnimation(.easeOut(duration: ServerCardRow.slide * 0.6)) { fading.formUnion(partners) }
         DispatchQueue.main.asyncAfter(deadline: .now() + ServerCardRow.slide + 1.5) {
             finishGrowing(deployment.id)
         }
@@ -1017,9 +1202,25 @@ struct ServerListView: View {
         return inner > 0 ? inner : nil
     }
 
+    private func rowKey(_ row: ServerCardLayout.Row) -> String {
+        "\(row.id)-\(regrown[row.id] ?? 0)"
+    }
+
+    /// Cards sharing the row with this one
+    private func rowPartners(of id: UUID) -> Set<UUID> {
+        guard let row = rows(of: filteredDeployments).first(where: { $0.all.contains { $0.id == id } })
+        else { return [] }
+        return Set(row.all.map(\.id)).subtracting([id])
+    }
+
+    /// Repacks under a new row key
     private func finishGrowing(_ id: UUID) {
         guard growing.contains(id) else { return }
-        withAnimation(.snappy(duration: 0.3)) { _ = growing.remove(id) }
+        withAnimation(.snappy(duration: 0.3)) {
+            growing.remove(id)
+            regrown[id, default: 0] += 1
+            fading = []
+        }
     }
 
     private var allTags: [String] {
@@ -1149,8 +1350,27 @@ struct ServerListView: View {
         return viewModel.deployments.filter { $0.tags.contains(tag) }
     }
 
+    /// Each down service, or its server when names are unknown
+    private var downServices: [DownServiceRows.Entry] {
+        let list = deployments(on: selectedPage)
+        return metrics.healthFacts(for: list).filter { $0.problems.contains(.serviceDown) }.flatMap { fact in
+            guard let server = list.first(where: { $0.id == fact.id }) else { return [DownServiceRows.Entry]() }
+            guard !fact.downServices.isEmpty else { return [.init(server: server, service: nil)] }
+            return fact.downServices.map { .init(server: server, service: ServiceID(rawValue: $0)) }
+        }
+    }
+
+    private func openDown(_ entry: DownServiceRows.Entry) {
+        problemFilter = nil
+        if let service = entry.service {
+            navigator.openService(service, on: entry.server.id)
+        } else {
+            navigator.openServer(entry.server.id, at: .general)
+        }
+    }
+
     private var filteredDeployments: [Deployment] {
-        var list = deployments(on: selectedPage)
+        var list = deployments(on: selectedPage).filter { ServerSearch.matches($0, query: searchText) }
         if let problem = problemFilter {
             let ids = ServerProblems.ids(with: problem, in: metrics.healthFacts(for: list))
             list = list.filter { ids.contains($0.id) }
@@ -1246,4 +1466,24 @@ struct TourTargetIf: ViewModifier {
     func body(content: Content) -> some View {
         if isTarget { content.appTourTarget(target) } else { content }
     }
+}
+
+/// Closes the server column unless a page covers it
+private struct ColumnCloseItem: ToolbarContent {
+    let close: () -> Void
+    @Environment(\.panePageOnTop) private var pageOnTop
+
+    var body: some ToolbarContent {
+        if !pageOnTop {
+            ToolbarItem(placement: .cancellationAction) {
+                PageCloseButton(title: "Close", closeSheet: close)
+            }
+        }
+    }
+}
+
+/// A row with the key the list tracks it by
+private struct KeyedRow {
+    let key: String
+    let row: ServerCardLayout.Row
 }

@@ -1827,13 +1827,57 @@ func checkGateBurst(_ agent: AgentClient, client: SSHClient, installed: String, 
                  gatedFailures.isEmpty ? "0 failures" : "\(gatedFailures.count) failed — \(gatedFailures[0].prefix(160))")
 }
 
+/// Walks one service through the three access modes and back
+@available(macOS 15.0, *)
+func accessSection(_ agent: AgentClient, report: Report) async throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let service = env["AGENT_ACCESS_SERVICE"], let host = env["AGENT_ACCESS_HOST"] else {
+        report.note("AGENT_ACCESS_SERVICE or AGENT_ACCESS_HOST unset — the access section is not exercised")
+        return
+    }
+    let ports: [(proto: String, port: Int)] = env["AGENT_ACCESS_PORT"].flatMap(Int.init).map { [("tcp", $0)] } ?? []
+    let modes: [(String, Gryonixnexusd_V1_AccessMode)] =
+        [("HOME_ONLY", .homeOnly), ("HOME_AND_VPN", .homeAndVpn), ("HOME_ONLY again", .homeOnly), ("INTERNET", .internet)]
+    for (name, mode) in modes {
+        let set = try await agent.setAccess(service: service, mode: mode, hosts: [host], ports: ports)
+        let mine = set.first { $0.service == service }
+        report.check(mode == .internet ? "SetAccess \(name) drops \(service) or keeps it in sync"
+                                       : "SetAccess \(name) answers for \(service)",
+                     mode == .internet ? (mine == nil || mine?.inSync == true) : mine?.inSync == true,
+                     set.map { "\($0.service) in_sync=\($0.inSync) \($0.problems)" }.joined(separator: "; "))
+        let read = try await agent.getAccess().first { $0.service == service }
+        let inSync = mode == .internet ? (read == nil || read?.inSync == true) : read?.inSync == true
+        report.check("GetAccess after \(name) is in sync", inSync,
+                     read.map { "problems \($0.problems) · names \($0.localNames)" } ?? "no entry")
+        if mode != .internet {
+            report.check("GetAccess after \(name) names a .local alias for \(host)",
+                         read?.localNames[host]?.hasSuffix(".local") == true,
+                         "\(read?.localNames ?? [:])")
+        }
+        if let pause = env["AGENT_ACCESS_PAUSE"] {
+            let marker = pause + "." + name.replacingOccurrences(of: " ", with: "_")
+            FileManager.default.createFile(atPath: marker, contents: nil)
+            while FileManager.default.fileExists(atPath: marker) {
+                try await Task.sleep(nanoseconds: 500_000_000)
+            }
+        }
+    }
+    do {
+        _ = try await agent.setAccess(service: service, mode: .homeOnly, hosts: ["not a host"], ports: [])
+        report.check("SetAccess with a bad host is refused", false, "it answered instead")
+    } catch {
+        report.check("SetAccess with a bad host is refused", rpcCode(error) == "invalid_argument",
+                     "\(rpcCode(error) ?? "?"): \(rpcMessage(error))")
+    }
+}
+
 // MARK: - Entry point
 
 @available(macOS 15.0, *)
 func run() async throws {
     let env = ProcessInfo.processInfo.environment
     guard let host = env["AGENT_HOST"], let user = env["AGENT_USER"], let keyPath = env["AGENT_KEY"] else {
-        FileHandle.standardError.write(Data("set AGENT_HOST, AGENT_USER, AGENT_KEY (and optionally AGENT_BRIDGE)\n".utf8))
+        FileHandle.standardError.write(Data("set AGENT_HOST, AGENT_USER, AGENT_KEY (and optionally AGENT_PORT, AGENT_BRIDGE)\n".utf8))
         exit(2)
     }
     let bridge = env["AGENT_BRIDGE"] ?? "sudo /usr/local/bin/gryonixnexusd bridge"
@@ -1845,7 +1889,7 @@ func run() async throws {
     report.note("connecting to \(user)@\(host) …")
     let client = try await SSHClient.connect(
         host: host,
-        port: 22,
+        port: env["AGENT_PORT"].flatMap(Int.init) ?? 22,
         authenticationMethod: .ed25519(username: user, privateKey: privateKey),
         hostKeyValidator: .acceptAnything(),
         reconnect: .never)
@@ -1874,6 +1918,9 @@ func run() async throws {
     await report.section("mailboxes") { try await mailboxSection(agent, report: report) }
     await report.section("vpn clients") { try await vpnClientSection(agent, report: report) }
     await report.section("mesh") { try await meshSection(agent, report: report) }
+    await report.section("access") { try await accessSection(agent, report: report) }
+    await report.section("shared CA") { try await sharedCASection(agent, report: report) }
+    await report.section("post-quantum") { try await postQuantumSection(agent, report: report) }
     await report.section("broken engine") { try await brokenEngineSection(client, bridge: bridge, report: report) }
     if env["AGENT_SKIP_GATE"] == nil {
         await report.section("gate") { try await gateSection(client, bridge: bridge, report: report) }

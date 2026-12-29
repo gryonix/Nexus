@@ -6,7 +6,7 @@ struct TerminalAccessoryEditor: View {
     @ObservedObject private var model = TerminalAccessoryModel.shared
 
     var body: some View {
-        List {
+        GroupedList {
             Section {
                 ForEach(model.layout.keys) { key in
                     Text(verbatim: key.label)

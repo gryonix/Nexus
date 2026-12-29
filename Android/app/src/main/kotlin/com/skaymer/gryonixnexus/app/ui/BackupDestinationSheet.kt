@@ -102,7 +102,7 @@ fun BackupDestinationSheet(
                 }
                 GroupedSection(
                     header = stringResource(R.string.backup_destination_where),
-                    footer = stringResource(R.string.backup_destination_folder_note),
+                    note = stringResource(R.string.backup_destination_folder_note),
                 ) {
                     FieldRow(
                         label = stringResource(R.string.host_label),

@@ -8,6 +8,7 @@ public struct PhotoPrismService: ManagedService {
 
     public let id = ServiceID.photoprism
     public let displayName = "PhotoPrism"
+    public let adminPath: String? = "/library/settings"
     public let systemImage = "photo.stack"
     public let category = ServiceCategory.photos
     public let usesSharedAdminLogin = true
@@ -76,7 +77,7 @@ public struct PhotoPrismService: ManagedService {
                   # from the originals alone, and the originals are what the
                   # backup carries.
                   PHOTOPRISM_SIDECAR_YAML: "true"
-                  PHOTOPRISM_BACKUP_ALBUMS: "true"
+                  PHOTOPRISM_BACKUP_ALBUMS: "true"\(AppSettingEnvLines.photoprism(context.settings))
                 volumes:
                   - \(path)/originals:/photoprism/originals
                   - \(path)/storage:/photoprism/storage

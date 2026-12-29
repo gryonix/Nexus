@@ -1,5 +1,5 @@
 /// One row of `docker compose ps` / `docker ps -a`: container name + raw status.
-public struct ContainerStatus: Sendable, Hashable {
+public struct ContainerStatus: Sendable, Hashable, Codable {
     public let name: String
     /// Verbatim STATUS column, e.g
     public let status: String

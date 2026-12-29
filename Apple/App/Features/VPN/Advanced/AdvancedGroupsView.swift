@@ -22,7 +22,7 @@ struct AdvancedGroupsView: View {
             }
             newGroupSection
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Groups")
     }
 

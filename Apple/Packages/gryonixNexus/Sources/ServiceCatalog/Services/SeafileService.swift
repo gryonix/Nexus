@@ -15,6 +15,9 @@ public struct SeafileService: ManagedService {
 
     public let id = ServiceID.seafile
     public let displayName = "Seafile"
+    public let adminPath: String? = "/sys/"
+    public let companionApps = [CompanionApp(name: "Seafile", appStoreID: "639202512",
+        iosURLScheme: nil, androidPackage: "com.seafile.seadroid2")]
     public let systemImage = "folder.badge.person.crop"
     public let category = ServiceCategory.files
     public let usesSharedAdminLogin = true

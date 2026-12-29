@@ -9,7 +9,7 @@ struct ConfiguratorHistoryView: View {
     @State var entries: [ConfiguratorDraft]
     let onRestore: (ConfiguratorDraft) -> Void
     let onDelete: (Set<UUID>) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var confirmingClear = false
     @State private var editing = false
     @State private var selection: Set<UUID> = []
@@ -21,7 +21,7 @@ struct ConfiguratorHistoryView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             historyContent
                 .screenTitle("History")
                 #if os(iOS) || os(tvOS)

@@ -22,7 +22,7 @@ final class PrivilegedCommandTests: XCTestCase {
 final class ServiceRegistryTests: XCTestCase {
     func testCatalogListsAllServices() {
         XCTAssertEqual(Set(ServiceRegistry.all.map(\.id)),
-                       [.mailcow, .mailu, .dockerMailserver,
+                       [.mailcow, .mailu, .dockerMailserver, .stalwart,
                         .vaultwarden, .psono, .passbolt, .nextcloud, .seafile, .immich, .jellyfin, .forgejo, .gitlab,
                         .adguardHome, .pihole, .headscale, .tailscaleNode, .cloudflared, .photoprism,
                         .homepage, .authelia,

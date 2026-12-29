@@ -35,7 +35,7 @@ struct BackupConfirmSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     if loading {
@@ -55,7 +55,7 @@ struct BackupConfirmSheet: View {
                     if let estimateFailed {
                         Label(estimateFailed, systemImage: HealthLevel.critical.systemImageName)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(StatusColor.critical)
                     }
                 } header: {
                     Text(serviceName)
@@ -82,7 +82,7 @@ struct BackupConfirmSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 420, minHeight: 340)
             #endif
             .screenTitle("Back Up")

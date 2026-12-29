@@ -37,13 +37,13 @@ final class ShairportSyncTests: XCTestCase {
         let text = compose(ServiceSettings(shairportName: "Living room", shairportOutput: "hw:1,0"))
         XCTAssertTrue(text.contains("network_mode: host"))
         XCTAssertTrue(text.contains("- /dev/snd"))
-        XCTAssertTrue(text.contains(#"command: -a "Living room" -o alsa -- -d hw:1,0"#))
+        XCTAssertTrue(text.contains(#"command: -a "Living room" -o alsa -- -d plughw:1,0"#))
     }
 
     func testTheNameCannotBreakTheCommandLine() {
         let text = compose(ServiceSettings(shairportName: "A\"$(x)`b\\", shairportOutput: "hw:0;rm"))
         XCTAssertTrue(text.contains(#"-a "A(x)b""#), text)
-        XCTAssertTrue(text.contains("-d hw:0rm"), text)
+        XCTAssertTrue(text.contains("-d plughw:0rm"), text)
         XCTAssertTrue(compose(ServiceSettings(shairportName: "\"", shairportOutput: ";"))
             .contains(#"-a "gryonix" -o alsa -- -d default"#))
     }

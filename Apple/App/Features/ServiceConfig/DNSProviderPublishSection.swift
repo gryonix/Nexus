@@ -136,9 +136,7 @@ struct DNSProviderPublishSection: View {
                     .foregroundStyle(model.failed ? .red : .secondary)
             }
         } header: {
-            Text("Publish automatically")
-        } footer: {
-            Text(model.providerKind.setupHint)
+            InfoSectionHeader("Publish automatically", note: model.providerKind.setupHint)
         }
         .task { await model.loadStoredToken() }
     }

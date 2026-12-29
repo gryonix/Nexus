@@ -12,6 +12,7 @@ public struct HeadscaleService: ManagedService {
 
     public let id = ServiceID.headscale
     public let displayName = "Headscale"
+    public let companionApps = [CompanionApp.tailscale]
     public let systemImage = "point.3.filled.connected.trianglepath.dotted"
     public let category = ServiceCategory.mesh
     public let usesSharedAdminLogin = false

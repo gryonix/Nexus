@@ -19,7 +19,8 @@ enum class NotifySoundGroup(val raw: String, @StringRes val title: Int) {
     BACKUPS("backups", R.string.notify_backups),
     AGENT("agent", R.string.notify_agent_update),
     OPERATIONS("operations", R.string.notify_operations),
-    SSH("ssh", R.string.notify_ssh_logins);
+    SSH("ssh", R.string.notify_ssh_logins),
+    RESOURCES("resources", R.string.notify_unusual_load);
 
     companion object {
         /** The group of an alert kind such as `gnx.alert.backup.ok` */
@@ -30,6 +31,7 @@ enum class NotifySoundGroup(val raw: String, @StringRes val title: Int) {
             "agent_update" -> AGENT
             "operation" -> OPERATIONS
             "ssh_login" -> SSH
+            "load", "memory" -> RESOURCES
             else -> null
         }.takeIf { kind.startsWith("gnx.alert.") }
     }

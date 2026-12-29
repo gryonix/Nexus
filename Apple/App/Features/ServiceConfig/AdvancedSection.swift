@@ -31,19 +31,22 @@ struct AdvancedRow<Content: View>: View {
         self.content = content()
     }
 
+    @ViewBuilder private var label: some View {
+        if let footer {
+            Label(title, systemImage: "slider.horizontal.3").infoNote(title, footer)
+        } else {
+            Label(title, systemImage: "slider.horizontal.3")
+        }
+    }
+
     var body: some View {
         DisclosureGroup(isExpanded: Binding(
             get: { expanded },
             set: { newValue in withAnimation(.smooth) { expanded = newValue } }
         )) {
             content
-            if let footer {
-                Text(footer)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         } label: {
-            Label(title, systemImage: "slider.horizontal.3")
+            label
         }
         #if DEBUG
         .task {

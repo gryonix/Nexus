@@ -50,7 +50,11 @@ object DemoAgentServices {
         }
         "/gryonixnexusd.v1.Install/GetInstallPlan" ->
             DemoInstallPlans.get(GetInstallPlanRequest.ADAPTER.decode(request).plan_id).demoPayload()
-        else -> modsOrModels(path, request, machine)
+        else -> if (DemoServiceUsers.handles(path)) {
+            DemoServiceUsers.answer(path, request, machine)
+        } else {
+            modsOrModels(path, request, machine)
+        }
     }
 
     private fun mailboxes(machine: DemoAgentMachine) = MailboxList(

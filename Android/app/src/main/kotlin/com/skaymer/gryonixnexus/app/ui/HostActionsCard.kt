@@ -158,16 +158,7 @@ fun HostActionsCard(
         )
     }
     rebooting?.let { host ->
-        ConfirmDialog(
-            title = stringResource(R.string.actions_reboot_title),
-            message = stringResource(R.string.actions_reboot_message),
-            confirm = stringResource(R.string.actions_reboot_confirm),
-            onConfirm = {
-                rebooting = null
-                actions.reboot(deployment, host)
-            },
-            onCancel = { rebooting = null }
-        )
+        RebootConfirm(onConfirm = { rebooting = null; actions.reboot(deployment, host) }) { rebooting = null }
     }
     if (poweringOff) {
         ConfirmDialog(
@@ -236,6 +227,18 @@ private fun WakeNoteAlert(note: WakeOnLANViewModel.Note, onDismiss: () -> Unit) 
 
 private fun machineName(node: DeploymentNode): String =
     node.name.ifEmpty { node.endpoint.host }
+
+/** Asks before a machine reboots */
+@Composable
+internal fun RebootConfirm(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.actions_reboot_title),
+        message = stringResource(R.string.actions_reboot_message),
+        confirm = stringResource(R.string.actions_reboot_confirm),
+        onConfirm = onConfirm,
+        onCancel = onCancel,
+    )
+}
 
 /** What the reboot tile for one of several machines says */
 @Composable

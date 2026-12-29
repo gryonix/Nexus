@@ -5,6 +5,7 @@ import com.skaymer.gryonixnexus.app.secrets.DeploymentSecrets
 import com.skaymer.gryonixnexus.app.secrets.SecretStore
 import com.skaymer.gryonixnexus.app.servers.FleetRepository
 import com.skaymer.gryonixnexus.catalog.ServiceID
+import com.skaymer.gryonixnexus.catalog.ServiceSettings
 import com.skaymer.gryonixnexus.catalog.Topology
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.HostEndpoint
@@ -49,7 +50,7 @@ class DeploymentRecorder(
             homeWGAddress =
                 if (form.topology == Topology.VPS_RELAY_WITH_HOME_BACKEND) form.homeVPNIP else null,
             services = services,
-            serviceSettings = form.serviceSettings,
+            serviceSettings = realityDefault(form.serviceSettings, fleet.deployments.value.firstOrNull { it.id == id }),
             usesPasswordAuth = form.useExistingUser,
             scope = form.scope,
         )
@@ -66,3 +67,11 @@ class DeploymentRecorder(
         return deployment
     }
 }
+
+/** Quantum-safe VLESS starts on; an existing one keeps its choice */
+internal fun realityDefault(settings: ServiceSettings, existing: Deployment?): ServiceSettings =
+    if (existing != null && ServiceID.XRAY_REALITY in existing.services) {
+        settings.copy(xrayRealityPostQuantum = existing.serviceSettings.xrayRealityPostQuantum)
+    } else {
+        settings.copy(xrayRealityPostQuantum = true)
+    }

@@ -18,6 +18,16 @@ public enum MailboxRouting {
         return ServiceControlRouting.route(usesAgent: usesAgent,
                                            agentTransportAvailable: agentTransportAvailable)
     }
+
+    /// The engine whose mailboxes the app manages
+    public static func engine<S: Sequence>(in services: S, usesAgent: Bool) -> ServiceID?
+    where S.Element == ServiceID {
+        let installed = Set(services)
+        if usesAgent, installed.contains(.stalwart) { return .stalwart }
+        if installed.contains(.dockerMailserver) { return .dockerMailserver }
+        guard usesAgent else { return nil }
+        return [ServiceID.mailcow, .mailu, .stalwart].first { installed.contains($0) }
+    }
 }
 
 /// Mailbox management for the docker-mailserver engine

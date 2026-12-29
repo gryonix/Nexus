@@ -32,11 +32,11 @@ struct VaultwardenTwoFactorRow: View {
             if status.needsAttention {
                 Label("Users without two-factor login: \(status.usersWithoutTwoFactor) of \(status.users)",
                       systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
                     .multilineTextAlignment(.trailing)
             } else {
                 Label("Every user has it", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(StatusColor.ok)
             }
         } else {
             Text("—").foregroundStyle(.secondary)

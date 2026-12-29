@@ -10,6 +10,8 @@ public struct PsonoService: ManagedService {
 
     public let id = ServiceID.psono
     public let displayName = "Psono"
+    public let companionApps = [CompanionApp(name: "Psono", appStoreID: "1545581224",
+        iosURLScheme: nil, androidPackage: "com.psono.psono")]
     public let systemImage = "key.fill"
     public let category = ServiceCategory.passwords
     public let usesSharedAdminLogin = true

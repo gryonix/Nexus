@@ -11,7 +11,6 @@ final class AppTour: ObservableObject {
     @Published private(set) var frames: [AppTourTarget: CGRect] = [:]
     /// A step whose screen is still moving into place
     @Published private(set) var arriving: AppTourStep?
-    /// The one piece of each target a popover hangs from
     @Published private(set) var anchors: [AppTourTarget: UUID] = [:]
     private var parts: [AppTourTarget: [UUID: CGRect]] = [:]
 
@@ -20,6 +19,7 @@ final class AppTour: ObservableObject {
     func start(at first: AppTourStep? = nil) {
         step = first ?? AppTourStep.tour.first
         publishFrames()
+        for target in parts.keys { publishAnchor(of: target) }
     }
 
     func startIfDue() {
@@ -61,7 +61,8 @@ final class AppTour: ObservableObject {
     /// One view's piece of a target; nil when it leaves
     func report(_ target: AppTourTarget, part: UUID, frame: CGRect?) {
         parts[target, default: [:]][part] = frame
-        if step != nil { publishFrames() }
+        guard step != nil else { return }
+        publishFrames()
         publishAnchor(of: target)
     }
 
@@ -92,26 +93,17 @@ enum AppTourPlace: Equatable {
 }
 
 enum AppTourStep: Int, CaseIterable, Identifiable {
-    case demo, sectionBar, serverCard, serverStrip, sites, apps, metrics, security, tabBarStyle, stripStyle, finish
-
-    /// A step that offers a bar style
-    var isStyleChoice: Bool { self == .tabBarStyle || self == .stripStyle }
+    case demo, sectionBar, serverCard, serverStrip, sites, apps, metrics, security, finish
 
     var id: Int { rawValue }
 
     /// The steps this platform shows, in order
-    static var tour: [AppTourStep] {
-        #if os(macOS)
-        allCases.filter { !$0.isStyleChoice }
-        #else
-        allCases
-        #endif
-    }
+    static var tour: [AppTourStep] { allCases }
 
     var place: AppTourPlace {
         switch self {
-        case .demo, .sectionBar, .serverCard, .tabBarStyle, .finish: return .fleet
-        case .serverStrip, .sites, .security, .stripStyle: return .server(.general)
+        case .demo, .sectionBar, .serverCard, .finish: return .fleet
+        case .serverStrip, .sites, .security: return .server(.general)
         case .apps: return .server(.operations)
         case .metrics: return .server(.hosts)
         }
@@ -120,9 +112,9 @@ enum AppTourStep: Int, CaseIterable, Identifiable {
     var target: AppTourTarget? {
         switch self {
         case .demo, .finish: return nil
-        case .sectionBar, .tabBarStyle: return .sectionBar
+        case .sectionBar: return .sectionBar
         case .serverCard: return .serverCard
-        case .serverStrip, .stripStyle: return .serverStrip
+        case .serverStrip: return .serverStrip
         case .sites: return .serverSites
         case .apps: return .serverApps
         case .metrics: return .serverMetrics
@@ -140,8 +132,6 @@ enum AppTourStep: Int, CaseIterable, Identifiable {
         case .apps: return "shippingbox"
         case .metrics: return "chart.xyaxis.line"
         case .security: return "shield.lefthalf.filled"
-        case .tabBarStyle: return "paintbrush"
-        case .stripStyle: return "arrow.left.and.right"
         case .finish: return "checkmark.seal"
         }
     }
@@ -164,8 +154,6 @@ enum AppTourStep: Int, CaseIterable, Identifiable {
         case .apps: return "Apps"
         case .metrics: return "Metrics"
         case .security: return "Protection"
-        case .tabBarStyle: return "Two looks for the bottom bar"
-        case .stripStyle: return "Two looks for the server strip"
         case .finish: return "That's the tour"
         }
     }
@@ -175,9 +163,13 @@ enum AppTourStep: Int, CaseIterable, Identifiable {
         case .demo:
             return "Invented servers, so every screen works before you own one. Nothing here touches a real machine, and they disappear once you add your own server."
         case .sectionBar:
+            #if STORE_EDITION
+            return "Tap to switch, tap the current one again to go back to its start, hold one for more."
+            #else
             return Self.onMac
                 ? "Servers, Metrics, VPN, Configurator and Settings. Right-click one to choose which sections show."
                 : "Servers, Metrics, VPN, Configurator and Settings. Tap to switch, tap the current one again to go back to its start, hold one for more."
+            #endif
         case .serverCard:
             return Self.onMac
                 ? "Each card shows a server's state and live load. Click one to open it — the tour opens this one for you."
@@ -194,10 +186,6 @@ enum AppTourStep: Int, CaseIterable, Identifiable {
             return "Live CPU, memory, disk and traffic for every machine. Open a chart to see further back."
         case .security:
             return "CrowdSec stops attackers. See who was blocked, block addresses by hand, and set automatic rules — by country too."
-        case .tabBarStyle:
-            return "This app's own bar or the system's. Try it — the bar below changes right away. Also in Settings → Appearance → Bars."
-        case .stripStyle:
-            return "Ours scrolls sideways when a server has more sections than fit; the system's squeezes them and cuts the names. Try both — the strip above changes right away."
         case .finish:
             return "When you are ready, add your own server in Configurator. The tour is always in Settings."
         }

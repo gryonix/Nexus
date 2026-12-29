@@ -37,7 +37,7 @@ import com.skaymer.gryonixnexus.app.MainActivity
 @Composable
 fun WidgetFrame(content: @Composable () -> Unit) {
     Box(
-        GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(ImageProvider(R.drawable.widget_frame))
+        GlanceModifier.fillMaxSize().cornerRadius(22.dp).background(widgetBackground(LocalWidgetLook.current))
             .padding(14.dp).clickable(actionStartActivity<MainActivity>()),
     ) { content() }
 }
@@ -51,8 +51,7 @@ fun WidgetText(
     secondary: Boolean = false,
     maxLines: Int = 1,
 ) {
-    val provider = color?.let { ColorProvider(it) }
-        ?: if (secondary) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface
+    val provider = color?.let { ColorProvider(it) } ?: widgetInk(secondary)
     Text(text, style = TextStyle(fontSize = size, fontWeight = weight, color = provider), maxLines = maxLines)
 }
 
@@ -61,19 +60,14 @@ fun WidgetText(
 fun StatusCard(verdict: WidgetPresentation.Verdict, title: String, headline: String, detail: String?, age: String?) {
     WidgetFrame {
         Column(GlanceModifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WidgetText("●", size = 12.sp, color = WidgetPresentation.tint(verdict), secondary = true)
-                Spacer(GlanceModifier.width(4.dp))
-                WidgetText(title, secondary = true)
-            }
-            Spacer(GlanceModifier.height(6.dp))
-            WidgetText(headline, size = 18.sp, weight = FontWeight.Bold, maxLines = 2)
+            WidgetHeader(title, verdict)
+            Spacer(GlanceModifier.defaultWeight())
+            WidgetText(headline, size = 20.sp, weight = FontWeight.Bold, maxLines = 2)
             detail?.let {
                 Spacer(GlanceModifier.height(4.dp))
                 WidgetText(it, secondary = true, maxLines = 2)
             }
-            Spacer(GlanceModifier.defaultWeight())
-            age?.let { WidgetText(it, size = 11.sp, secondary = true) }
+            if (LocalWidgetLook.current.showsUpdated) age?.let { WidgetText(it, size = 11.sp, secondary = true) }
         }
     }
 }
@@ -93,31 +87,6 @@ fun UnavailableCard(title: String, available: Boolean, hint: Int = R.string.widg
     }
 }
 
-/** A labelled share drawn as a filled track */
+/** A labelled share drawn as segments */
 @Composable
-fun LoadBar(name: String, percent: Double?) {
-    val share = ((percent ?: 0.0) / 100).coerceIn(0.0, 1.0).toFloat()
-    Column(GlanceModifier.fillMaxWidth()) {
-        Row(GlanceModifier.fillMaxWidth()) {
-            WidgetText(name, size = 11.sp, secondary = true)
-            Spacer(GlanceModifier.defaultWeight())
-            WidgetText(WidgetPresentation.percent(percent), size = 11.sp)
-        }
-        Spacer(GlanceModifier.height(2.dp))
-        TintedBar(share, percent)
-    }
-}
-
-/** A bar in the load colour, on every Android */
-@Composable
-private fun TintedBar(share: Float, percent: Double?) {
-    val layout = when (WidgetPresentation.loadTint(percent)) {
-        WidgetPresentation.GREEN -> R.layout.widget_bar_green
-        WidgetPresentation.ORANGE -> R.layout.widget_bar_orange
-        WidgetPresentation.RED -> R.layout.widget_bar_red
-        else -> R.layout.widget_bar_none
-    }
-    val views = RemoteViews(LocalContext.current.packageName, layout)
-    views.setProgressBar(R.id.widget_bar, 100, (share * 100).toInt(), false)
-    AndroidRemoteViews(views, GlanceModifier.fillMaxWidth().height(4.dp))
-}
+fun LoadBar(name: String, percent: Double?) = MetricRow(name, percent)

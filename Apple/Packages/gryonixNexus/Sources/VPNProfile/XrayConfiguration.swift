@@ -122,7 +122,7 @@ public enum XrayConfiguration {
 
     /// The VLESS user
     private static func user(_ vless: ProxyLinkConfig.VLESSParameters) -> [String: Any] {
-        var user: [String: Any] = ["id": vless.uuid, "encryption": "none"]
+        var user: [String: Any] = ["id": vless.uuid, "encryption": vless.encryption]
         if !vless.flow.isEmpty { user["flow"] = vless.flow }
         return user
     }

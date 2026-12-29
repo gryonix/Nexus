@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Every service with its update state and last run
 struct UpdateServicesView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     var body: some View {
         Form {
@@ -15,7 +15,7 @@ struct UpdateServicesView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -27,7 +27,7 @@ struct UpdateServicesView: View {
 
 /// One service: name, last run, and what the check found
 struct UpdateStatusRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let id: ServiceID
 
     var body: some View {
@@ -55,7 +55,7 @@ struct UpdateStatusRow: View {
         case .rebuiltBySetup:
             Text("Moves with the app").foregroundStyle(.secondary)
         case .unknown:
-            Text("Could not check").foregroundStyle(.orange)
+            Text("Could not check").foregroundStyle(StatusColor.warning)
         case nil:
             Text("Not checked").foregroundStyle(.secondary)
         }
@@ -63,7 +63,7 @@ struct UpdateStatusRow: View {
 
     private func available(_ images: [String]) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
-            Text("Update available").foregroundStyle(.orange)
+            Text("Update available").foregroundStyle(StatusColor.warning)
             Text(verbatim: images.joined(separator: ", "))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -90,9 +90,9 @@ struct LastUpdateCaption: View {
             case .updated:
                 Text("Last update: done").foregroundStyle(.secondary)
             case .rolledBack(let reason):
-                Text("Last update rolled back: \(reason)").foregroundStyle(.orange)
+                Text("Last update rolled back: \(reason)").foregroundStyle(StatusColor.warning)
             case .failed(let reason):
-                Text("Last update failed: \(reason)").foregroundStyle(.orange)
+                Text("Last update failed: \(reason)").foregroundStyle(StatusColor.warning)
             }
         }
         .font(.caption2)

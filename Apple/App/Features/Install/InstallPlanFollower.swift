@@ -95,7 +95,7 @@ struct InstallPlanFollower {
 
     /// Whether a mail server came up
     static func installedMail(_ plan: AgentInstallPlan) -> Bool {
-        let mail = [ServiceID.mailcow, .mailu, .dockerMailserver].map(\.rawValue)
+        let mail = [ServiceID.mailcow, .mailu, .dockerMailserver, .stalwart].map(\.rawValue)
         return plan.items.contains { $0.state == .done && mail.contains($0.agentServiceID) }
     }
 }

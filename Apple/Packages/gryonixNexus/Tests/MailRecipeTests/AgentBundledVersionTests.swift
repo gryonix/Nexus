@@ -79,3 +79,15 @@ final class AgentVersionTests: XCTestCase {
         XCTAssertTrue(AgentVersion.isNewer("0.0.83-rc1", than: "0.0.82"))
     }
 }
+
+final class RealityPostQuantumAgentTests: XCTestCase {
+    func testOnlyAgentsFromTheFirstDateApplyIt() {
+        XCTAssertFalse(AgentVersion.appliesRealityPostQuantum(nil))
+        XCTAssertFalse(AgentVersion.appliesRealityPostQuantum(""))
+        XCTAssertFalse(AgentVersion.appliesRealityPostQuantum("26.12.2"))
+        XCTAssertFalse(AgentVersion.appliesRealityPostQuantum("26.12.4-3"))
+        XCTAssertTrue(AgentVersion.appliesRealityPostQuantum("26.12.5"))
+        XCTAssertTrue(AgentVersion.appliesRealityPostQuantum("26.12.5-1"))
+        XCTAssertTrue(AgentVersion.appliesRealityPostQuantum("27.1.2"))
+    }
+}

@@ -232,7 +232,7 @@ class ServerSessions(
         bastions[key]?.let { if (it.isConnected) return it else bastions.remove(key) }
 
         val bastionSecrets = hop.fleetServerID?.let { DeploymentSecrets(store, it) }
-        val client = SSHClients.create()
+        val client = SSHClients.create(host = endpoint.host)
         client.addHostKeyVerifier(
             TOFUHostKeyVerifier(
                 hostLabel = endpoint.host,
@@ -370,7 +370,7 @@ class ServerSessions(
         secrets: DeploymentSecrets,
         via: SSHClient? = null,
     ): SSHClient {
-        val client = SSHClients.create()
+        val client = SSHClients.create(host = address)
         val kind = host.kind
         client.addHostKeyVerifier(
             TOFUHostKeyVerifier(

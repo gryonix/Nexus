@@ -31,7 +31,7 @@ struct PortForwardsView: View {
                 } label: { Label("Add forward", systemImage: "plus") }
             }
         }
-        .sheet(item: $editing) { forward in
+        .paneSheet(item: $editing) { forward in
             PortForwardEditor(forward: forward, existing: manager.forwards) { manager.save($0) }
         }
         .onReceive(tick) { _ in manager.refreshCounts() }
@@ -80,10 +80,10 @@ private struct PortForwardEditor: View {
     @State var forward: PortForward
     let existing: [PortForward]
     let onSave: (PortForward) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     TextField("Name (optional)", text: $forward.name)

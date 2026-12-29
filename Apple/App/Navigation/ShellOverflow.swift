@@ -7,6 +7,7 @@ final class ShellOverflow: ObservableObject {
     @Published var sections: [AppTab] = []
     @Published var current: AppTab?
 
+    /// Screens on show that hide the bottom bar
     @Published var screensOwningBottom = 0
 
     private init() {}
@@ -17,6 +18,9 @@ struct OwnsBottomEdge: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            #if os(iOS)
+            .toolbar(.hidden, for: .tabBar)
+            #endif
             .onAppear { overflow.screensOwningBottom += 1 }
             .onDisappear { overflow.screensOwningBottom = max(0, overflow.screensOwningBottom - 1) }
     }

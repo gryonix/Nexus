@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.AIServicesNetwork
 
 import com.skaymer.gryonixnexus.catalog.Apt
@@ -46,14 +47,14 @@ class OllamaService : ManagedService {
                   # Answer requests from the other containers on this host, not
                   # only from inside its own. The port is still bound to
                   # loopback below, so this widens nothing the outside can see.
-                  OLLAMA_HOST: "0.0.0.0:$API_PORT"
+                  OLLAMA_HOST: "0.0.0.0:$API_PORT"@ENV@
                 volumes:
                   # Models. The one bind mount in this catalog that is expected
                   # to reach tens of gigabytes.
                   - $path/models:/root/.ollama
                 ports:
                   - "127.0.0.1:$API_PORT:$API_PORT"
-            """.trimIndent() + AIServicesNetwork.COMPOSE_TAIL,
+            """.trimIndent().embedding("ENV" to AppSettingEnvLines.ollama(context.settings)) + AIServicesNetwork.COMPOSE_TAIL,
             envTemplate = null
         )
     }

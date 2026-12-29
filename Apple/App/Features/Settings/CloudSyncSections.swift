@@ -26,9 +26,7 @@ struct CloudSyncPasswordSection: View {
                 Text(problem).foregroundStyle(.red)
             }
         } header: {
-            Text("Password")
-        } footer: {
-            Text("The password never leaves your devices. If it is lost, what is in iCloud cannot be read; every device asks for it once.")
+            InfoSectionHeader("Password", note: "The password never leaves your devices. If it is lost, what is in iCloud cannot be read; every device asks for it once.")
         }
     }
 

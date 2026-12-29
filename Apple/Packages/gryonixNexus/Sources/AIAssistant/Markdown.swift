@@ -79,3 +79,34 @@ public enum MarkdownBlocks {
         }
     }
 }
+
+public extension MarkdownBlocks {
+    /// JSON objects the model invented become plain paragraphs
+    static func readable(_ blocks: [MarkdownBlock]) -> [MarkdownBlock] {
+        blocks.flatMap { block -> [MarkdownBlock] in
+            guard case .code(_, let text) = block, let values = jsonTexts(text) else { return [block] }
+            return values.map { MarkdownBlock.paragraph($0) }
+        }
+    }
+
+    /// String values of a JSON object, in written order
+    static func jsonTexts(_ text: String) -> [String]? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("{"), trimmed.hasSuffix("}"),
+              (try? JSONSerialization.jsonObject(with: Data(trimmed.utf8))) is [String: Any],
+              let pair = try? NSRegularExpression(pattern: #""(?:[^"\\]|\\.)*"\s*:\s*"((?:[^"\\]|\\.)*)""#)
+        else { return nil }
+        let range = NSRange(trimmed.startIndex..., in: trimmed)
+        let values = pair.matches(in: trimmed, range: range).compactMap { match -> String? in
+            guard let raw = Range(match.range(at: 1), in: trimmed) else { return nil }
+            return try? JSONDecoder().decode(String.self, from: Data("\"\(trimmed[raw])\"".utf8))
+        }
+        let shown = values.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return shown.isEmpty ? nil : shown
+    }
+
+    /// The redaction mark, in the reader's own word
+    static func hidingSecrets(_ text: String, as word: String) -> String {
+        text.replacingOccurrences(of: #"\[REDACTED[^\]]*\]"#, with: word, options: .regularExpression)
+    }
+}

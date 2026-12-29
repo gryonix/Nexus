@@ -49,7 +49,7 @@ private struct ProcessListSection: View {
                 HStack { ProgressView().controlSize(.small); Text("Reading processes…") }
             }
             ForEach(rows) { ProcessRowView(row: $0) }
-            if let error { Text(verbatim: error).foregroundStyle(.red) }
+            if let error { Text(verbatim: error).foregroundStyle(StatusColor.critical) }
         } footer: {
             Text("Updates every 5 seconds.")
         }

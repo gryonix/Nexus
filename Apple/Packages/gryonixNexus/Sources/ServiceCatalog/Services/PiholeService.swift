@@ -10,6 +10,7 @@ public struct PiholeService: ManagedService {
 
     public let id = ServiceID.pihole
     public let displayName = "Pi-hole"
+    public let adminPath: String? = "/admin"
     public let systemImage = "shield.lefthalf.filled"
     public let category = ServiceCategory.network
     public let usesSharedAdminLogin = false
@@ -31,6 +32,20 @@ public struct PiholeService: ManagedService {
         guard !servers.isEmpty else { return "" }
         return "\n    # Blocklist downloads resolve here, not at the router\n    dns:"
             + servers.map { "\n      - \($0)" }.joined()
+    }
+
+    /// FTL env lines for the non-default app settings
+    static func settingLines(_ settings: ServiceSettings) -> String {
+        var lines = ""
+        if settings.value(forKey: "pihole_dnssec") == "true" {
+            lines += "\n      FTLCONF_dns_dnssec: \"true\""
+        }
+        let level = settings.value(forKey: "pihole_privacy_level")
+        if level != "0" { lines += "\n      FTLCONF_misc_privacylevel: \"\(level)\"" }
+        if settings.value(forKey: "pihole_query_logging") != "true" {
+            lines += "\n      FTLCONF_dns_queryLogging: \"false\""
+        }
+        return lines
     }
 
     public func composeFile(_ context: ServiceContext) -> ComposeFile? {
@@ -56,7 +71,7 @@ public struct PiholeService: ManagedService {
                   # setting. What is actually reachable is decided by the
                   # published address below.
                   FTLCONF_dns_listeningMode: all
-                  FTLCONF_dns_upstreams: \(context.settings.piholeUpstreams)
+                  FTLCONF_dns_upstreams: \(context.settings.piholeUpstreams)\(Self.settingLines(context.settings))
                 volumes:
                   - \(path)/etc-pihole:/etc/pihole
                 ports:

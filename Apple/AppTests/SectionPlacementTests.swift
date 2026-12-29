@@ -13,8 +13,16 @@ final class SectionPlacementTests: XCTestCase {
     /// The bar somebody who has never touched it gets
     func testTheDefaultOrderIsTheOneTheOwnerAskedFor() {
         XCTAssertEqual(TabBarSettings(defaults: defaults("tabs.order.test")).order,
-                       [.servers, .metrics, .containers, .vpn, .terminal, .ai, .configurator, .settings],
+                       [.servers, .metrics, .containers, .vpn, .terminal, .ai, .configurator, .events, .settings],
                        "servers, metrics, vpn, terminal, AI, configurator, settings — containers rides beside metrics, terminal is hidden by its placement and AI by its module, not by their position")
+    }
+
+    func testEventsStartHiddenAndStayShownOnceSwitchedOn() {
+        let store = defaults("tabs.events.test")
+        let first = TabBarSettings(defaults: store)
+        XCTAssertFalse(first.isVisible(.events))
+        first.setVisible(true, for: .events)
+        XCTAssertTrue(TabBarSettings(defaults: store).isVisible(.events))
     }
 
     func testAnUntouchedOldOrderIsBroughtForwardWholesale() {

@@ -24,6 +24,7 @@ extension DashboardViewModel {
             let operations = try await notifyOperations()
             let current = try await operations.settings()
             RelayServers.remember(current.serverID, as: deployment.id, host: deployment.servicesHost)
+            RelayServers.rememberWidgetKey(current.widgetKey, of: current.serverID)
             let appKey = await Self.devicePublicKey(for: deployment)
             let follows = !NotifyChannelDefault.keepsOwn(current, deploymentID: deployment.id,
                                                          wanted: channel, defaults: defaults)
@@ -72,6 +73,7 @@ extension DashboardViewModel {
                 let operations = AgentNotifyOperations(client: client, gate: AgentChannelGate.shared(for: deployment.id))
                 let current = try await operations.settings()
                 RelayServers.remember(current.serverID, as: deployment.id, host: host)
+                RelayServers.rememberWidgetKey(current.widgetKey, of: current.serverID)
                 if let request = Self.notifyMirrorRequest(primary: primary, current: current, appKey: appKey) {
                     try await operations.save(request)
                 }

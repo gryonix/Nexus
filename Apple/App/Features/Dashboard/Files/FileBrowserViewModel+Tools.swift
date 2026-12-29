@@ -96,11 +96,6 @@ extension FileBrowserViewModel {
         }
     }
 
-    func endPreview() {
-        if let url = previewURL { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        previewURL = nil
-    }
-
     func thumbnail(for entry: RemoteFileEntry) async -> Data? {
         guard entry.canThumbnail else { return nil }
         let key = "\(deployment.id)\(entry.path)\(entry.size ?? 0)\(entry.modified?.timeIntervalSince1970 ?? 0)"

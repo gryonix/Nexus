@@ -7,7 +7,7 @@ import SwiftUI
 import VPNTunnel
 
 struct MenuBarVPNView: View {
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
     @ObservedObject private var settings = MenuBarSettings.shared
     @StateObject private var servers = ServerListViewModel()
     @Environment(\.openURL) private var openURL
@@ -73,8 +73,8 @@ struct MenuBarVPNView: View {
                 row("Protocol", ThisDeviceTunnelChoices.protocolLabel(profile.protocolID,
                                                                       obfuscated: profile.isObfuscated))
                 if tunnel.status.isActive {
-                    row("This session", TunnelPresentation.traffic(tunnel.state.statistics))
-                    if let handshake = tunnel.state.statistics.lastHandshake {
+                    row("This session", TunnelPresentation.traffic(tunnel.statistics))
+                    if let handshake = tunnel.statistics.lastHandshake {
                         row("Last handshake", TunnelPresentation.age(of: handshake))
                     }
                 }

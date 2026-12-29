@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.transport
 
+import com.skaymer.gryonixnexus.servercontrol.SshQuantumChoices
 import net.schmizz.keepalive.KeepAliveProvider
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
@@ -12,8 +13,11 @@ object SSHClients {
     /** Pauses before redialling a server that hung up silently */
     val REDIAL_PAUSES_MS = listOf(15_000L, 30_000L)
 
-    fun create(timeoutMs: Int = CONNECT_TIMEOUT_MS): SSHClient {
-        val config = DefaultConfig().apply { keepAliveProvider = KeepAliveProvider.KEEP_ALIVE }
+    fun create(timeoutMs: Int = CONNECT_TIMEOUT_MS, host: String? = null): SSHClient {
+        val config = DefaultConfig().apply {
+            keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+            if (host == null || SshQuantumChoices.isEnabled(host)) PostQuantumKex.applyTo(this)
+        }
         return SSHClient(config).apply {
             connectTimeout = timeoutMs
             connection.keepAlive.keepAliveInterval = KEEPALIVE_SECONDS

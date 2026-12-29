@@ -198,7 +198,7 @@ private fun DiskChoice(
 ) {
     GroupedSection(
         header = stringResource(R.string.cache_disk_title),
-        footer = stringResource(R.string.cache_note),
+        note = stringResource(R.string.cache_note),
     ) {
         if (candidates.isEmpty()) {
             ValueRow(

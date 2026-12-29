@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Picks several services to back up now, and the key
 struct BackupNowSheet: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onCancel: () -> Void
     let onConfirm: (BackupNowChoice) -> Void
 
@@ -30,7 +30,7 @@ struct BackupNowSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 BackupNowServicesSection(services: services, chosen: choice.services, select: select)
                 BackupNowSizeSection(total: total, isLoading: !estimating.isEmpty)
@@ -38,7 +38,7 @@ struct BackupNowSheet: View {
                                     alwaysEncryptedNames: alwaysEncryptedNames, hasStoredKey: hasStoredKey)
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 440, minHeight: 480)
             #endif
             .screenTitle("Back up now")

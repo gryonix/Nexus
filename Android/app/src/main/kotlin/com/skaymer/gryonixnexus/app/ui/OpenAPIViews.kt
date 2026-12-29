@@ -40,6 +40,7 @@ private fun groupText(text: String): String = when (text) {
     "API" -> stringResource(R.string.api_group_api)
     "Phone, desktop and browser apps sync your passwords." -> stringResource(R.string.api_group_bitwarden_detail)
     "Calendars, contacts and ActiveSync in mail apps." -> stringResource(R.string.api_group_mail_detail)
+    "Mail, calendars and contacts in mail apps." -> stringResource(R.string.api_group_mail_detail_stalwart)
     "Other services start your workflows." -> stringResource(R.string.api_group_webhooks_detail)
     "Files, calendars and contacts in the apps. Sign in once over the VPN." -> stringResource(R.string.api_group_nextcloud_detail)
     "Photo backup from the phone." -> stringResource(R.string.api_group_immich_detail)

@@ -12,6 +12,7 @@ public struct VPNPanelService: ManagedService {
 
     public let id = ServiceID.vpnPanel
     public let displayName = "VPN Panel"
+    public let adminPath: String? = "/"
     public let systemImage = "shield.checkerboard"
     public let category = ServiceCategory.implicit
     /// The VPN protocols brought it — see `ManagedService.displayCategory`

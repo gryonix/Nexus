@@ -69,6 +69,7 @@ pihole_hostname
 pihole_path	/opt/pihole
 pihole_serves_network	false
 pihole_upstreams	1.1.1.1;1.0.0.1
+power_options	
 psono_hostname	
 psono_path	/opt/psono
 qdrant_path	/opt/qdrant
@@ -83,6 +84,9 @@ shairport_options
 shairport_output	default
 shairport_path	/opt/shairport-sync
 speaker_name	
+spotify_mixer	
+spotify_output	
+stalwart_path	/opt/stalwart
 tailscale_login_server	
 tailscale_node_name	
 tailscale_node_path	/opt/tailscale
@@ -97,3 +101,4 @@ wireguard_vpn_port	51820
 xray_reality_path	/opt/xray
 xray_reality_port	8443
 xray_reality_sni	www.apple.com
+xray_reality_post_quantum	false

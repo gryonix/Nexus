@@ -6,6 +6,7 @@ import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -30,6 +31,8 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class SeafileService : ManagedService {
     override val id = ServiceID.SEAFILE
     override val displayName = "Seafile"
+    override val adminPath: String? = "/sys/"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Seafile", "639202512", null, "com.seafile.seadroid2"))
     override val systemImage = "folder.badge.person.crop"
     override val category = ServiceCategory.FILES
     override val usesSharedAdminLogin = true

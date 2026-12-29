@@ -32,7 +32,7 @@ enum PushRelays {
     static func remember(_ url: String) {
         guard url.hasPrefix("https://") else { return }
         var saved = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
-        saved.insert(url)
+        guard saved.insert(url).inserted else { return }
         UserDefaults.standard.set(Array(saved), forKey: key)
     }
 

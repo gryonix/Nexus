@@ -25,6 +25,7 @@ struct WrappingPicker<Selection: Hashable, Content: View>: View {
         Picker(title, selection: $selection) { content }
             .labelsHidden()
             .accessibilityLabel(Text(title))
+            .onChange(of: selection) { Haptics.play(.selection) }
     }
 }
 

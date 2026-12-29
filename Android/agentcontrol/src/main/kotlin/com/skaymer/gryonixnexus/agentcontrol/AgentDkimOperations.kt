@@ -10,9 +10,12 @@ class AgentDkimOperations(
     private val client: AgentClient,
     private val gate: AgentChannelGate? = null,
 ) : DKIMManaging {
-    override suspend fun fetchRecords(): List<DKIMRecord> =
+    override suspend fun fetchRecords(): List<DKIMRecord> = fetchRecords("")
+
+    /** One named engine's records; empty names the one serving mail */
+    suspend fun fetchRecords(serviceID: String): List<DKIMRecord> =
         agentFailure("dkim") {
-            gate.gated { client.getDkimRecords() }.map { DKIMRecord(it.name, it.value_) }
+            gate.gated { client.getDkimRecords(serviceID) }.map { DKIMRecord(it.name, it.value_) }
         }
 }
 

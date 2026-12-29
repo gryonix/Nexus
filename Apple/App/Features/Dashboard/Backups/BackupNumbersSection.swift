@@ -54,7 +54,7 @@ struct BackupProblemRow: View {
         if let failure = model.failure {
             Label(failure, systemImage: HealthLevel.warning.systemImageName)
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
         }
     }
 }

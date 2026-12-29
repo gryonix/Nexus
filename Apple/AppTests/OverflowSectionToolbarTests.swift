@@ -12,6 +12,7 @@ final class OverflowSectionToolbarTests: XCTestCase {
         (.terminal, "App/Features/Terminal/TerminalSection.swift"),
         (.ai, "App/Features/AI/AITabView.swift"),
         (.configurator, "App/Navigation/AppRootView.swift"),
+        (.events, "App/Features/Events/FleetEventsView.swift"),
         (.settings, "App/Features/Settings/AppSettingsView.swift")
     ]
 
@@ -40,7 +41,7 @@ final class OverflowSectionToolbarTests: XCTestCase {
             let source = try String(contentsOf: repoRoot.appendingPathComponent(path), encoding: .utf8)
             let lines = source.components(separatedBy: .newlines)
             guard let call = lines.firstIndex(where: { $0.contains(".sectionToolbar(") }),
-                  let stack = lines.firstIndex(where: { $0.contains("NavigationStack") }) else {
+                  let stack = lines.firstIndex(where: Self.opensStack) else {
                 XCTFail("\(path): expected both a NavigationStack and the toolbar call")
                 continue
             }
@@ -60,6 +61,11 @@ final class OverflowSectionToolbarTests: XCTestCase {
                               + "outside the stack and draws nothing")
             }
         }
+    }
+
+    /// A NavigationStack, or PaneStack which opens one
+    private static func opensStack(_ line: String) -> Bool {
+        line.contains("NavigationStack") || line.contains("PaneStack {")
     }
 
     private static func declaration(containing line: Int, in lines: [String]) -> String {

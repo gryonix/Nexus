@@ -17,11 +17,13 @@ import com.skaymer.gryonixnexus.servercontrol.SSHCommandRunner
 import com.skaymer.gryonixnexus.servercontrol.SSHHostID
 import com.skaymer.gryonixnexus.catalog.ServiceCommand
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** One long run the app is showing, whoever started it */
 data class RunningJob(
@@ -96,13 +98,26 @@ class RunningJobs(
         scope.launch {
             if (!sweeping.tryLock()) return@launch
             try {
-                for (deployment in deployments()) {
-                    adopt(deployment)
-                    adoptDetached(deployment)
+                coroutineScope {
+                    for (deployment in deployments()) launch { adoptAll(deployment) }
                 }
             } finally {
                 sweeping.unlock()
             }
+        }
+    }
+
+    /** Picks up what runs on the server just opened */
+    fun sweep(deployment: Deployment) {
+        scope.launch { adoptAll(deployment) }
+    }
+
+    private val adopting = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    private suspend fun adoptAll(deployment: Deployment) {
+        adopting.getOrPut(deployment.id.toString()) { Mutex() }.withLock {
+            adopt(deployment)
+            adoptDetached(deployment)
         }
     }
 

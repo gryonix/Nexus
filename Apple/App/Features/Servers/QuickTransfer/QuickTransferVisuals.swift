@@ -161,7 +161,7 @@ struct QuickTransferArrivalView: View {
         VStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 52))
-                .foregroundStyle(.green)
+                .foregroundStyle(StatusColor.ok)
                 .symbolEffect(.bounce, value: landed)
             ForEach(Array(names.prefix(4).enumerated()), id: \.offset) { _, name in
                 QuickTransferServerChip(name: name)

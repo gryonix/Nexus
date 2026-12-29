@@ -40,15 +40,15 @@ struct AddServiceSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 formRows
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle("Add service")
             .raisedNavigationTitle()
             .toolbar { addToolbar }
-            .navigationDestination(isPresented: $settingUp) {
+            .paneDestination(isPresented: $settingUp) {
                 AddServiceSetupStep(services: chosen, deployment: deployment, findings: findings) { settings in
                     onInstall(chosen, mount, settings)
                 }
@@ -108,7 +108,7 @@ struct AddServiceSheet: View {
     if let warning = memoryWarning {
         Section {
             Label(warning, systemImage: "memorychip")
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
         }
     }
     if selection.contains(.ollama) { ollamaAdviceSection }
@@ -150,7 +150,7 @@ struct AddServiceSheet: View {
                                                                     machineBytes: memoryBytes.map { UInt64($0) }) {
                 Label(UIL10n.string("This model needs about %lld GB of memory; the machine has %lld GB. It may be very slow or fail to load.", need, have),
                       systemImage: "memorychip")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         } footer: {
             Text("Rough need: up to 3B parameters 4 GB, 7–8B 8 GB, 13–14B 16 GB, 30B and more 32 GB.")

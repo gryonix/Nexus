@@ -19,13 +19,13 @@ struct UninstallServiceSheet: View {
     private var purge: PurgeOptions { PurgeOptions(data: purgeData, backups: purgeBackups) }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 if !alsoRemoved.isEmpty {
                     Section {
                         Label("The VPN services share one panel, so they are removed together: \(alsoRemoved.joined(separator: ", ")).",
                               systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(StatusColor.warning)
                             .font(.callout)
                     }
                 }
@@ -34,7 +34,7 @@ struct UninstallServiceSheet: View {
                     Section {
                         Label("VPN-only access ends with the VPN: these admin panels become reachable from the internet again — \(unguardedPanels.joined(separator: ", ")). Set a strong password on each before removing.",
                               systemImage: "lock.open.trianglebadge.exclamationmark")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(StatusColor.warning)
                             .font(.callout)
                     }
                 }
@@ -49,7 +49,7 @@ struct UninstallServiceSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             .screenTitle("Remove \(name ?? service.displayName)?")
             #if os(iOS) || os(tvOS)

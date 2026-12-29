@@ -10,14 +10,14 @@ struct ContainerGroupLogSheet: View {
     let deployment: Deployment
     let group: ContainerGroup
     @ObservedObject var model: ContainersFleetViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var lines: [ContainerLogLine] = []
     @State private var failure: String?
     @State private var task: Task<Void, Never>?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Group {
                 if let failure {
                     ContentUnavailableView {
@@ -101,7 +101,7 @@ struct ContainerBackupPlanSheet: View {
     let deployment: Deployment
     let group: ContainerGroup
     @ObservedObject var model: ContainersFleetViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var plan: ContainerBackupPlan?
     @State private var schedule: ContainerBackupSchedule?
@@ -113,7 +113,7 @@ struct ContainerBackupPlanSheet: View {
     @State private var archivesFailure: String?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 if let failure {
                     Section { Text(verbatim: failure).foregroundStyle(.secondary).textSelection(.enabled) }
@@ -124,7 +124,7 @@ struct ContainerBackupPlanSheet: View {
                     Section { HStack { ProgressView().controlSize(.small); Text("Working out what this would take…") } }
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle("Backup")
             #if os(iOS) || os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -349,7 +349,7 @@ struct ContainerRemovalSheet: View {
     let deployment: Deployment
     let group: ContainerGroup
     @ObservedObject var model: ContainersFleetViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var purgeData = false
     @State private var purgeBackups = false
@@ -359,7 +359,7 @@ struct ContainerRemovalSheet: View {
     @State private var log: [String] = []
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     Toggle("Also delete its data", isOn: $purgeData)
@@ -381,10 +381,10 @@ struct ContainerRemovalSheet: View {
                 }
 
                 if let failure {
-                    Section { Text(verbatim: failure).foregroundStyle(.red).textSelection(.enabled) }
+                    Section { Text(verbatim: failure).foregroundStyle(StatusColor.critical).textSelection(.enabled) }
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle(Text(verbatim: group.displayName))
             #if os(iOS) || os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -498,7 +498,7 @@ struct ContainerOperationSheet: View {
     let group: ContainerGroup
     let kind: Kind
     @ObservedObject var model: ContainersFleetViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var log: [String] = []
     @State private var outcome: String?
@@ -508,7 +508,7 @@ struct ContainerOperationSheet: View {
     @State private var skippedBackup = false
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     if isRunning {
@@ -528,7 +528,7 @@ struct ContainerOperationSheet: View {
                     }
                 }
                 if let failure {
-                    Section { Text(verbatim: failure).foregroundStyle(.red).textSelection(.enabled) }
+                    Section { Text(verbatim: failure).foregroundStyle(StatusColor.critical).textSelection(.enabled) }
                 }
                 if mayUpdateWithoutBackup && !isRunning {
                     Section {
@@ -542,7 +542,7 @@ struct ContainerOperationSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle(Text(verbatim: group.displayName))
             #if os(iOS) || os(tvOS)
             .navigationBarTitleDisplayMode(.inline)

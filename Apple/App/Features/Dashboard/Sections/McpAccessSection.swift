@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The read-only MCP door for outside AI agents
 struct McpAccessSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @ObservedObject private var modules = ModuleSettings.shared
     @State private var state: Gryonixnexusd_V1_McpAccessState?
     @State private var newKey: UserSSHKey?
@@ -18,7 +18,7 @@ struct McpAccessSection: View {
                 Toggle("Read-only access for AI agents", isOn: Binding(get: { state?.enabled ?? false }, set: change))
                     .disabled(state == nil || busy)
                 if let newKey { McpKeyHandout(key: newKey, config: config(for: newKey)) }
-                if let error { Text(error).font(.caption).foregroundStyle(.orange) }
+                if let error { Text(error).font(.caption).foregroundStyle(StatusColor.warning) }
             } header: {
                 InfoSectionHeader("MCP") {
                     Text("Lets an AI agent on your computer read this server over SSH: services, state, metrics, security and logs, with secrets cut out. It cannot change anything.")
@@ -69,7 +69,9 @@ private struct McpKeyHandout: View {
             Text("Save the key as ~/.ssh/gryonix-mcp (chmod 600) and add the entry to your AI client. The key is shown only now.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            #if !os(tvOS)
             ShareLink(item: key.privateKeyPEM) { Label("Share the key", systemImage: "key") }
+            #endif
             Button("Copy the key", systemImage: "key.viewfinder") { SecretPasteboard.copy(key.privateKeyPEM) }
             Button("Copy the client entry", systemImage: "doc.on.doc") { AIClipboard.copy(config) }
             Text(verbatim: config).font(.caption.monospaced()).textSelection(.enabled)

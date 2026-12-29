@@ -27,6 +27,8 @@ internal fun refusalAdviceText(reason: String): Int? = when (reason) {
     "install.site_name_taken" -> R.string.refusal_site_name_taken
     "install.already_running" -> R.string.refusal_already_running
     "install.ports_in_use" -> R.string.refusal_ports_in_use
+    "install.container_name_taken" -> R.string.refusal_container_name_taken
+    "install.container_name_in_project" -> R.string.refusal_container_name_in_project
     "install.docker_unavailable", "host.docker_unavailable" -> R.string.refusal_docker_unavailable
     else -> refusalAdviceOutsideInstall(reason)
 }
@@ -60,7 +62,8 @@ internal sealed interface RefusalAdviceValue {
 /** The value an advice text takes, or null */
 internal fun refusalAdviceValue(reason: String): RefusalAdviceValue? = when (reason) {
     "install.machine_not_at_home" -> RefusalAdviceValue.Screen(R.string.wizard_machine_at_home)
-    "install.hub_has_player" -> RefusalAdviceValue.FirstArgument
+    "install.hub_has_player", "install.container_name_taken", "install.container_name_in_project" ->
+        RefusalAdviceValue.FirstArgument
     "install.docker_unavailable", "host.docker_unavailable", "host.needs_repair", "firewall.rules_refused" ->
         RefusalAdviceValue.Screen(R.string.repair_server)
     "security.not_installed" -> RefusalAdviceValue.Words("CrowdSec")

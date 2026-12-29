@@ -22,6 +22,15 @@ object WidgetPresentation {
         else -> Verdict.WELL
     }
 
+    /** One server: failed, needs attention, fine or unread */
+    fun server(server: FleetSnapshot.Server): Verdict = when {
+        server.failure != null -> Verdict.BAD
+        server.isSilent() -> Verdict.UNKNOWN
+        (server.services?.needingAttention ?: 0) > 0 -> Verdict.ATTENTION
+        server.hasAnyReading -> Verdict.WELL
+        else -> Verdict.UNKNOWN
+    }
+
     fun security(summary: FleetSnapshot.SecuritySummary?): Verdict = when {
         summary == null -> Verdict.UNKNOWN
         !summary.isPresent -> Verdict.ATTENTION

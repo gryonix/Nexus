@@ -196,7 +196,7 @@ final class AdvancedVPNModel: ObservableObject {
         do {
             let adopted = try tunnel.adoptAdvanced(profile)
             message = nil
-            if connect || tunnel.state.status.isActive { await tunnel.choose(adopted, reconnectingSame: true) }
+            if connect || tunnel.status.isActive { await tunnel.choose(adopted, reconnectingSame: true) }
         } catch {
             message = UIL10n.string("Choose a server or a group first.")
         }

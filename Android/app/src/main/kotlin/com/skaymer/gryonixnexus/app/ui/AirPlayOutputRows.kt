@@ -23,6 +23,7 @@ fun ColumnScope.OutputRows(
     mixer: String,
     onOutput: (String) -> Unit,
     onMixer: (String) -> Unit,
+    onChoice: ((String, String) -> Unit)? = null,
 ) {
     val title = stringResource(R.string.speaker_output)
     if (outputs.isNullOrEmpty()) {
@@ -33,11 +34,26 @@ fun ColumnScope.OutputRows(
     val systemDefault = stringResource(R.string.speaker_system_default)
     val choices = (if (outputs.any { it.device == output }) outputs else outputs + AudioOutput(device = output))
         .map { it.device to (if (it.device == "default") systemDefault else it.title.ifEmpty { it.device }) }
-    MenuRow(title, choices, output, true, stringResource(R.string.speaker_info_output), onOutput)
+    MenuRow(title, choices, output, true, stringResource(R.string.speaker_info_output)) { chosen ->
+        val fitting = defaultMixer(outputs, chosen, mixer)
+        if (onChoice != null) {
+            onChoice(chosen, fitting)
+        } else {
+            onOutput(chosen)
+            if (fitting != mixer) onMixer(fitting)
+        }
+    }
     val own = outputs.firstOrNull { it.device == output }?.mixers.orEmpty()
     val mixers = if (mixer.isEmpty() || mixer in own) own else own + mixer
     MenuRow(stringResource(R.string.speaker_volume_control),
         listOf("" to stringResource(R.string.speaker_software)) + mixers.map { it to it }, mixer, false, stringResource(R.string.speaker_info_mixer), onMixer)
+}
+
+/** The card's first volume control when the user has none */
+fun defaultMixer(outputs: List<AudioOutput>, output: String, current: String): String {
+    val own = outputs.firstOrNull { it.device == output }?.mixers.orEmpty()
+    if (current in own) return current
+    return if (output.startsWith("hw:")) own.firstOrNull().orEmpty() else ""
 }
 
 @Composable

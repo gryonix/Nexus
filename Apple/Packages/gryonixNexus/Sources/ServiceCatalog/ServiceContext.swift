@@ -72,6 +72,8 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
     /// Docker network the Mailu stack runs on
     public var mailuSubnet: String
     public var dockerMailserverPath: String
+    /// Where Stalwart keeps its configuration and data
+    public var stalwartPath: String
     // Vaultwarden
     public var vaultwardenContainer: String
     public var vaultwardenDataPath: String
@@ -80,6 +82,8 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
     public var vaultwardenHostname: String
     /// Open registration; off — access only by invitation from /admin
     public var vaultwardenAllowSignups: Bool
+    /// App settings by key, without a typed field
+    public var appSettings: [String: String] = [:]
     public var psonoPath: String
     /// Full hostname; empty — psono.<domain>
     public var psonoHostname: String
@@ -189,6 +193,8 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
     public var xrayRealityPath: String
     public var xrayRealityPort: Int
     public var xrayRealitySNI: String
+    /// Quantum-safe VLESS encryption on top of Reality.
+    public var xrayRealityPostQuantum: Bool
     public var openVPNPath: String
     /// Public UDP port OpenVPN clients connect to
     public var openVPNPort: Int
@@ -243,6 +249,11 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
     public var uxplayName: String
     /// Packaged speakers' name on the phones; empty: the machine's
     public var speakerName: String
+    public var spotifyOutput: String
+    /// The sound card's volume control for Spotify; empty is software
+    public var spotifyMixer: String
+    /// A player's speaker power switches, `key=value;` pairs
+    public var powerOptions: String
     public var odioPath: String
     /// Full hostname; empty — odio.<domain>
     public var odioHostname: String
@@ -261,6 +272,7 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         mailuPath: String = "/opt/mailu",
         mailuSubnet: String = "10.254.29.0/24",
         dockerMailserverPath: String = "/opt/docker-mailserver",
+        stalwartPath: String = "/opt/stalwart",
         vaultwardenContainer: String = "vaultwarden",
         vaultwardenDataPath: String = "/opt/vaultwarden/data",
         vaultwardenBackupDir: String = "/opt/backups/vaultwarden",
@@ -333,6 +345,7 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         xrayRealityPath: String = "/opt/xray",
         xrayRealityPort: Int = 8443,
         xrayRealitySNI: String = "www.apple.com",
+        xrayRealityPostQuantum: Bool = false,
         openVPNPath: String = "/opt/openvpn",
         openVPNPort: Int = 1194,
         ollamaPath: String = "/opt/ollama",
@@ -366,6 +379,9 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         shairportOptions: String = "",
         uxplayName: String = "gryonix TV",
         speakerName: String = "",
+        spotifyOutput: String = "",
+        spotifyMixer: String = "",
+        powerOptions: String = "",
         odioPath: String = "/opt/odio",
         odioHostname: String = "",
         adminUsername: String = "admin",
@@ -379,6 +395,7 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         self.mailuPath = mailuPath
         self.mailuSubnet = mailuSubnet
         self.dockerMailserverPath = dockerMailserverPath
+        self.stalwartPath = stalwartPath
         self.vaultwardenContainer = vaultwardenContainer
         self.vaultwardenDataPath = vaultwardenDataPath
         self.vaultwardenBackupDir = vaultwardenBackupDir
@@ -450,6 +467,7 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         self.xrayRealityPath = xrayRealityPath
         self.xrayRealityPort = xrayRealityPort
         self.xrayRealitySNI = xrayRealitySNI
+        self.xrayRealityPostQuantum = xrayRealityPostQuantum
         self.openVPNPath = openVPNPath
         self.openVPNPort = openVPNPort
         self.ollamaPath = ollamaPath
@@ -483,6 +501,9 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         self.shairportOptions = shairportOptions
         self.uxplayName = uxplayName
         self.speakerName = speakerName
+        self.spotifyOutput = spotifyOutput
+        self.spotifyMixer = spotifyMixer
+        self.powerOptions = powerOptions
         self.odioPath = odioPath
         self.odioHostname = odioHostname
         self.adminUsername = adminUsername
@@ -509,11 +530,13 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         mailuPath = try container.decoded(.mailuPath, or: mailuPath)
         mailuSubnet = try container.decoded(.mailuSubnet, or: mailuSubnet)
         dockerMailserverPath = try container.decoded(.dockerMailserverPath, or: dockerMailserverPath)
+        stalwartPath = try container.decoded(.stalwartPath, or: stalwartPath)
         vaultwardenContainer = try container.decoded(.vaultwardenContainer, or: vaultwardenContainer)
         vaultwardenDataPath = try container.decoded(.vaultwardenDataPath, or: vaultwardenDataPath)
         vaultwardenBackupDir = try container.decoded(.vaultwardenBackupDir, or: vaultwardenBackupDir)
         vaultwardenHostname = try container.decoded(.vaultwardenHostname, or: vaultwardenHostname)
         vaultwardenAllowSignups = try container.decoded(.vaultwardenAllowSignups, or: vaultwardenAllowSignups)
+        appSettings = try container.decoded(.appSettings, or: appSettings)
         psonoPath = try container.decoded(.psonoPath, or: psonoPath)
         psonoHostname = try container.decoded(.psonoHostname, or: psonoHostname)
         passboltPath = try container.decoded(.passboltPath, or: passboltPath)
@@ -596,6 +619,7 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         xrayRealityPath = try container.decoded(.xrayRealityPath, or: xrayRealityPath)
         xrayRealityPort = try container.decoded(.xrayRealityPort, or: xrayRealityPort)
         xrayRealitySNI = try container.decoded(.xrayRealitySNI, or: xrayRealitySNI)
+        xrayRealityPostQuantum = try container.decoded(.xrayRealityPostQuantum, or: xrayRealityPostQuantum)
         openVPNPath = try container.decoded(.openVPNPath, or: openVPNPath)
         openVPNPort = try container.decoded(.openVPNPort, or: openVPNPort)
         ollamaPath = try container.decoded(.ollamaPath, or: ollamaPath)
@@ -633,6 +657,9 @@ public struct ServiceSettings: Sendable, Hashable, Codable {
         shairportOptions = try container.decoded(.shairportOptions, or: shairportOptions)
         uxplayName = try container.decoded(.uxplayName, or: uxplayName)
         speakerName = try container.decoded(.speakerName, or: speakerName)
+        spotifyOutput = try container.decoded(.spotifyOutput, or: spotifyOutput)
+        spotifyMixer = try container.decoded(.spotifyMixer, or: spotifyMixer)
+        powerOptions = try container.decoded(.powerOptions, or: powerOptions)
         odioPath = try container.decoded(.odioPath, or: odioPath)
         odioHostname = try container.decoded(.odioHostname, or: odioHostname)
         adminUsername = try container.decoded(.adminUsername, or: adminUsername)

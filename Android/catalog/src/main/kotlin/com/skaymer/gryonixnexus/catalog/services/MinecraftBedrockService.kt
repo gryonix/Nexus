@@ -1,10 +1,12 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnv
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -29,6 +31,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class MinecraftBedrockService : ManagedService {
     override val id = ServiceID.MINECRAFT_BEDROCK
     override val displayName = "Minecraft (Bedrock)"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Minecraft", "479516143", null, "com.mojang.minecraftpe"))
     override val systemImage = "gamecontroller.fill"
     override val category = ServiceCategory.GAMES
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -43,6 +46,7 @@ class MinecraftBedrockService : ManagedService {
             add("""      EULA: "${if (settings.minecraftBedrockAcceptsEULA) "TRUE" else "FALSE"}"""")
             add("""      SERVER_PORT: "${settings.minecraftBedrockPort}"""")
             if (version.isNotEmpty()) add("""      VERSION: "$version"""")
+            addAll(AppSettingEnv.lines(context, AppSettingEnv.BEDROCK))
         }
         return ComposeFile(
             directory = path,

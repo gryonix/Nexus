@@ -10,6 +10,8 @@ public struct OpenVPNService: ManagedService {
 
     public let id = ServiceID.openVPN
     public let displayName = "OpenVPN"
+    public let companionApps = [CompanionApp(name: "OpenVPN Connect", appStoreID: "590379981",
+        iosURLScheme: nil, androidPackage: "net.openvpn.openvpn")]
     public let systemImage = "lock.shield"
     public let category = ServiceCategory.vpn
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -131,7 +133,7 @@ public struct OpenVPNService: ManagedService {
         cert /etc/openvpn/pki/issued/\#(host).crt
         key /etc/openvpn/pki/private/\#(host).key
         dh none
-        ecdh-curve prime256v1
+        tls-groups X25519MLKEM768:X25519:prime256v1
         tls-crypt /etc/openvpn/tc.key
         crl-verify /etc/openvpn/crl.pem
         keepalive 10 60

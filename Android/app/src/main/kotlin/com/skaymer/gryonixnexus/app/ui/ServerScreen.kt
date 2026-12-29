@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.app.ui
 
+import com.skaymer.gryonixnexus.app.shell.ServerQuickAction
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Sync
@@ -33,6 +34,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.outlined.Home
+import com.skaymer.gryonixnexus.app.servers.HomeOnlyController
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -77,6 +81,7 @@ import com.skaymer.gryonixnexus.app.ui.design.InfoNoteButton
 import com.skaymer.gryonixnexus.app.terminal.ShellUserViewModel
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSpacing
 import com.skaymer.gryonixnexus.app.ui.design.Gryonix
+import com.skaymer.gryonixnexus.app.ui.design.color
 import com.skaymer.gryonixnexus.app.ui.design.Metrics
 import com.skaymer.gryonixnexus.app.ui.design.PlainButton
 import com.skaymer.gryonixnexus.app.ui.design.RowLabel
@@ -114,7 +119,9 @@ import com.skaymer.gryonixnexus.app.ai.LocalModelsViewModel
 import com.skaymer.gryonixnexus.app.ai.ModelKeysViewModel
 import com.skaymer.gryonixnexus.app.servers.ModsViewModel
 import gryonixnexusd.v1.ModSlot
+import com.skaymer.gryonixnexus.app.mail.MailMigrationViewModel
 import com.skaymer.gryonixnexus.app.mail.MailboxesViewModel
+import com.skaymer.gryonixnexus.servercontrol.PurgeOptions
 import com.skaymer.gryonixnexus.app.security.GatedAction
 import com.skaymer.gryonixnexus.app.security.rememberGuard
 import com.skaymer.gryonixnexus.app.servers.AddMachineViewModel
@@ -140,6 +147,7 @@ import com.skaymer.gryonixnexus.app.shell.TabBarSettings
 import kotlinx.coroutines.launch
 import com.skaymer.gryonixnexus.catalog.ServiceCategory
 import com.skaymer.gryonixnexus.catalog.ServiceID
+import com.skaymer.gryonixnexus.app.vpn.refreshReality
 import com.skaymer.gryonixnexus.catalog.ServiceRegistry
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.DeploymentNode
@@ -214,6 +222,9 @@ fun ServerScreen(
     systemUpdates: com.skaymer.gryonixnexus.app.servers.SystemUpdateViewModel? = null,
     /** The bar's "…" — see `ServerBarMenu` */
     serverBar: ServerBarCommands? = null,
+    /** Moving the mail to a new mail engine */
+    mailMigration: com.skaymer.gryonixnexus.app.mail.MailMigrationViewModel? = null,
+    migrationDkim: DKIMViewModel? = null,
 ) {
     val context = remember(deployment) { deployment.serviceContext }
     var showingConfiguration by rememberSaveable(deployment.id) { mutableStateOf(false) }
@@ -222,8 +233,18 @@ fun ServerScreen(
     val shelves = remember(deployment) { shelves(deployment.services) }
     val flat = remember(deployment) { deployment.services.toList() }
 
-    LaunchedEffect(deployment.id, deployment.services) { services.refresh(deployment) }
+    LaunchedEffect(deployment.id, deployment.services) { services.open(deployment) }
     LaunchedEffect(deployment.id) { agentSelfUpdate.load(deployment) }
+    val agentStatus by agentSelfUpdate.state.collectAsState()
+    LaunchedEffect(deployment.id, agentStatus.status?.installed_version) {
+        // An agent too old for quantum-safe VLESS never applied it.
+        val version = agentStatus.status?.installed_version?.ifEmpty { null } ?: return@LaunchedEffect
+        if (deployment.serviceSettings.xrayRealityPostQuantum &&
+            !com.skaymer.gryonixnexus.recipe.AgentVersion.appliesRealityPostQuantum(version)
+        ) {
+            fleet.update(deployment.copy(serviceSettings = deployment.serviceSettings.copy(xrayRealityPostQuantum = false)))
+        }
+    }
     var refreshTick by remember(deployment.id) { mutableIntStateOf(0) }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val homeOnlyScope = rememberCoroutineScope()
@@ -236,25 +257,43 @@ fun ServerScreen(
             guardHost = { changed, host, clearing -> hostActions.setLockdown(changed, host, true, clearing) },
             probe = { changed, ports -> app?.probePublicPorts(changed, ports) },
             dns = app?.homeOnlyDNS(),
-            rootCA = { changed -> app?.localRootCA(changed).orEmpty() },
+            rootCA = { changed -> app?.sharedHomeSitesRoot(changed).orEmpty() },
             localAliases = { changed, host, on -> checkNotNull(app).localAliases(changed, host, on) },
             keepPortsHome = { changed, ports -> app?.setHomeOnlyPorts(changed, ports); Unit },
+            applyAccess = { changed, service, mode, hosts, ports -> checkNotNull(app).setAccess(changed, service, mode, hosts, ports) },
+            loadAccess = { changed -> checkNotNull(app).accessReports(changed) },
         )
         ServiceTools(
             backups, updates, homeOnly,
             reapply = { changed, service -> adding.reapply(changed, service) },
+            reapplyOnce = { changed, service, once ->
+                val before = fleet.deployments.value.firstOrNull { it.id == changed.id }
+                adding.reapply(changed, service, once, revertTo = before)
+            },
             audioOutputs = { changed -> app?.audioOutputs(changed).orEmpty() },
             odio = { changed, method, path, body -> checkNotNull(app).odio(changed, method, path, body) },
             names = app?.serviceNames,
             rename = { changed, id, name -> homeOnlyScope.launch { app?.renameService(changed, id.rawValue, name) } },
+            users = { changed -> checkNotNull(app).serviceUsers(changed) },
+            dohAddress = { changed, service -> app?.dohAddress(changed, service) },
+            persist = { fleet.update(it) },
+            savePassword = { changed, service, name, login, password ->
+                checkNotNull(app).saveServiceUserPassword(changed, service, name, login, password)
+            },
         )
     }
     LaunchedEffect(deployment.id) { moves.refreshInterrupted(deployment.id) }
+    LaunchedEffect(deployment.id) {
+        (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.runningJobs?.sweep(deployment)
+    }
     LaunchedEffect(deployment.id) {
         (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.loadAppModules(deployment)
     }
     LaunchedEffect(deployment.id) {
         (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.loadServiceNames(deployment)
+    }
+    LaunchedEffect(deployment.id) {
+        (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.syncAppSettings(deployment)
     }
     LaunchedEffect(deployment.id) { (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.notify?.sync(deployment) }
     LaunchedEffect(deployment.id) { (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.homeDoors?.load(deployment) }
@@ -264,6 +303,7 @@ fun ServerScreen(
 
     DisposableEffect(deployment.id) { onDispose { updates.reset() } }
     var showingUpdates by rememberSaveable(deployment.id) { mutableStateOf(false) }
+    var quickReboot by remember(deployment.id) { mutableStateOf<com.skaymer.gryonixnexus.servercontrol.SSHHostID?>(null) }
     var showingSystemUpdate by rememberSaveable(deployment.id) { mutableStateOf(false) }
     var showingSystem by rememberSaveable(deployment.id) { mutableStateOf(false) }
     var showingSwap by rememberSaveable(deployment.id) { mutableStateOf(false) }
@@ -286,6 +326,9 @@ fun ServerScreen(
     var alertCard by remember(deployment.id) { mutableStateOf<com.skaymer.gryonixnexus.app.notify.AlertCard?>(null) }
     var addingService by rememberSaveable(deployment.id) { mutableStateOf(false) }
     var showingMailboxes by rememberSaveable(deployment.id) { mutableStateOf(false) }
+    var showingMigration by rememberSaveable(deployment.id) { mutableStateOf(false) }
+    var showingMigrationDKIM by rememberSaveable(deployment.id) { mutableStateOf(false) }
+    var showingEngineAdmin by rememberSaveable(deployment.id) { mutableStateOf(false) }
     var showingModelKeys by rememberSaveable(deployment.id) { mutableStateOf(false) }
     var showingLocalModels by rememberSaveable(deployment.id) { mutableStateOf(false) }
     var showingMods by rememberSaveable(deployment.id) { mutableStateOf(false) }
@@ -340,6 +383,14 @@ fun ServerScreen(
         if (asked in ordered) currentRaw = asked.raw
         navigator.takeService(deployment.id)?.let { logsService = it }
         navigator.takeAlert(deployment.id)?.let { alertCard = it }
+        when (val quick = navigator.takeQuickAction(deployment.id)) {
+            ServerQuickAction.Updates -> showingUpdates = true
+            is ServerQuickAction.Reboot -> quickReboot = quick.host
+            else -> Unit
+        }
+    }
+    quickReboot?.let { host ->
+        RebootConfirm(onConfirm = { quickReboot = null; hostActions.reboot(deployment, host) }) { quickReboot = null }
     }
     val generalList = rememberLazyListState()
     val tourStep by AppTourFocus.step.collectAsState()
@@ -436,18 +487,13 @@ fun ServerScreen(
         when (id) {
             "mail" -> if (MailboxesViewModel.hasEngine(deployment) || DKIMViewModel.hasMailEngine(deployment)) ({
                 if (MailboxesViewModel.hasEngine(deployment)) MailboxesCard({ showingMailboxes = true })
+                if (mailMigration != null && deployment.usesAgent && ServiceID.STALWART in deployment.services) {
+                    EngineAdminCard({ showingEngineAdmin = true })
+                }
                 if (DKIMViewModel.hasMailEngine(deployment)) DKIMCard({ showingDKIM = true }, showDivider = false)
             }) else null
-            "passwords" -> if (canToggleVaultwardenSignups(deployment) || VaultwardenTwoFactorViewModel.canShow(deployment)) ({
-                if (canToggleVaultwardenSignups(deployment)) {
-                    VaultwardenSignupsCard(deployment, { open ->
-                        val settings = deployment.serviceSettings.copy(vaultwardenAllowSignups = open)
-                        ServiceRegistry.service(ServiceID.VAULTWARDEN)?.let {
-                            adding.reapply(deployment.copy(serviceSettings = settings), it)
-                        }
-                    }, VaultwardenTwoFactorViewModel.canShow(deployment))
-                }
-                if (VaultwardenTwoFactorViewModel.canShow(deployment)) VaultwardenTwoFactorCard(deployment, false)
+            "passwords" -> if (VaultwardenTwoFactorViewModel.canShow(deployment)) ({
+                VaultwardenTwoFactorCard(deployment, false)
             }) else null
             "ai" -> if (ModelKeysViewModel.canManage(deployment) || LocalModelsViewModel.canManage(deployment)) ({
                 if (ModelKeysViewModel.canManage(deployment)) ModelKeysCard({ showingModelKeys = true })
@@ -491,6 +537,39 @@ fun ServerScreen(
         when (openPage) {
             PAGE_CROWDSEC -> CrowdSecPage(deployment, security, store)
             PAGE_SSH -> SshAccessPage(deployment, security)
+            PAGE_POST_QUANTUM -> {
+                var pqError by remember(deployment.id) { mutableStateOf<String?>(null) }
+                val check by agentInstall.check.collectAsState()
+                LaunchedEffect(deployment.id) {
+                    if (deployment.usesAgent && check.answer == null) agentInstall.check(deployment)
+                }
+                PostQuantumPage(
+                    deployment,
+                    agentVersion = (check.answer as? com.skaymer.gryonixnexus.app.agent.AgentPresence.Answer.Installed)?.version,
+                    onToggle = { fleet.update(deployment.copy(postQuantumSsh = it)) },
+                    onRealityToggle = { on ->
+                        adding.setRealityPostQuantum(deployment, on) { vpnTunnel?.refreshReality(deployment, vpnClients) }
+                    },
+                    loadState = { (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.postQuantum(deployment) },
+                    setState = { channel, on ->
+                        runCatching {
+                            (appContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.setPostQuantum(deployment, channel, on)
+                        }.onFailure { failure -> pqError = failure.message }.getOrNull()
+                    },
+                )
+                pqError?.let { message ->
+                    com.skaymer.gryonixnexus.app.ui.design.IOSAlert(
+                        title = androidx.compose.ui.res.stringResource(R.string.pq_title),
+                        message = message,
+                        onDismiss = { pqError = null },
+                        actions = listOf(
+                            com.skaymer.gryonixnexus.app.ui.design.AlertAction(
+                                androidx.compose.ui.res.stringResource(R.string.actions_ok),
+                            ) { pqError = null },
+                        ),
+                    )
+                }
+            }
             PAGE_LOCKDOWN -> LockdownPage(
                 deployment, hostActions,
                 (androidx.compose.ui.platform.LocalContext.current.applicationContext as? com.skaymer.gryonixnexus.app.GryonixApplication)?.openAPI,
@@ -629,7 +708,11 @@ fun ServerScreen(
             services.refresh(deployment)
             agentSelfUpdate.load(deployment)
         }) {
-        Box(Modifier.fillMaxSize().sectionSwipe(ordered, current) { currentRaw = it.raw }) {
+        val haptics = com.skaymer.gryonixnexus.app.ui.design.LocalHaptics.current
+        Box(Modifier.fillMaxSize().sectionSwipe(ordered, current) {
+            haptics(com.skaymer.gryonixnexus.app.shell.Haptics.Feel.SELECTION)
+            currentRaw = it.raw
+        }) {
         key(refreshTick) {
         AnimatedContent(
             targetState = current,
@@ -656,6 +739,12 @@ fun ServerScreen(
                         onLogins = { guard(GatedAction.ACCESS_SCREEN, deployment.name) { showingAccess = true } },
                         onConfiguration = { showingConfiguration = true },
                         onSystem = if (systemUpdates != null) ({ showingSystem = true }) else null,
+                        onNotify = if (com.skaymer.gryonixnexus.app.notify.NotifyViewModel.canManage(deployment)) {
+                            { showingNotify = true }
+                        } else {
+                            null
+                        },
+                        onAgent = { page = PAGE_AGENT },
                     )
                 }
                 item {
@@ -673,19 +762,12 @@ fun ServerScreen(
                                 onLockdown = { page = PAGE_LOCKDOWN },
                                 onCrowdSec = { page = PAGE_CROWDSEC },
                                 onSsh = { page = PAGE_SSH },
+                                onPostQuantum = { page = PAGE_POST_QUANTUM },
+                                onPostQuantumToggle = { fleet.update(deployment.copy(postQuantumSsh = it)) },
                             )
                         }
                     }
                 }
-                if (com.skaymer.gryonixnexus.app.notify.NotifyViewModel.canManage(deployment)) {
-                    item {
-                        GroupedSection {
-                            NavRow(Icons.Outlined.NotificationsActive, stringResource(R.string.notify_title),
-                                { showingNotify = true }, showDivider = false)
-                        }
-                    }
-                }
-                item { AgentLink { page = PAGE_AGENT } }
                 item {
                     HostActionsCard(
                         deployment, hostActions, wakeOnLAN,
@@ -705,7 +787,9 @@ fun ServerScreen(
                 item { EraseCard { showingErase = true } }
             }
 
-            ServerSection.APPS -> CompositionLocalProvider(LocalServiceTools provides serviceTools) { LazyColumn(
+            ServerSection.APPS -> CompositionLocalProvider(LocalServiceTools provides serviceTools) {
+                val canAddService = AddServiceViewModel.canAdd(deployment)
+                LazyColumn(
                 modifier = Modifier.fillMaxSize().appTourTarget(AppTourTarget.SERVER_APPS),
                 contentPadding = GroupedContentPadding,
                 verticalArrangement = GroupedSpacing,
@@ -721,15 +805,19 @@ fun ServerScreen(
                         )
                     }
                 } else if (grouped) {
-                    shelves.forEach { (category, ids) ->
-                        item(key = "shelf-${category.id}") {
-                            Shelf(
-                                category, ids, context, serviceStates, deployment, services, store,
-                                onLogs = { logsService = it.rawValue },
-                                onRemove = { removingService = it.rawValue },
-                                onPlace = { service, node -> moves.request(deployment, service, node) },
-                                extras = categoryExtras(category.id),
-                            )
+                    item(key = "shelves") {
+                        GroupedSection(dividerInset = 46.dp) {
+                            shelves.forEach { (category, ids) ->
+                                Shelf(
+                                    category, ids, context, serviceStates, deployment, services, store,
+                                    onLogs = { logsService = it.rawValue },
+                                    onRemove = { removingService = it.rawValue },
+                                    onPlace = { service, node -> moves.request(deployment, service, node) },
+                                    extras = categoryExtras(category.id),
+                                    isLast = category == shelves.last().first && !canAddService,
+                                )
+                            }
+                            if (canAddService) AddServiceRow { addingService = true }
                         }
                     }
                 } else {
@@ -743,30 +831,20 @@ fun ServerScreen(
                         )
                     }
                 }
-                if (AddServiceViewModel.canAdd(deployment)) {
-                    item {
-                        GroupedSection {
-                            GroupedRow(
-                                onClick = { addingService = true },
-                                showDivider = false,
-                                leading = { Icon(Icons.Outlined.AddCircleOutline, null, modifier = Modifier.size(22.dp)) },
-                                trailing = {
-                                    InfoNoteButton(
-                                        title = stringResource(R.string.add_service),
-                                        note = stringResource(R.string.add_service_hint),
-                                    )
-                                },
-                            ) {
-                                Text(stringResource(R.string.add_service), style = MaterialTheme.typography.bodyLarge,
-                                    color = Gryonix.colors.accent)
-                            }
+                if (canAddService && (deployment.services.isEmpty() || !grouped)) {
+                    item { GroupedSection { AddServiceRow { addingService = true } } }
+                }
+                item {
+                    GroupedSection {
+                        if (BackupsViewModel.backupCapableServices(deployment).isNotEmpty()) {
+                            BackupsCard(deployment, backups, { showingBackups = true }, true)
                         }
+                        UpdatesCard(deployment, updates, { showingUpdates = true }, false)
                     }
                 }
-                if (BackupsViewModel.backupCapableServices(deployment).isNotEmpty()) {
-                    item { GroupedSection { BackupsCard(deployment, backups, { showingBackups = true }, false) } }
+                if (mailMigration != null && MailMigrationViewModel.canMigrate(deployment)) {
+                    item { GroupedSection { MailMigrationCard({ showingMigration = true }, showDivider = false) } }
                 }
-                item { GroupedSection { UpdatesCard(deployment, updates, { showingUpdates = true }, false) } }
             } }
 
             ServerSection.METRICS -> Column(Modifier.appTourTarget(AppTourTarget.SERVER_METRICS)) {
@@ -897,6 +975,26 @@ fun ServerScreen(
     if (showingMailboxes) {
         MailboxesDialog(deployment, mailboxes) { showingMailboxes = false }
     }
+    if (showingMigration && mailMigration != null) {
+        MailMigrationDialog(
+            deployment = deployment,
+            migration = mailMigration,
+            onShowDKIM = { showingMigrationDKIM = true },
+            onRemove = { id ->
+                ServiceRegistry.service(id)?.let { removal.remove(deployment, it, PurgeOptions(data = true, backups = false)) }
+            },
+            onClose = {
+                showingMigration = false
+                mailMigration.reset()
+            },
+        )
+    }
+    if (showingEngineAdmin && mailMigration != null) {
+        EngineAdminDialog(deployment, mailMigration) { showingEngineAdmin = false }
+    }
+    if (showingMigrationDKIM && migrationDkim != null) {
+        DKIMDialog(deployment, migrationDkim) { showingMigrationDKIM = false }
+    }
     if (addingService) {
         AddServiceDialog(
             deployment = deployment,
@@ -989,12 +1087,6 @@ fun ServerScreen(
     when (barDialog) {
         ServerBarCommands.Command.CONNECTION ->
             ServerSettingsDialog(deployment, fleet, secrets, store) { barDialog = null }
-        ServerBarCommands.Command.KEY -> ServerAccessDialog(
-            deployment = deployment,
-            secrets = secrets,
-            onCredentialsChanged = { fleet.reload() },
-            onClose = { barDialog = null },
-        )
         else -> Unit
     }
 }
@@ -1002,6 +1094,7 @@ fun ServerScreen(
 private const val PAGE_AGENT = "agent"
 private const val PAGE_CROWDSEC = "crowdsec"
 private const val PAGE_SSH = "ssh"
+private const val PAGE_POST_QUANTUM = "post-quantum"
 private const val PAGE_LOCKDOWN = "lockdown"
 private const val PAGE_HOST = "host"
 private const val PAGE_MACHINES = "machines"
@@ -1045,6 +1138,7 @@ private fun ServerMachinesRow(deployment: Deployment, onOpen: () -> Unit) {
 private fun pageTitle(page: String): String = when (page) {
     PAGE_CROWDSEC -> "CrowdSec"
     PAGE_SSH -> stringResource(R.string.security_ssh_title)
+    PAGE_POST_QUANTUM -> stringResource(R.string.pq_title)
     PAGE_LOCKDOWN -> stringResource(R.string.actions_lockdown)
     PAGE_HOST -> stringResource(R.string.host_badge_server)
     PAGE_MACHINES -> stringResource(R.string.agent_servers)
@@ -1075,16 +1169,16 @@ private fun Shelf(
     onRemove: (ServiceID) -> Unit,
     onPlace: (ServiceID, String) -> Unit,
     extras: (@Composable () -> Unit)?,
+    isLast: Boolean,
 ) {
     val key = "serviceCategoryExpanded.${deployment.id}.${category.id}"
     var expanded by remember(key) { mutableStateOf(store.boolean(key) ?: false) }
-    GroupedSection(dividerInset = 46.dp) {
         GroupedRow(
             onClick = {
                 expanded = !expanded
                 store.setBoolean(key, expanded)
             },
-            showDivider = expanded,
+            showDivider = expanded || !isLast,
             leading = { Icon(SymbolIcons.of(category.systemImage), null, modifier = Modifier.size(22.dp)) },
             trailing = {
                 Icon(
@@ -1105,11 +1199,28 @@ private fun Shelf(
             ids.forEach {
                 ServiceRow(
                     it, context, states[it], deployment, services, onLogs, onRemove, onPlace,
-                    showDivider = it != ids.last() || extras != null,
+                    showDivider = it != ids.last() || extras != null || !isLast,
                 )
             }
             extras?.invoke()
         }
+}
+
+/** The last row of the services list */
+@Composable
+private fun AddServiceRow(onClick: () -> Unit) {
+    GroupedRow(
+        onClick = onClick,
+        showDivider = false,
+        leading = { Icon(Icons.Outlined.AddCircleOutline, null, modifier = Modifier.size(22.dp)) },
+        trailing = {
+            InfoNoteButton(
+                title = stringResource(R.string.add_service),
+                note = stringResource(R.string.add_service_hint),
+            )
+        },
+    ) {
+        Text(stringResource(R.string.add_service), style = MaterialTheme.typography.bodyLarge, color = Gryonix.colors.accent)
     }
 }
 
@@ -1198,7 +1309,9 @@ private fun ServiceRow(
                 )
             }
             ServiceStatusLine(state)
-            if (id in deployment.homeOnlyServices) HomeBadge()
+            if (service != null && (HomeOnlyController.offers(deployment, service) || HomeOnlyController.mustStayPublic(service))) {
+                AccessBadge(HomeOnlyController.mode(deployment, id))
+            }
         }
     }
     if (expanded && service != null) {
@@ -1219,11 +1332,19 @@ private fun serviceTitle(service: com.skaymer.gryonixnexus.catalog.ManagedServic
     return servers[deployment.id]?.get(id.rawValue) ?: service?.displayName ?: id.rawValue
 }
 
+/** Shows who can reach the service */
 @Composable
-private fun HomeBadge() {
+private fun AccessBadge(mode: com.skaymer.gryonixnexus.servercontrol.AccessMode) {
+    val icons = when (mode) {
+        com.skaymer.gryonixnexus.servercontrol.AccessMode.HOME_ONLY -> listOf(Icons.Outlined.Home)
+        com.skaymer.gryonixnexus.servercontrol.AccessMode.HOME_AND_VPN -> listOf(Icons.Outlined.Home, Icons.Outlined.VpnLock)
+        com.skaymer.gryonixnexus.servercontrol.AccessMode.INTERNET -> listOf(Icons.Outlined.Public)
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(14.dp), tint = Gryonix.colors.secondaryLabel)
-        Text(stringResource(R.string.home_only_badge), style = MaterialTheme.typography.bodySmall, color = Gryonix.colors.secondaryLabel)
+        icons.forEach {
+            Icon(it, contentDescription = null, modifier = Modifier.size(14.dp), tint = Gryonix.colors.secondaryLabel)
+        }
+        Text(stringResource(accessTitle(mode)), style = MaterialTheme.typography.bodySmall, color = Gryonix.colors.secondaryLabel)
     }
 }
 
@@ -1237,10 +1358,7 @@ private fun ServiceStatusLine(state: ServiceState?) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )
-        state.isBusy && state.containers.isEmpty() -> Text(
-            stringResource(R.string.service_working),
-            style = MaterialTheme.typography.bodySmall
-        )
+        state.isBusy && state.containers.isEmpty() -> com.skaymer.gryonixnexus.app.ui.design.LoadingPlaceholder()
         state.containers.isEmpty() -> Text(
             stringResource(R.string.service_no_containers),
             style = MaterialTheme.typography.bodySmall
@@ -1284,7 +1402,7 @@ private fun ContainerHealthSummary(state: ServiceState) {
         if (unhealthy == 0) stringResource(R.string.service_all_healthy)
         else stringResource(R.string.service_need_attention, unhealthy),
         style = MaterialTheme.typography.bodySmall,
-        color = if (unhealthy == 0) Color(0xFF34C759) else Color(0xFFFF9500),
+        color = if (unhealthy == 0) Gryonix.colors.success else Gryonix.colors.warning,
     )
 }
 
@@ -1298,12 +1416,7 @@ private fun HealthDot(state: ServiceState?) {
             HealthLevel.CRITICAL -> 3
         }
     }
-    val color = when (worst) {
-        HealthLevel.OK -> Color(0xFF34C759)
-        HealthLevel.WARNING -> Color(0xFFFF9500)
-        HealthLevel.CRITICAL -> MaterialTheme.colorScheme.error
-        HealthLevel.UNKNOWN, null -> MaterialTheme.colorScheme.outlineVariant
-    }
+    val color = worst?.color() ?: HealthLevel.UNKNOWN.color()
     Box(Modifier.size(10.dp).background(color, CircleShape))
 }
 

@@ -35,6 +35,8 @@ data class ProxyLinkConfig(
             val host: String,
             /** gRPC only */
             val serviceName: String,
+            /** `none`, or the quantum-safe `mlkem768x25519plus` string the server asks for */
+            val encryption: String = "none",
         ) : Credential
     }
 
@@ -57,6 +59,10 @@ data class ProxyLinkConfig(
         /** What the datapath has a branch for */
         internal val CARRIED_NETWORKS = setOf("tcp", "ws", "grpc")
         internal val CARRIED_SECURITIES = setOf("none", "tls", "reality")
+
+        /** No encryption, or the one VLESS encryption the engine carries */
+        internal fun carriedEncryption(value: String): Boolean =
+            value.isEmpty() || value == "none" || value.startsWith("mlkem768x25519plus.")
 
         fun kindOf(text: String): Kind? =
             Kind.entries.firstOrNull { VPNLink.firstLink(text, it.scheme) != null }
@@ -101,6 +107,10 @@ data class ProxyLinkConfig(
                         if (network !in CARRIED_NETWORKS) {
                             throw ParseException(ParseFailure.UnsupportedTransport(network))
                         }
+                        val encryption = fields["encryption"] ?: "none"
+                        if (!carriedEncryption(encryption)) {
+                            throw ParseException(ParseFailure.UnsupportedTransport("encryption"))
+                        }
                         Credential.Vless(
                             uuid = userInfo,
                             security = security,
@@ -113,6 +123,7 @@ data class ProxyLinkConfig(
                             path = fields["path"] ?: "",
                             host = fields["host"] ?: "",
                             serviceName = fields["serviceName"] ?: "",
+                            encryption = encryption.ifEmpty { "none" },
                         )
                     }
                 }

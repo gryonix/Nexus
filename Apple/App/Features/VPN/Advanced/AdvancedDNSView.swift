@@ -26,7 +26,7 @@ struct AdvancedDNSView: View {
             }
             newSection
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("DNS")
     }
 

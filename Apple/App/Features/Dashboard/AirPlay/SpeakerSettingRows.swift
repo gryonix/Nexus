@@ -37,6 +37,7 @@ struct SpeakerSetting: Identifiable {
 struct SpeakerSettingRow: View {
     let setting: SpeakerSetting
     @Binding var values: [String: String]
+    var bufferFloor = 0.0
 
     var body: some View {
         switch setting.control {
@@ -55,7 +56,7 @@ struct SpeakerSettingRow: View {
                              numbers: setting.numbers(from: setting.range.lowerBound, step: step), values: $values)
         case .buffer(let minimal, let standard, let step, let unit):
             SpeakerNumberRow(setting: setting, standard: standard, unit: unit, unset: "Automatic",
-                             numbers: setting.numbers(from: minimal, step: step), values: $values)
+                             numbers: setting.numbers(from: max(minimal, bufferFloor), step: step), values: $values)
         }
     }
 

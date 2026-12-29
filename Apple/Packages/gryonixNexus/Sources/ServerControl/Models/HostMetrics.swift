@@ -66,7 +66,7 @@ public struct HostMetricsSample: Sendable, Hashable {
     }
 }
 
-public struct HostMetricsSnapshot: Sendable, Hashable {
+public struct HostMetricsSnapshot: Sendable, Hashable, Codable {
     public let cpuCores: Int
     /// 0...100; nil until two samples exist
     public let cpuPercent: Double?

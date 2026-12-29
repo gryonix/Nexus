@@ -4,7 +4,7 @@ import ServiceCatalog
 import SwiftUI
 
 struct MeshDevicesView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var shownKey: ShownKey?
     @State private var isMinting = false
@@ -57,7 +57,7 @@ struct MeshDevicesView: View {
                                                  expiresAt: Date().addingTimeInterval(86_400)))
         }
         #endif
-        .sheet(item: $shownKey) { shown in
+        .paneSheet(item: $shownKey) { shown in
             MeshJoinKeySheet(key: shown.key,
                              loginServer: viewModel.meshLoginServer) {
                 shownKey = nil
@@ -157,7 +157,7 @@ struct MeshJoinKeySheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     Text(verbatim: key.key)

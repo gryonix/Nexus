@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.VPNPortShare
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
@@ -20,6 +21,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class AmneziaWGVPNService : ManagedService {
     override val id = ServiceID.AMNEZIA_WG
     override val displayName = "AmneziaWG"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("AmneziaVPN", "1600529900", null, "org.amnezia.vpn"))
     override val systemImage = "shield.lefthalf.filled.badge.checkmark"
     override val category = ServiceCategory.VPN
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)

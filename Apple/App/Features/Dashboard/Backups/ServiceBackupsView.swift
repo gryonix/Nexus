@@ -34,6 +34,7 @@ struct ServiceBackupsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
         }
@@ -65,7 +66,7 @@ struct ServiceBackupsView: View {
         if let shareError {
             Label(shareError, systemImage: HealthLevel.critical.systemImageName)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         }
         switch state {
         case .loaded(let entries):
@@ -83,7 +84,7 @@ struct ServiceBackupsView: View {
         case .failed(let message):
             Label(message, systemImage: HealthLevel.critical.systemImageName)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         }
         PreRestoreCopiesList(copies: copies, delete: deleteCopy)
     }
@@ -100,6 +101,7 @@ struct ServiceBackupsView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                 if let drive = entry.drive {
                     Label(UIL10n.string("On the drive %@", drive), systemImage: "externaldrive")
                         .font(.caption2)

@@ -311,7 +311,7 @@ public actor CitadelCommandRunner: SSHCommandRunner {
                 try await Task.sleep(for: .seconds(4))
             }
             do {
-                let jumped = try await client(for: parent).jump(to: sshSettings(for: route.address, as: host))
+                let jumped = try await client(for: parent).jump(to: PostQuantumKex.applied(to: sshSettings(for: route.address, as: host)))
                 directLinks.remove(host)
                 return jumped
             } catch let error as ServerControlError {
@@ -381,7 +381,7 @@ public actor CitadelCommandRunner: SSHCommandRunner {
     private func dial(to address: Route.Address, as host: SSHHostID) async throws -> SSHClient {
         do {
             if let hop = address.bastion {
-                return try await bastionClient(hop).jump(to: sshSettings(for: address, as: host))
+                return try await bastionClient(hop).jump(to: PostQuantumKex.applied(to: sshSettings(for: address, as: host)))
             }
             return try await SSHDial.connect(sshSettings(for: address, as: host), through: settings.proxy)
         } catch let error as ServerControlError {

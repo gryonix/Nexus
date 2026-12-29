@@ -978,20 +978,6 @@ enum L10nScripts {
         ])
     }
 
-    static func userNotFound(_ l: AppLanguage, user: String) -> String {
-        l.pick([
-            .en: "user «\(user)» not found — create it (adduser \(user)) and run the script again",
-            .de: "Benutzer «\(user)» nicht gefunden — legen Sie ihn an (adduser \(user)) und starten Sie das Skript erneut",
-            .fr: "utilisateur «\(user)» introuvable — créez-le (adduser \(user)) et relancez le script",
-            .es: "usuario «\(user)» no encontrado — créelo (adduser \(user)) y vuelva a ejecutar el script",
-            .ru: "пользователь «\(user)» не найден — создайте его (adduser \(user)) и запустите скрипт снова",
-            .uk: "користувача «\(user)» не знайдено — створіть його (adduser \(user)) і запустіть скрипт знову",
-            .it: "utente «\(user)» non trovato — createlo (adduser \(user)) e rieseguite lo script",
-            .ja: "ユーザー「\(user)」が見つかりません — 作成して (adduser \(user)) スクリプトを再実行してください",
-            .zh: "未找到用户「\(user)」— 请创建（adduser \(user)）后重新运行脚本"
-        ])
-    }
-
     static func homeDirectoryFail(_ l: AppLanguage, user: String) -> String {
         l.pick([
             .en: "could not determine the home directory of user «\(user)»",
@@ -1213,20 +1199,6 @@ enum L10nScripts {
             .it: "Dashboard: wrapper di backup Mailcow (\(path)/bot-backup.sh)",
             .ja: "ダッシュボード: Mailcow バックアップラッパー (\(path)/bot-backup.sh)",
             .zh: "管理面板：Mailcow 备份包装脚本（\(path)/bot-backup.sh）"
-        ])
-    }
-
-    static func vaultwardenUpdateLog(_ l: AppLanguage) -> String {
-        l.pick([
-            .en: "Dashboard: Vaultwarden update script (/opt/vaultwarden-update.sh)",
-            .de: "Dashboard: Vaultwarden-Update-Skript (/opt/vaultwarden-update.sh)",
-            .fr: "Dashboard : script de mise à jour de Vaultwarden (/opt/vaultwarden-update.sh)",
-            .es: "Dashboard: script de actualización de Vaultwarden (/opt/vaultwarden-update.sh)",
-            .ru: "Панель управления: скрипт обновления Vaultwarden (/opt/vaultwarden-update.sh)",
-            .uk: "Панель керування: скрипт оновлення Vaultwarden (/opt/vaultwarden-update.sh)",
-            .it: "Dashboard: script di aggiornamento Vaultwarden (/opt/vaultwarden-update.sh)",
-            .ja: "ダッシュボード: Vaultwarden 更新スクリプト (/opt/vaultwarden-update.sh)",
-            .zh: "管理面板：Vaultwarden 更新脚本（/opt/vaultwarden-update.sh）"
         ])
     }
 

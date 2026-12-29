@@ -23,10 +23,12 @@ import com.skaymer.gryonixnexus.catalog.StatusProbe
 import com.skaymer.gryonixnexus.catalog.UninstallSpec
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
 import com.skaymer.gryonixnexus.catalog.WebIngress
+import com.skaymer.gryonixnexus.catalog.valueForKey
 
 class CraftyControllerService : ManagedService {
     override val id = ServiceID.CRAFTY_CONTROLLER
     override val displayName = "Crafty Controller"
+    override val adminPath: String? = "/panel/dashboard"
     override val systemImage = "slider.horizontal.3"
 
     override val category = ServiceCategory.IMPLICIT
@@ -55,7 +57,7 @@ class CraftyControllerService : ManagedService {
                 container_name: $CONTAINER
                 restart: unless-stopped
                 environment:
-                  TZ: "Etc/UTC"
+                  TZ: "${context.settings.valueForKey("crafty_timezone")}"
                 volumes:
                   - $path/backups:/crafty/backups
                   - $path/logs:/crafty/logs

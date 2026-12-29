@@ -4,6 +4,7 @@ import com.skaymer.gryonixnexus.app.ui.design.LargeTitleScroll
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import com.skaymer.gryonixnexus.app.shell.AppTourState
 import com.skaymer.gryonixnexus.app.shell.AppTourRequests
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -193,6 +194,9 @@ fun AppShell(
     shellUsers: ShellUserViewModel? = null,
     agentRemoval: com.skaymer.gryonixnexus.app.agent.AgentRemoval? = null,
     systemUpdates: com.skaymer.gryonixnexus.app.servers.SystemUpdateViewModel? = null,
+    /** Moving the mail to a new mail engine */
+    mailMigration: com.skaymer.gryonixnexus.app.mail.MailMigrationViewModel? = null,
+    migrationDkim: DKIMViewModel? = null,
 ) {
     val revision by store.revision.collectAsState()
     val order by tabs.order.collectAsState()
@@ -212,6 +216,7 @@ fun AppShell(
     }
 
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+    val twoPane = LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
     val capacity = ShellSections.barCapacity(isTablet)
     val onBar = ShellSections.onBar(visible, capacity)
     val behindMore = ShellSections.behindMore(visible, capacity)
@@ -445,6 +450,60 @@ fun AppShell(
             },
             containerColor = Gryonix.colors.groupedBackground,
         ) { padding ->
+            val serverContent: @Composable () -> Unit = {
+                ServerScreen(
+                    openServer!!, tabs, check, services, updates, backups, mesh, access,
+                    devices, erase, sections, store, fleet, history, containers, vpnClients, vpnTunnel,
+                    hostActions, wakeOnLAN, files, serviceLogs, serviceRemoval, addService, mailboxes,
+                    modelKeys,
+                    localModels,
+                    mods,
+                    dynamicDNS, security, hostProbes, addMachine, dkim, configurator,
+                    navigator, terminals, serverPushed,
+                    agentInstall, agentSelfUpdate, board, panels, cloudflare, relayStatus,
+                    moves = serviceMove,
+                    shellUsers = shellUsers,
+                    agentRemoval = agentRemoval,
+                    systemUpdates = systemUpdates,
+                    serverBar = serverBar,
+                    mailMigration = mailMigration,
+                    migrationDkim = migrationDkim,
+                )
+            }
+            val sectionsContent: @Composable () -> Unit = {
+                AnimatedContent(
+                    targetState = current,
+                    transitionSpec = { sectionSlide(visible.indexOf(targetState) >= visible.indexOf(initialState)) },
+                    label = "tab",
+                ) { current -> SectionContent(
+                    current, tabs, store, fleet, navigator, configurator, metrics, history,
+                    board, panels, vpnClients, vpnTunnel, containers, transfer, secrets, terminals,
+                    cloudflare, dnsCredentials, appUpdates, terminalHosts,
+                    shellUsers = shellUsers,
+                    wakeOnLAN = wakeOnLAN,
+                    fleetBar = fleetBar,
+                    metricsBar = metricsBar,
+                    pushed = pushed,
+                    onChangeRealitySite = addService::changeRealitySite,
+                    onRenewRealityKey = addService::renewRealityKey,
+                    onAddServer = {
+                        if (LicensePrompt.allow()) {
+                            addForm = AddHostForm()
+                            addingHost = true
+                        }
+                    },
+                    onInstall = { installing = true },
+                    onOpenArtifact = { openArtifact = it },
+                    onForget = onForget,
+                    wizardScenario = wizardScenario,
+                    onPickScenario = { option ->
+                        configurator.update {
+                            it.copy(topology = option.topology, scope = option.scope)
+                        }
+                        wizardScenario = option.id
+                    },
+                ) }
+            }
             Column(Modifier.padding(padding).fillMaxSize()) {
                 when {
                     showingMoreList -> OverflowList(behindMore) { tab ->
@@ -456,22 +515,12 @@ fun AppShell(
                         addForm = AddHostForm()
                         navigator.open(id)
                     }
-                    showingServer -> ServerScreen(
-                        openServer!!, tabs, check, services, updates, backups, mesh, access,
-                        devices, erase, sections, store, fleet, history, containers, vpnClients, vpnTunnel,
-                        hostActions, wakeOnLAN, files, serviceLogs, serviceRemoval, addService, mailboxes,
-                        modelKeys,
-                        localModels,
-                        mods,
-                        dynamicDNS, security, hostProbes, addMachine, dkim, configurator,
-                        navigator, terminals, serverPushed,
-                        agentInstall, agentSelfUpdate, board, panels, cloudflare, relayStatus,
-                        moves = serviceMove,
-                        shellUsers = shellUsers,
-                        agentRemoval = agentRemoval,
-                        systemUpdates = systemUpdates,
-                        serverBar = serverBar,
-                    )
+                    showingServer && current == AppTab.SERVERS && twoPane -> Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(0.45f)) { sectionsContent() }
+                        androidx.compose.material3.VerticalDivider(color = Gryonix.colors.separator)
+                        Box(Modifier.weight(0.55f)) { serverContent() }
+                    }
+                    showingServer -> serverContent()
                     showingArtifact -> ArtifactScreen(openArtifact!!)
                     showingInstall -> {
                         LaunchedEffect(savedDeployment!!.id) {
@@ -490,38 +539,7 @@ fun AppShell(
                         if (LicenseGate.unlocked) navigator.open(savedDeployment!!.id)
                     }
                     }
-                    else -> AnimatedContent(
-                        targetState = current,
-                        transitionSpec = { sectionSlide(visible.indexOf(targetState) >= visible.indexOf(initialState)) },
-                        label = "tab",
-                    ) { current -> SectionContent(
-                        current, tabs, store, fleet, navigator, configurator, metrics, history,
-                        board, panels, vpnClients, vpnTunnel, containers, transfer, secrets, terminals,
-                        cloudflare, dnsCredentials, appUpdates, terminalHosts,
-                        shellUsers = shellUsers,
-                        wakeOnLAN = wakeOnLAN,
-                        fleetBar = fleetBar,
-                        metricsBar = metricsBar,
-                        pushed = pushed,
-                        onChangeRealitySite = addService::changeRealitySite,
-                        onRenewRealityKey = addService::renewRealityKey,
-                        onAddServer = {
-                            if (LicensePrompt.allow()) {
-                                addForm = AddHostForm()
-                                addingHost = true
-                            }
-                        },
-                        onInstall = { installing = true },
-                        onOpenArtifact = { openArtifact = it },
-                        onForget = onForget,
-                        wizardScenario = wizardScenario,
-                        onPickScenario = { option ->
-                            configurator.update {
-                                it.copy(topology = option.topology, scope = option.scope)
-                            }
-                            wizardScenario = option.id
-                        },
-                    ) }
+                    else -> sectionsContent()
                 }
             }
         }
@@ -666,6 +684,13 @@ private fun SectionContent(
                             secrets = secrets, appUpdates = appUpdates, pushed = pushed)
         AppTab.TERMINAL -> LicenseLocked(exceptDemo = true, demoOn = demoOn) { TerminalTab(fleet, terminals, terminalHosts, shellUsers) }
         AppTab.AI -> AiSection()
+        AppTab.EVENTS -> EventsSection { id ->
+            navigator.show(AppTab.SERVERS)
+            if (LicensePrompt.allow(id)) navigator.open(id)
+        }
         else -> NotBuiltYet(tab)
     }
 }
+
+/** Width from which a server opens beside the list */
+private const val TWO_PANE_DP = 840

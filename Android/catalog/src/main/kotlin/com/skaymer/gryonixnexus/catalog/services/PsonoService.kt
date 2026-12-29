@@ -5,6 +5,7 @@ import com.skaymer.gryonixnexus.catalog.BackupDatabase
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -29,6 +30,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class PsonoService : ManagedService {
     override val id = ServiceID.PSONO
     override val displayName = "Psono"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Psono", "1545581224", null, "com.psono.psono"))
     override val systemImage = "key.fill"
     override val category = ServiceCategory.PASSWORDS
     override val usesSharedAdminLogin = true

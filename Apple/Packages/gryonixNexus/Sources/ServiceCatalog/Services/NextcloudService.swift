@@ -14,6 +14,9 @@ public struct NextcloudService: ManagedService {
 
     public let id = ServiceID.nextcloud
     public let displayName = "Nextcloud"
+    public let adminPath: String? = "/settings/admin"
+    public let companionApps = [CompanionApp(name: "Nextcloud", appStoreID: "1125420102",
+        iosURLScheme: "nc", androidPackage: "com.nextcloud.client")]
     public let systemImage = "icloud"
     public let category = ServiceCategory.files
     public let usesSharedAdminLogin = true
@@ -63,7 +66,7 @@ public struct NextcloudService: ManagedService {
                   NEXTCLOUD_ADMIN_USER: \(context.settings.adminUsername)
                   NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
                   NEXTCLOUD_TRUSTED_DOMAINS: \(context.servedHostnames(of: hostname(context)).joined(separator: " "))
-                  \(proxyEnvironment(context))
+                  \(proxyEnvironment(context))\(phpLimits(context))
                 volumes:
                   - \(path)/data:/var/www/html
                 ports:
@@ -83,6 +86,15 @@ public struct NextcloudService: ManagedService {
             NEXTCLOUD_ADMIN_PASSWORD=__RANDOM__
             """
         )
+    }
+
+    /// PHP limits, written only when changed
+    func phpLimits(_ context: ServiceContext) -> String {
+        [("PHP_UPLOAD_LIMIT", "nextcloud_upload_limit"), ("PHP_MEMORY_LIMIT", "nextcloud_memory_limit"),
+         ("APACHE_BODY_LIMIT", "nextcloud_body_limit")]
+            .filter { context.settings.isChanged(key: $0.1) }
+            .map { "\n      \($0.0): \"\(context.settings.value(forKey: $0.1))\"" }
+            .joined()
     }
 
     /// Caddy's headers, and HTTPS links on a public server

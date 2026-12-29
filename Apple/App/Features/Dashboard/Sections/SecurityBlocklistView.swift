@@ -7,7 +7,7 @@ enum SecurityBanDuration {
 }
 
 struct SecurityBlocklistView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var adding: AddTarget?
     @State private var confirmingUnban: HostSecurityDecisions.Decision?
@@ -31,7 +31,7 @@ struct SecurityBlocklistView: View {
         .task { await viewModel.loadSecurityLists() }
         .refreshableWithShortcut { await viewModel.loadSecurityLists() }
         .bottomBarClearance()
-        .sheet(item: $adding) { target in
+        .paneSheet(item: $adding) { target in
             SecurityAddressSheet(
                 title: target == .ban ? "Block an address" : "Never block",
                 suggestions: suggestedAddresses,
@@ -100,7 +100,7 @@ struct SecurityBlocklistView: View {
         } footer: {
             if !viewModel.securityListFailure.isEmpty {
                 Text(verbatim: viewModel.securityListFailure)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
         }
     }
@@ -117,6 +117,7 @@ struct SecurityBlocklistView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.value)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                 if !entry.comment.isEmpty {
                     Text(verbatim: entry.comment)
                         .font(.caption)
@@ -172,6 +173,7 @@ struct SecurityBlocklistView: View {
                 Text(verbatim: decision.expiresIn)
                     .font(.caption)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -183,6 +185,7 @@ struct SecurityBlocklistView: View {
                         }
                         Text(verbatim: decision.value)
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                             .foregroundStyle(.primary)
                         if decision.isManual {
                             Text("by hand")
@@ -221,14 +224,15 @@ struct SecurityAddressSheet: View {
     @State private var comment = ""
     @State private var hours: Double = 4
     @State private var forever = true
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("203.0.113.9 or 203.0.113.0/24", text: $value)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                         #if os(iOS) || os(tvOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.numbersAndPunctuation)

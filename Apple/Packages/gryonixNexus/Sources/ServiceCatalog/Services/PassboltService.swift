@@ -9,6 +9,9 @@ public struct PassboltService: ManagedService {
 
     public let id = ServiceID.passbolt
     public let displayName = "Passbolt"
+    public let adminPath: String? = "/app/administration"
+    public let companionApps = [CompanionApp(name: "Passbolt", appStoreID: "1569629432",
+        iosURLScheme: nil, androidPackage: "com.passbolt.mobile.android")]
     public let systemImage = "key.viewfinder"
     public let category = ServiceCategory.passwords
     public let usesSharedAdminLogin = false
@@ -74,7 +77,7 @@ public struct PassboltService: ManagedService {
                   DATASOURCES_DEFAULT_HOST: db
                   DATASOURCES_DEFAULT_USERNAME: passbolt
                   DATASOURCES_DEFAULT_PASSWORD: ${PASSBOLT_DB_PASSWORD}
-                  DATASOURCES_DEFAULT_DATABASE: passbolt
+                  DATASOURCES_DEFAULT_DATABASE: passbolt\(AppSettingEnvLines.passbolt(context.settings))
                 volumes:
                   - \(secrets)/gpg:/etc/passbolt/gpg
                   - \(secrets)/jwt:/etc/passbolt/jwt

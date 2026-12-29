@@ -1,6 +1,7 @@
 package com.skaymer.gryonixnexus.catalog.services
 
 import com.skaymer.gryonixnexus.catalog.AIServicesNetwork
+import com.skaymer.gryonixnexus.catalog.AppSettingEnv
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
@@ -52,14 +53,16 @@ class QdrantService : ManagedService {
                   # Read from the shared key file by the setup step below. Set
                   # here rather than baked into a config file so that rotating
                   # it is one file and one restart.
-                  QDRANT__SERVICE__API_KEY: ${SH}{QDRANT_API_KEY}
+                  QDRANT__SERVICE__API_KEY: ${SH}{QDRANT_API_KEY}@ENV@
                 volumes:
                   - $path/storage:/qdrant/storage
                 ports:
                   # Loopback, and only the REST port. The dashboard rides on
                   # the same port; whoever reaches it has the documents.
                   - "127.0.0.1:$API_PORT:6333"
-            """.trimIndent() + AIServicesNetwork.COMPOSE_TAIL,
+            """.trimIndent()
+                .embedding("ENV" to AppSettingEnv.leading(context, AppSettingEnv.QDRANT)) +
+                AIServicesNetwork.COMPOSE_TAIL,
             envTemplate = null
         )
     }

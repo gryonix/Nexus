@@ -9,6 +9,7 @@ import gryonixnexusd.v1.HostRole
 import com.skaymer.gryonixnexus.servercontrol.DKIMRouting
 import com.skaymer.gryonixnexus.servercontrol.SSHDKIMOperations
 import com.skaymer.gryonixnexus.agentcontrol.AgentDkimOperations
+import com.skaymer.gryonixnexus.agentcontrol.AgentMailMigration
 import com.skaymer.gryonixnexus.agentcontrol.AgentDynamicDNSOperations
 import com.skaymer.gryonixnexus.agentcontrol.AgentSecurityOperations
 import com.skaymer.gryonixnexus.servercontrol.MailboxRouting
@@ -183,6 +184,8 @@ import kotlinx.coroutines.launch
 /** Process-wide root */
 class GryonixApplication : Application() {
     lateinit var store: SettingsStore
+
+    lateinit var events: com.skaymer.gryonixnexus.app.events.FleetEventLog
         private set
     lateinit var tabs: TabBarSettings
         private set
@@ -340,6 +343,8 @@ class GryonixApplication : Application() {
         private set
 
     lateinit var dkim: DKIMViewModel
+    lateinit var migrationDkim: DKIMViewModel
+    lateinit var mailMigration: com.skaymer.gryonixnexus.app.mail.MailMigrationViewModel
         private set
 
     lateinit var dynamicDNS: DynamicDNSViewModel
@@ -396,10 +401,62 @@ class GryonixApplication : Application() {
     fun applyDNSUpdate(update: com.skaymer.gryonixnexus.app.servers.ServiceDNSPublisher.Update) {
         dnsUpdate.value = null
         background.launch {
-            dnsUpdateResult.value = servicePublisher().apply(update)
+            dnsUpdateResult.value = publishThroughServer(update) ?: servicePublisher().apply(update)
             if (update.add.isNotEmpty()) runCatching { agents.client(update.after).refreshCertificates() }
         }
     }
+
+    /** Changes records unasked; null when the user must act */
+    private suspend fun publishThroughServer(update: com.skaymer.gryonixnexus.app.servers.ServiceDNSPublisher.Update): List<String>? {
+        val deployment = update.after
+        val client = runCatching { agents.client(deployment) }.getOrNull()
+        val request = gryonixnexusd.v1.PublishServiceRecordsRequest(
+            zones = listOf(deployment.domain) + deployment.additionalDomains,
+            names = update.add.ifEmpty { update.remove },
+            address = update.address,
+            remove = update.add.isEmpty(),
+        )
+        if (client != null && update.address.isNotEmpty()) {
+            try {
+                var result = client.publishServiceRecords(request)
+                if (!result.has_token) cloudflareToken()?.let { result = client.publishServiceRecords(request.copy(token = it)) }
+                if (result.has_token) return serverDNSLines(result, request.remove)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (refused: com.skaymer.gryonixnexus.agentclient.AgentError.Rpc) {
+                if (refused.code != "not_found") return listOf(refused.text)
+            } catch (error: Exception) {
+                return listOf(error.message ?: error::class.simpleName.orEmpty())
+            }
+        }
+        if (savedDNSProvider() == null) return null
+        val lines = servicePublisher().apply(update)
+        client?.let { runCatching { it.clearResolverCache() } }
+        return lines
+    }
+
+    /** This device's Cloudflare token, the selected one first */
+    private fun cloudflareToken(): String? {
+        val all = dnsCredentials.all.filter { it.kind == com.skaymer.gryonixnexus.app.configurator.DNSProviderKind.CLOUDFLARE }
+        val ordered = listOfNotNull(all.firstOrNull { it.id == dnsCredentials.selected?.id }) + all
+        return ordered.firstNotNullOfOrNull { credential ->
+            DNSCredentialTokenStore(secrets).token(credential)?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    /** One line per zone, in the app's usual words */
+    private suspend fun serverDNSLines(result: gryonixnexusd.v1.PublishServiceRecordsResult, removing: Boolean): List<String> =
+        result.zones.map { zone ->
+            when {
+                zone.error.isNotEmpty() -> "${zone.zone}: ${zone.error}"
+                zone.failed > 0 -> getString(R.string.add_service_dns_failed, zone.zone, zone.failed)
+                removing -> getString(R.string.remove_service_dns_removed, zone.zone, zone.changed)
+                else -> getString(R.string.add_service_dns_done, zone.zone)
+            }
+        } + result.elsewhere.map { name ->
+            getString(R.string.add_service_dns_elsewhere, name,
+                com.skaymer.gryonixnexus.app.servers.ServiceDNSPublisher.systemAddresses(name).joinToString(", "))
+        }
 
     lateinit var agentSelfUpdate: AgentSelfUpdateViewModel
         private set
@@ -486,6 +543,7 @@ class GryonixApplication : Application() {
     /** Take a server off the list for good */
     fun forget(deploymentID: String) {
         fleet.remove(deploymentID)
+        services.forget(deploymentID)
         sections.forget(deploymentID)
         vpnTunnel.forget(deploymentID)
         background.launch { sessions.disconnect(deploymentID) }
@@ -565,8 +623,14 @@ class GryonixApplication : Application() {
     /** DNS names and relay forwards for a newly added service */
     private suspend fun afterAddingService(deployment: Deployment, service: ManagedService, portsChanged: Boolean): List<String> {
         val (update, dnsNotes) = servicePublisher().pendingAdd(service, deployment)
-        if (update != null) dnsUpdate.value = update
         val notes = dnsNotes.toMutableList()
+        if (update != null) {
+            val published = publishThroughServer(update)
+            if (published == null) dnsUpdate.value = update else {
+                notes += published
+                runCatching { agents.client(deployment).refreshCertificates() }
+            }
+        }
         if (service.id == ServiceID.CLOUDFLARED) notes += tunnelNames(deployment)
         if (portsChanged && deployment.hasRelayIngress) {
             try {
@@ -611,15 +675,81 @@ class GryonixApplication : Application() {
             ).openPorts(deployment.entry.host, ports)
         }.getOrNull()
 
-    suspend fun localRootCA(deployment: Deployment): String =
+    private val homeSites by lazy { com.skaymer.gryonixnexus.app.secrets.HomeSitesAuthority(secrets) }
+
+    /** The shared home-sites root, set on this server first */
+    suspend fun homeSitesRootCA(deployment: Deployment): String {
+        val exposure = exposure(deployment)
+        val state = exposure.sharedCA() ?: return exposure.localRootCA()
+        val mine = homeSites.existingRoot()
+        if (state.root_pem.isNotEmpty() && state.root_pem != mine?.certificatePEM) return state.root_pem
+        val root = homeSites.root()
+        val domains = listOf(deployment.domain) + deployment.additionalDomains
+        val current = com.skaymer.gryonixnexus.app.secrets.HomeSitesAuthority.isCurrent(state.intermediate_pem, domains)
+        if (state.root_pem == root.certificatePEM && current) return root.certificatePEM
+        val issued = homeSites.intermediate(deployment.name, domains, root)
+        exposure.setSharedCA(root.certificatePEM, issued.certificatePEM, issued.keyPEM)
+        return root.certificatePEM
+    }
+
+    /** The shared home-sites root, if this device made one */
+    fun sharedHomeSitesRootPEM(): String? = homeSites.existingRoot()?.certificatePEM
+
+    /** This server's root, spread to the fleet when ours */
+    suspend fun sharedHomeSitesRoot(deployment: Deployment): String {
+        val pem = homeSitesRootCA(deployment)
+        if (pem != homeSites.existingRoot()?.certificatePEM) return pem
+        fleet.deployments.value
+            .filter { it.id != deployment.id && it.usesAgent }
+            .forEach { runCatching { homeSitesRootCA(it) } }
+        return pem
+    }
+
+    suspend fun dohAddress(deployment: Deployment, service: String): String? =
         com.skaymer.gryonixnexus.agentcontrol.AgentExposure(
             agents.client(deployment, deployment.servicesHost), agents.gate(deployment),
-        ).localRootCA()
+        ).dohAddress(service)
 
     suspend fun audioOutputs(deployment: Deployment): List<gryonixnexusd.v1.AudioOutput> =
         com.skaymer.gryonixnexus.agentcontrol.AgentExposure(
             agents.client(deployment, deployment.servicesHost), agents.gate(deployment),
         ).audioOutputs()
+
+    private val passwordVault: com.skaymer.gryonixnexus.app.access.PasswordVault by lazy {
+        com.skaymer.gryonixnexus.app.access.PasswordVault(
+            credentials = { AccessCredentialStore(secrets, it.id) },
+            vault = { deployment ->
+                if (!deployment.usesAgent) null
+                else AgentVaultOperations(agents.client(deployment), agents.gate(deployment), deviceIdentity.uid)
+            },
+            release = { sessions.release(it.id) },
+        )
+    }
+
+    suspend fun saveServiceUserPassword(
+        deployment: Deployment,
+        service: String,
+        serviceName: String,
+        login: String,
+        password: String,
+    ): Boolean {
+        val host = com.skaymer.gryonixnexus.app.access.PasswordVaultEntry.hostKey(deployment, ServiceID(service))
+        val entry = com.skaymer.gryonixnexus.app.access.PasswordVaultEntry.serviceUser(
+            host, serviceName, login, password, System.currentTimeMillis(), deviceIdentity.uid,
+        )
+        return passwordVault.save(deployment, entry)
+    }
+
+    suspend fun saveMailboxPassword(deployment: Deployment, address: String, password: String): Boolean {
+        val entry = com.skaymer.gryonixnexus.app.mail.MailboxVault.entry(
+            deployment, address, password, System.currentTimeMillis(), deviceIdentity.uid,
+        )
+        return passwordVault.save(deployment, entry)
+    }
+
+    suspend fun serviceUsers(deployment: Deployment) = com.skaymer.gryonixnexus.agentcontrol.AgentServiceUsers(
+        agents.client(deployment, deployment.servicesHost), agents.gate(deployment),
+    )
 
     suspend fun mcpAccess(deployment: Deployment, enabled: Boolean?, publicKey: String = "") =
         exposure(deployment).mcpAccess(enabled, publicKey)
@@ -629,6 +759,30 @@ class GryonixApplication : Application() {
 
     suspend fun localAliases(deployment: Deployment, host: String?, on: Boolean): Map<String, String> =
         exposure(deployment).localAliases(host, on)
+
+    suspend fun setAccess(
+        deployment: Deployment,
+        service: String,
+        mode: com.skaymer.gryonixnexus.servercontrol.AccessMode,
+        hosts: List<String>,
+        ports: List<Pair<String, Int>>,
+    ): com.skaymer.gryonixnexus.agentclient.ServiceAccessReport? {
+        val wire = when (mode) {
+            com.skaymer.gryonixnexus.servercontrol.AccessMode.HOME_ONLY -> gryonixnexusd.v1.AccessMode.ACCESS_MODE_HOME_ONLY
+            com.skaymer.gryonixnexus.servercontrol.AccessMode.HOME_AND_VPN -> gryonixnexusd.v1.AccessMode.ACCESS_MODE_HOME_AND_VPN
+            com.skaymer.gryonixnexus.servercontrol.AccessMode.INTERNET -> gryonixnexusd.v1.AccessMode.ACCESS_MODE_INTERNET
+        }
+        return exposure(deployment).setAccess(service, wire, hosts, ports).firstOrNull { it.service == service }
+    }
+
+    suspend fun accessReports(deployment: Deployment) = exposure(deployment).accessReports()
+
+    /** Quantum-safe channels; null on older agents or failure */
+    suspend fun postQuantum(deployment: Deployment): gryonixnexusd.v1.PostQuantumState? =
+        if (!deployment.usesAgent) null else runCatching { exposure(deployment).postQuantum() }.getOrNull()
+
+    suspend fun setPostQuantum(deployment: Deployment, channel: String, on: Boolean) =
+        exposure(deployment).setPostQuantum(channel, on)
 
     suspend fun odio(deployment: Deployment, method: String, path: String, body: String = ""): String =
         exposure(deployment).odio(method, path, body)
@@ -658,6 +812,15 @@ class GryonixApplication : Application() {
         serviceNames.adopt(deployment.id, names)
     }
 
+    /** Takes the settings the server applied over this copy */
+    suspend fun syncAppSettings(deployment: Deployment) {
+        if (!deployment.usesAgent) return
+        val values = runCatching { exposure(deployment).appSettings() }.getOrNull() ?: return
+        val current = fleet.deployments.value.firstOrNull { it.id == deployment.id } ?: return
+        val next = com.skaymer.gryonixnexus.app.servers.AppSettingsSync.adopting(values, current)
+        if (next != current) fleet.update(next)
+    }
+
     /** Names a service on the server, or only here */
     suspend fun renameService(deployment: Deployment, service: String, name: String) {
         val cleaned = ServiceOwnNames.cleaned(name)
@@ -681,14 +844,15 @@ class GryonixApplication : Application() {
         ),
     )
 
+    /** The provider of the DNS token saved on this device */
+    private fun savedDNSProvider(): com.skaymer.gryonixnexus.core.DNSPublishingProvider? {
+        val credential = dnsCredentials.selected ?: dnsCredentials.all.firstOrNull() ?: return null
+        return DNSCredentialTokenStore(secrets).token(credential)?.takeIf { it.isNotBlank() }?.let { credential.kind.makeProvider(it) }
+    }
+
     /** Publishes and removes service names through the saved DNS token */
     private fun servicePublisher() = com.skaymer.gryonixnexus.app.servers.ServiceDNSPublisher(
-            provider = {
-                val credential = dnsCredentials.selected ?: dnsCredentials.all.firstOrNull()
-                credential?.let { DNSCredentialTokenStore(secrets).token(it) }
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { credential.kind.makeProvider(it) }
-            },
+            provider = { savedDNSProvider() },
             text = com.skaymer.gryonixnexus.app.servers.ServiceDNSPublisher.Text(
                 point = { getString(R.string.add_service_dns_point, it) },
                 manual = { getString(R.string.add_service_dns_manual, it) },
@@ -728,6 +892,11 @@ class GryonixApplication : Application() {
     private fun createStores() {
         store = PreferencesStore(getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
         OperationNotices.display = { OperationDisplay.load(store) }
+        events = com.skaymer.gryonixnexus.app.events.FleetEventLog(java.io.File(filesDir, "fleet-events.json"))
+        OperationNotices.onFinished = { title, server, error ->
+            val id = if (::fleet.isInitialized) fleet.deployments.value.firstOrNull { it.name == server }?.id else null
+            events.recordOperation(title, server, id, error)
+        }
         val installed = AppUpdateViewModel.installedVersion(this)
         appUpdates = AppUpdateViewModel(store, installed.first, installed.second)
         welcome = WelcomeState(store)
@@ -921,6 +1090,7 @@ class GryonixApplication : Application() {
         )
         services = ServiceControlViewModel(
             scope = background,
+            cache = com.skaymer.gryonixnexus.app.servers.ServiceStatesCache(File(cacheDir, "service-states")),
             runners = { sessions.runner(it) },
             release = { sessions.release(it.id) },
             control = { deployment, runner ->
@@ -1154,10 +1324,30 @@ class GryonixApplication : Application() {
             },
             release = { sessions.release(it.id) },
         )
+        migrationDkim = DKIMViewModel(
+            scope = background,
+            records = { deployment ->
+                val agent = AgentDkimOperations(client = agents.client(deployment), gate = agents.gate(deployment))
+                object : com.skaymer.gryonixnexus.servercontrol.DKIMManaging {
+                    override suspend fun fetchRecords() = agent.fetchRecords(mailMigration.targetOf(deployment).rawValue)
+                }
+            },
+            release = { sessions.release(it.id) },
+        )
+        mailMigration = com.skaymer.gryonixnexus.app.mail.MailMigrationViewModel(
+            scope = background,
+            migration = { deployment ->
+                AgentMailMigration(client = agents.client(deployment), gate = agents.gate(deployment))
+            },
+            context = { deployment -> hostSurfaceContext(deployment) },
+            adopt = { deployment, engine -> fleet.update(deployment.copy(services = deployment.services + engine)) },
+            rolledBack = { deployment, engine -> fleet.update(deployment.copy(services = deployment.services - engine)) },
+            release = { sessions.release(it.id) },
+        )
         homeDoors = com.skaymer.gryonixnexus.app.servers.HomeDoors(
             scope = background,
             client = { agents.client(it) },
-            addServices = { id, found -> fleet.addServices(id, found) },
+            syncServices = { id, found, reported -> fleet.syncServices(id, found, reported) },
         )
         createAgentTools()
         shellUsers = ShellUserViewModel(
@@ -1308,11 +1498,7 @@ class GryonixApplication : Application() {
                 }
             },
             savePassword = { deployment, address, password ->
-                val entry = com.skaymer.gryonixnexus.app.mail.MailboxVault.entry(
-                    deployment, address, password, System.currentTimeMillis(), deviceIdentity.uid,
-                )
-                AgentVaultOperations(agents.client(deployment), agents.gate(deployment), deviceIdentity.uid)
-                    .save(listOf(entry))
+                check(saveMailboxPassword(deployment, address, password)) { "vault" }
             },
             release = { sessions.release(it.id) },
         )
@@ -1334,6 +1520,7 @@ class GryonixApplication : Application() {
             },
             persist = { fleet.update(it) },
             release = { sessions.release(it.id) },
+            agentVersion = { deployment -> agents.client(deployment).getState().agent_version.ifEmpty { null } },
             afterInstall = { deployment, service, portsChanged -> afterAddingService(deployment, service, portsChanged) },
             beforeInstall = { deployment, service ->
                 when {
@@ -1345,6 +1532,7 @@ class GryonixApplication : Application() {
                     else -> emptyMap()
                 }
             },
+            removeContainer = { deployment, name -> removeForeignContainer(deployment, name) },
             plans = { deployment, requests, purpose, onService, onChunk ->
                 val (vpn, rest) = VPNRelayRouting.splitForRelay(requests, deployment.vpnRunsOnRelay) { it.first }
                 val done = mutableSetOf<ServiceID>()
@@ -1484,8 +1672,9 @@ class GryonixApplication : Application() {
             release = { sessions.release(it.id) },
             agentTransportAvailable = true,
             unpublish = { deployment, service, after ->
-                servicePublisher().pendingRemove(service, deployment, after)?.let { dnsUpdate.value = it }
-                emptyList()
+                servicePublisher().pendingRemove(service, deployment, after)?.let { update ->
+                    publishThroughServer(update) ?: emptyList<String>().also { dnsUpdate.value = update }
+                } ?: emptyList()
             },
             keepVPNProtocols = { deployment, left, onChunk ->
                 val planned = deployment.copy(services = deployment.services.filterNot {
@@ -1689,8 +1878,15 @@ class GryonixApplication : Application() {
                 },
                 tunnel = tunnelSetup(),
                 tailscaleKey = { TailscaleKeyStore(secrets).key() },
+                removeContainer = { deployment, name -> removeForeignContainer(deployment, name) },
             ),
         )
+    }
+
+    private suspend fun removeForeignContainer(deployment: Deployment, name: String) {
+        com.skaymer.gryonixnexus.agentcontrol.AgentContainerOperations(
+            agents.client(deployment, deployment.servicesHost), agents.gate(deployment),
+        ).removeForeign(name)
     }
 
     private companion object {

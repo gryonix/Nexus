@@ -4,7 +4,7 @@ import SwiftUI
 /// Pick servers, confirm, then append the key to authorized_keys
 struct SSHKeyInstallSheet: View {
     let key: UserSSHKey
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var deployments: [Deployment] = []
     @State private var chosen: Set<UUID> = []
     @State private var confirming = false
@@ -12,7 +12,7 @@ struct SSHKeyInstallSheet: View {
     @State private var results: [UUID: String] = [:]
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     ForEach(deployments) { server in

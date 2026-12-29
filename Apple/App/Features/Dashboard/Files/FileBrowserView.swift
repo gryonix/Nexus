@@ -1,5 +1,7 @@
 import ServerControl
+#if !os(tvOS)
 import QuickLook
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -33,7 +35,7 @@ struct FileBrowserView: View {
             .onDisappear { viewModel.teardown() }
             .modifier(FileBrowserDialogs(viewModel: viewModel, showImporter: $showImporter,
                                          showShortcuts: $showShortcuts, showBatchRename: $showBatchRename))
-            .sheet(item: $entryPendingRename) { entry in
+            .paneSheet(item: $entryPendingRename) { entry in
                 NameEditSheet(title: "Rename", fieldTitle: "Name", initial: entry.name) { name in
                     Task { await viewModel.rename(entry, to: name) }
                 }
@@ -58,7 +60,7 @@ struct FileBrowserView: View {
             if let error = viewModel.errorMessage {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                         .font(.callout)
                 }
             }
@@ -259,8 +261,8 @@ struct FileBrowserDialogs: ViewModifier {
             }
             .quickLookPreview($viewModel.previewURL)
             #endif
-            .sheet(isPresented: $showShortcuts) { FileShortcutsSheet(viewModel: viewModel) }
-            .sheet(isPresented: $showBatchRename) { BatchRenameSheet(viewModel: viewModel) }
+            .paneSheet(isPresented: $showShortcuts) { FileShortcutsSheet(viewModel: viewModel) }
+            .paneSheet(isPresented: $showBatchRename) { BatchRenameSheet(viewModel: viewModel) }
     }
 
     private var exporterBinding: Binding<Bool> {

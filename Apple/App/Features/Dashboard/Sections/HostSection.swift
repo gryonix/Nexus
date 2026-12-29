@@ -82,11 +82,11 @@ struct HostSection: View {
             case .loaded(let snapshot):
                 HostMetricsHeaderRow(snapshot: snapshot, historyTarget: history)
             case .loading:
-                HStack { Text("Metrics"); Spacer(); ProgressView().controlSize(.small) }
+                LoadingPlaceholderRow(title: "Metrics")
             case .failed(let message):
                 Label(message, systemImage: HealthLevel.critical.systemImageName)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
                     .lineLimit(2)
             case .idle:
                 EmptyView()
@@ -102,11 +102,11 @@ struct HostSection: View {
                 WGStatusView(status: status,
                             displayName: UIL10n.string("VPN connection"))
             case .loading:
-                HStack { Text("VPN connection"); Spacer(); ProgressView().controlSize(.small) }
+                LoadingPlaceholderRow(title: "VPN connection")
             case .failed(let message):
                 Label(message, systemImage: HealthLevel.critical.systemImageName)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             case .idle:
                 Text("VPN connection: —").foregroundStyle(.secondary)
             case nil:
@@ -129,13 +129,13 @@ struct HostSection: View {
                                 totalBytes: usage.swapTotalBytes)
                 }
             } else if memory.isLoading {
-                HStack { Text("Memory"); Spacer(); ProgressView().controlSize(.small) }
+                LoadingPlaceholderRow(title: "Memory")
             }
 
             if let mounts = disk.value {
                 diskRows(mounts)
             } else if disk.isLoading {
-                HStack { Text("Disk"); Spacer(); ProgressView().controlSize(.small) }
+                LoadingPlaceholderRow(title: "Disk")
             }
 
             if let history {
@@ -203,7 +203,7 @@ struct MetricsHistoryTarget: Hashable, Identifiable {
     /// Which metric the history screen opens on (deep-link); nil → CPU
     var metric: HistoryMetric?
 
-    /// Identity for `navigationDestination(item:)`, which the server's panels section pushes with
+    /// Identity for `paneDestination(item:)`, which the server's panels section pushes with
     var id: String {
         "\(deployment.id)-\(String(describing: host))-\(metric?.rawValue ?? "cpu")"
     }
@@ -257,6 +257,7 @@ struct HostMetricsHeaderRow: View {
                 Text(verbatim: snapshot.cpuPercent.map { MetricsFormat.percent($0) } ?? "—")
                     .font(.caption)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             SegmentedGaugeBar(fraction: (snapshot.cpuPercent ?? 0) / 100)
         }

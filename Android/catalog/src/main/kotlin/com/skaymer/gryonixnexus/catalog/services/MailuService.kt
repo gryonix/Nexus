@@ -30,6 +30,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class MailuService : MailEngineService {
     override val id = ServiceID.MAILU
     override val displayName = "Mailu"
+    override val adminPath: String? = "/admin"
     override val systemImage = "envelope.badge.shield.half.filled"
 
     /** One mail stack at a time */

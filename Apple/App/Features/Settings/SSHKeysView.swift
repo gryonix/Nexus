@@ -14,7 +14,7 @@ struct SSHKeysView: View {
                     Text("No keys yet.").foregroundStyle(.secondary)
                 }
                 ForEach(store.keys) { key in
-                    NavigationLink {
+                    PaneLink {
                         SSHKeyDetailView(keyID: key.id)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {

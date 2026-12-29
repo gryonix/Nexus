@@ -6,6 +6,7 @@ public struct XrayRealityService: ManagedService {
 
     public let id = ServiceID.xrayReality
     public let displayName = "VLESS / Reality"
+    public let companionApps = [CompanionApp.gryonixVPN]
     public let systemImage = "eye.slash"
     public let category = ServiceCategory.vpn
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)

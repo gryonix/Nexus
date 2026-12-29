@@ -11,6 +11,10 @@ let links: [String] = [
         + "&fp=chrome&pbk=xrK4Y_1n7Qk&sid=9a3f&type=tcp&flow=xtls-rprx-vision#iPhone",
     "vless://u@h.example.com:443?security=reality&pbk=k&sid=1",
     "vless://u@h.example.com:443?security=tls&type=ws&path=/vl&host=cdn.example.org&sni=a.b",
+    // Quantum-safe VLESS encryption, kept on top of Reality and Vision.
+    "vless://3f1c0e2a-6a5b-4c7d-8e9f-0a1b2c3d4e5f@vpn.example.com:443"
+        + "?encryption=mlkem768x25519plus.native.0rtt.A0L4phrDRa7GdTbMeL_k3AnQkOLcHfZPOPcMQVypfS4"
+        + "&security=reality&sni=www.microsoft.com&fp=chrome&pbk=xrK4Y_1n7Qk&sid=9a3f&type=tcp&flow=xtls-rprx-vision#pq",
     // gRPC.
     "vless://u@h.example.com:443?security=tls&type=grpc&serviceName=gun",
     "vless://u@h.example.com:8080?encryption=none&security=none&flow=xtls-rprx-vision",

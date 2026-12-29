@@ -11,15 +11,17 @@ plugins {
 android {
     namespace = "com.skaymer.gryonixnexus"
     compileSdk = 37
+    ndkVersion = "26.1.10909125"
 
     defaultConfig {
         applicationId = "com.skaymer.gryonixnexus"
         minSdk = 26
         targetSdk = 37
-        versionCode = 261116
-        versionName = "26.11"
+        versionCode = 261229
+        versionName = "26.12"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         resValue("string", "shortcut_package", "com.skaymer.gryonixnexus")
+        testInstrumentationRunner = "com.skaymer.gryonixnexus.app.NativeLoadInstrumentation"
     }
 
     val keystoreProperties = rootProject.file("keystore.properties").takeIf { it.exists() }
@@ -54,6 +56,7 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
+            ndk { abiFilters += "arm64-v8a" }
         }
     }
 

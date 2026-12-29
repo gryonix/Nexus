@@ -7,7 +7,7 @@ struct TerminalDesignView: View {
     var serverID: UUID?
 
     @ObservedObject private var store = TerminalAppearanceStore.shared
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var editing: TerminalTheme?
     @State private var importing = false
     @State private var importError: String?
@@ -24,12 +24,12 @@ struct TerminalDesignView: View {
             customSection
             #if os(iOS)
             Section {
-                NavigationLink { TerminalAccessoryEditor() } label: { Text("Keyboard keys") }
+                PaneLink { TerminalAccessoryEditor() } label: { Text("Keyboard keys") }
             }
             #endif
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle("Terminal design")
         .toolbar {
@@ -37,8 +37,8 @@ struct TerminalDesignView: View {
                 Button("Done") { dismiss() }
             }
         }
-        .sheet(item: $editing) { theme in
-            NavigationStack {
+        .paneSheet(item: $editing) { theme in
+            PaneStack {
                 TerminalThemeEditor(theme: theme) { saved in store.update { $0.save(saved) } }
             }
         }

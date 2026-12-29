@@ -70,6 +70,9 @@ object SubscriptionImport {
         val fields = transportFields(parts.query, security, network).toMutableMap()
         fields["uuid"] = parts.userInfo
         if (security != "none") parts.query["flow"]?.let { fields["flow"] = it }
+        val encryption = parts.query["encryption"] ?: "none"
+        if (!com.skaymer.gryonixnexus.profile.ProxyLinkConfig.carriedEncryption(encryption)) return skip(parts, link, "encryption")
+        if (encryption.startsWith("mlkem768x25519plus.")) fields["encryption"] = encryption
         return Outcome.Server(AdvancedServer.create(ServerKind.VLESS, parts.fragment, parts.host, port, fields))
     }
 

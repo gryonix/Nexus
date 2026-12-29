@@ -412,17 +412,24 @@ final class ProxyHandshakeHandler: ChannelInboundHandler, RemovableChannelHandle
     }
 
     private func readHTTPReply(context: ChannelHandlerContext) throws {
-        guard let text = buffer.getString(at: buffer.readerIndex, length: buffer.readableBytes),
-              let headerEnd = text.range(of: "\r\n\r\n") else { return }
-        let status = text[text.startIndex..<headerEnd.lowerBound]
-            .split(separator: "\r\n").first.map(String.init) ?? ""
-        let code = status.split(separator: " ").dropFirst().first.flatMap { Int($0) } ?? 0
-        guard (200..<300).contains(code) else {
-            throw ServerControlError.connectionFailed("the proxy refused: \(status)")
+        guard let reply = Self.httpReply(Array(buffer.readableBytesView)) else { return }
+        guard (200..<300).contains(reply.code) else {
+            throw ServerControlError.connectionFailed("the proxy refused: \(reply.status)")
         }
-        let consumed = text.distance(from: text.startIndex, to: headerEnd.upperBound)
-        buffer.moveReaderIndex(forwardBy: consumed)
+        buffer.moveReaderIndex(forwardBy: reply.length)
         finish(context: context)
+    }
+
+    /// The proxy's status line, code and header length in bytes
+    static func httpReply(_ bytes: [UInt8]) -> (status: String, code: Int, length: Int)? {
+        let end: [UInt8] = [13, 10, 13, 10]
+        guard bytes.count >= end.count,
+              let start = (0...(bytes.count - end.count)).first(where: { Array(bytes[$0..<$0 + end.count]) == end })
+        else { return nil }
+        let head = String(decoding: bytes[..<start], as: UTF8.self)
+        let status = head.components(separatedBy: "\r\n").first ?? ""
+        let code = status.split(separator: " ").dropFirst().first.flatMap { Int($0) } ?? 0
+        return (status, code, start + end.count)
     }
 
     private func sendConnect(context: ChannelHandlerContext) throws {

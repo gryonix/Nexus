@@ -15,6 +15,7 @@ extension SecurityRoute {
         case .adminPanels: return "Restrict admin panels"
         case .crowdSec: return "CrowdSec"
         case .sshAccess: return "SSH access"
+        case .postQuantum: return "Post-quantum encryption"
         }
     }
 }
@@ -108,7 +109,7 @@ extension View {
 
 /// Rebuilds a column page whenever the server's model changes
 struct LivePage<Content: View>: View {
-    @ObservedObject var model: DashboardViewModel
+    var model: DashboardViewModel
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -125,9 +126,9 @@ private struct Subpage<Page: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         if paneClose != nil {
-            content.navigationDestination(isPresented: $isPresented, destination: page)
+            content.paneDestination(isPresented: $isPresented, destination: page)
         } else {
-            content.sheet(isPresented: $isPresented, content: page)
+            content.paneSheet(isPresented: $isPresented, content: page)
         }
     }
 }
@@ -138,6 +139,7 @@ struct ServerPageLink<Value: Hashable, Label: View>: View {
     let label: Label
 
     @Environment(\.sidePane) private var pane
+    @Environment(\.panePushes) private var pushes
 
     init(value: Value, @ViewBuilder label: () -> Label) {
         self.value = value
@@ -159,6 +161,8 @@ struct ServerPageLink<Value: Hashable, Label: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+        } else if pushes != nil {
+            PaneLink { ServerPageDestination(value: value) } label: { label }
         } else {
             NavigationLink(value: value) { label }
         }

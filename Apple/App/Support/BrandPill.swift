@@ -51,11 +51,16 @@ struct BrandPill: View {
     #if os(iOS) || os(tvOS)
     @State private var topInset: CGFloat = 0
     #endif
+    #if os(iOS)
+    @AppStorage(SideBar.key) private var hasSideBar = false
+    #else
+    private let hasSideBar = false
+    #endif
 
     var body: some View {
         #if os(iOS) || os(tvOS)
         Group {
-            if topInset > Self.minimumInset, DynamicIsland.isOnThisDevice {
+            if topInset > Self.minimumInset, !hasSideBar, DynamicIsland.isOnThisDevice {
                 mark
                     .offset(y: Self.metrics(topInset: topInset).topY - topInset)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -63,6 +68,11 @@ struct BrandPill: View {
         }
         .allowsHitTesting(false)
         .task {
+            #if os(iOS)
+            // Opened, iPhone Duo has nothing at the top to cover.
+            if let size = WideScreen.windowSize,
+               max(size.width, size.height) < 1.7 * min(size.width, size.height) { return }
+            #endif
             for _ in 0..<20 {
                 let inset = Self.windowTopInset()
                 if inset > 0 { topInset = inset; break }

@@ -9,6 +9,7 @@ public struct TailscaleNodeService: ManagedService {
 
     public let id = ServiceID.tailscaleNode
     public let displayName = "Tailscale"
+    public let companionApps = [CompanionApp.tailscale]
     public let systemImage = "point.3.connected.trianglepath.dotted"
     public let category = ServiceCategory.mesh
     public let usesSharedAdminLogin = false
@@ -26,11 +27,6 @@ public struct TailscaleNodeService: ManagedService {
         let custom = context.settings.tailscaleNodeName
         if !custom.isEmpty { return custom }
         return context.domain.split(separator: ".").first.map(String.init) ?? "server"
-    }
-
-    public static func joinsOwnControlServer(_ context: ServiceContext,
-                                             installedServices: Set<ServiceID>) -> Bool {
-        installedServices.contains(.headscale)
     }
 
     public func extraArgs(_ context: ServiceContext) -> String {

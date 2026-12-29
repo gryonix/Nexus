@@ -6,24 +6,25 @@ import ServerControl
 struct RootTabView: View {
     @StateObject private var tabs = TabBarSettings.shared
     @ObservedObject private var modules = ModuleSettings.shared
-    @StateObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     @StateObject private var agentUpdate = AgentUpdateOffer.shared
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var operations = RunningOperationsRegistry.shared
     @State private var selection: AppTab?
     @State private var moreIsActive = false
     @StateObject private var overflow = ShellOverflow.shared
+    #if STORE_EDITION
+    private let tunnelActive = false
+    #else
     /// Status changes only, not every traffic tick
     @ObservedObject private var tunnelMark = TunnelStatusMark.shared
     private let tunnelController = TunnelController.shared
+    private var tunnelActive: Bool { tunnelMark.status.isActive }
+    #endif
     @State private var showingWelcome = false
     @State private var welcomeChoseConfigure = false
     @StateObject private var tour = AppTour.shared
     @AppStorage(PermissionsOnboardingModifier.shownKey) private var permissionsShown = false
-    @AppStorage(AppAccentSettings.choiceKey)
-    private var accentRaw = AppAccentSettings.storedChoice().rawValue
-    @AppStorage(AppIconSettings.choiceKey)
-    private var iconRaw = AppIconChoice.default.rawValue
     /// Where metrics live
     @AppStorage(MetricsDisplaySettings.placementKey)
     private var placementRaw = MetricsPlacement.both.rawValue
@@ -50,7 +51,7 @@ struct RootTabView: View {
         shell
             #if os(iOS)
             .tabBarLongPressMenu()
-            .onGeometryChange(for: Bool.self) { SideTabRail.applies(to: SideTabRail.windowSize ?? $0.size) } action: { wideLayout = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { wideLayout = WideScreen.applies(to: WideScreen.windowSize ?? $0) }
             .environment(\.wideLayout, wideLayout)
             #endif
             .brandPill()
@@ -89,15 +90,23 @@ struct RootTabView: View {
         ("GRYONIXNEXUS_DEMO_OPEN_PROXIES", .settings),
         ("GRYONIXNEXUS_DEMO_OPEN_CARDS", .settings),
         ("GRYONIXNEXUS_DEMO_OPEN_WIDGETS", .settings),
+        ("GRYONIXNEXUS_DEMO_OPEN_WIDGET_SETTINGS", .settings),
     ]
 
     private static let demoTabsAfterSections: [(String, AppTab)] = [
         ("GRYONIXNEXUS_DEMO_OPEN_CONTAINERS", .containers),
         ("GRYONIXNEXUS_DEMO_OPEN_TERMINAL", .terminal),
-        ("GRYONIXNEXUS_DEMO_OPEN_VPN", .vpn),
         ("GRYONIXNEXUS_DEMO_OPEN_CONFIGURATOR", .configurator),
         ("GRYONIXNEXUS_DEMO_OPEN_AI_CHAT", .ai),
-    ]
+    ] + demoVPN
+
+    private static var demoVPN: [(String, AppTab)] {
+        #if STORE_EDITION
+        []
+        #else
+        [("GRYONIXNEXUS_DEMO_OPEN_VPN", .vpn)]
+        #endif
+    }
 
     private func applyDebugStartTab() -> Bool {
         let environment = ProcessInfo.processInfo.environment
@@ -233,6 +242,181 @@ struct RootTabView: View {
             .sheet(item: $agentUpdate.offer) { offer in
                 AgentUpdateOfferView(model: agentUpdate, offer: offer)
             }
+            .modifier(RequestedInstallSheets())
+    }
+
+    private var asideTab: AppTab? { ShellSections.aside(in: visibleTabs, chosen: tabs.aside) }
+
+    private var barTabs: [AppTab] { ShellSections.onBar(visibleTabs, aside: asideTab) }
+
+    private var overflowTabs: [AppTab] { ShellSections.behindMore(visibleTabs) }
+
+    private var overflowContent: AppTab? {
+        overflow.current.flatMap { overflowTabs.contains($0) ? $0 : nil }
+    }
+
+    private enum ShellSelection: Hashable {
+        case tab(AppTab)
+        case more
+    }
+
+    private var shellSelection: Binding<ShellSelection> {
+        Binding(
+            get: {
+                if moreIsActive, !overflowTabs.isEmpty { return .more }
+                #if os(iOS)
+                if let first = inTurn.first, inTurn.contains(current.wrappedValue) { return .tab(first) }
+                #endif
+                return .tab(current.wrappedValue)
+            },
+            set: { value in
+                switch value {
+                case .tab(let tab):
+                    #if os(iOS)
+                    if tab == inTurn.first, inTurn.contains(current.wrappedValue) { return }
+                    #endif
+                    moreIsActive = false
+                    selection = tab
+                case .more:
+                    overflow.current = nil
+                    moreIsActive = true
+                }
+            }
+        )
+    }
+
+    private var current: Binding<AppTab> {
+        Binding(
+            get: { selection.flatMap { visibleTabs.contains($0) ? $0 : nil } ?? visibleTabs.first ?? .settings },
+            set: { selection = $0 }
+        )
+    }
+
+    /// Room for a page beside the server
+    @State private var wideLayout = false
+
+    #if os(iOS)
+    @AppStorage(SideBar.key) private var hasSideBar = false
+    @State private var lastInTurn: AppTab?
+
+    private var inTurn: [AppTab] {
+        guard hasSideBar, UIDevice.current.userInterfaceIdiom == .phone, barTabs.count > 5 else { return [] }
+        return Array(barTabs.filter { $0 != asideTab }.dropFirst(asideTab == nil ? 4 : 3))
+    }
+
+    private var ownTabs: [AppTab] {
+        guard let first = inTurn.first else { return barTabs }
+        return barTabs.filter { $0 == first || !inTurn.contains($0) }
+    }
+
+    private var shownInTurn: AppTab? {
+        [current.wrappedValue, lastInTurn].compactMap { $0 }.first { inTurn.contains($0) } ?? inTurn.first
+    }
+    #endif
+
+    @ViewBuilder
+    private var shell: some View {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            TabView(selection: shellSelection) {
+                ForEach(ownTabs) { tab in
+                    Tab(value: ShellSelection.tab(tab), role: role(of: tab)) {
+                        if tab == inTurn.first, let shownInTurn {
+                            SectionsInTurn(chosen: shownInTurn) { content(for: $0) }.ignoresSafeArea()
+                        } else {
+                            content(for: tab)
+                        }
+                    } label: {
+                        Label { Text(tab.title) } icon: { tab.barIcon(tunnelActive: tunnelActive) }
+                    }
+                    .accessibilityIdentifier(tab.barIdentifier)
+                }
+                if !overflowTabs.isEmpty {
+                    Tab("More", systemImage: "ellipsis", value: ShellSelection.more) {
+                        moreSlot
+                    }
+                }
+            }
+            .modifier(SidebarAdaptableOnPad())
+            .modifier(BannerInTabBarAccessory())
+            .modifier(SystemBarClearance())
+            .modifier(SystemTabSlide(selection: shellSelection.wrappedValue))
+            .modifier(SideBar.Watch())
+            .onChange(of: current.wrappedValue, initial: true) { _, tab in
+                if inTurn.contains(tab) { lastInTurn = tab }
+            }
+            .scrollingSectionBar(tabs: barTabs, aside: asideTab, chosen: current.wrappedValue,
+                                 tunnelActive: tunnelActive) { selection = $0 }
+        } else {
+            TabView(selection: current) {
+                ForEach(visibleTabs) { tab in
+                    content(for: tab)
+                        .tabItem {
+                            Label { Text(tab.title) } icon: {
+                                tab.barIcon(tunnelActive: tunnelActive)
+                            }
+                        }
+                        .tag(tab)
+                }
+            }
+            .modifier(SystemBarClearance())
+            .modifier(SystemTabSlide(selection: current.wrappedValue))
+        }
+        #else
+        MacSidebarShell(tabs: tabs, visibleTabs: visibleTabs, selection: current,
+                        tunnelActive: tunnelActive)
+        #endif
+    }
+
+    #if os(iOS)
+    @available(iOS 18.0, *)
+    private func role(of tab: AppTab) -> TabRole? {
+        if #available(iOS 27.0, *), tab == asideTab { return .prominent }
+        return nil
+    }
+    #endif
+
+    @ViewBuilder private var moreSlot: some View {
+        if let section = overflowContent {
+            content(for: section)
+        } else {
+            MoreSectionsView(sections: overflowTabs) { overflow.current = $0 }
+                .modifier(BannerAboveClassicTabBar())
+        }
+    }
+
+    private func content(for tab: AppTab) -> some View {
+        SectionScreen(tab: tab).modifier(BannerAboveClassicTabBar())
+    }
+}
+
+/// The screen of one section
+private struct SectionScreen: View {
+    let tab: AppTab
+
+    var body: some View {
+        switch tab {
+        case .servers: ServerListView()
+        case .containers: ContainersSection().licenseLocked(exceptDemo: true)
+        case .metrics: MetricsDashboardView().licenseLocked(exceptDemo: true)
+        #if !STORE_EDITION
+        case .vpn: VPNSectionView().licenseLocked(exceptDemo: true)
+        #endif
+        case .terminal: TerminalSection().licenseLocked(exceptDemo: true)
+        case .ai: AITabView()
+        case .configurator: AppRootView().licenseLocked(exceptDemo: true)
+        case .events: EventsTabView()
+        case .settings: AppSettingsView()
+        }
+    }
+}
+
+/// The installation sheets other screens ask for
+private struct RequestedInstallSheets: ViewModifier {
+    @ObservedObject private var navigator = AppNavigator.shared
+
+    func body(content: Content) -> some View {
+        content
             .sheet(item: $navigator.reinstallRequest) { request in
                 ReinstallFlowView(request: request)
             }
@@ -265,176 +449,6 @@ struct RootTabView: View {
                 #endif
             }
     }
-
-    private var barTabs: [AppTab] { ShellSections.onBar(visibleTabs) }
-
-    private var overflowTabs: [AppTab] {
-        tabs.barStyle == .custom ? [] : ShellSections.behindMore(visibleTabs)
-    }
-
-    private var overflowContent: AppTab? {
-        overflow.current.flatMap { overflowTabs.contains($0) ? $0 : nil }
-    }
-
-    private enum ShellSelection: Hashable {
-        case tab(AppTab)
-        case more
-    }
-
-    private var shellSelection: Binding<ShellSelection> {
-        Binding(
-            get: {
-                if moreIsActive, !overflowTabs.isEmpty { return .more }
-                return .tab(current.wrappedValue)
-            },
-            set: { value in
-                switch value {
-                case .tab(let tab):
-                    moreIsActive = false
-                    selection = tab
-                case .more:
-                    overflow.current = nil
-                    moreIsActive = true
-                }
-            }
-        )
-    }
-
-    private var current: Binding<AppTab> {
-        Binding(
-            get: { selection.flatMap { visibleTabs.contains($0) ? $0 : nil } ?? visibleTabs.first ?? .settings },
-            set: { selection = $0 }
-        )
-    }
-
-    /// Bumped when a section is reselected on the custom bar
-    @State private var reselectCounters: [AppTab: Int] = [:]
-    /// Room for a page beside the server
-    @State private var wideLayout = false
-
-    @ViewBuilder
-    private var shell: some View {
-        #if os(iOS)
-        if tabs.barStyle == .custom {
-            customShell
-        } else if #available(iOS 18.0, *) {
-            TabView(selection: shellSelection) {
-                ForEach(barTabs) { tab in
-                    Tab(value: ShellSelection.tab(tab)) {
-                        content(for: tab)
-                    } label: {
-                        Label { Text(tab.title) } icon: { tab.barIcon(tunnelActive: tunnelMark.status.isActive) }
-                    }
-                }
-                if !overflowTabs.isEmpty {
-                    Tab("More", systemImage: "ellipsis", value: ShellSelection.more) {
-                        moreSlot
-                    }
-                }
-            }
-            .modifier(SidebarAdaptableOnPad())
-            .modifier(BannerInTabBarAccessory())
-            .modifier(SystemBarClearance())
-            .modifier(SystemTabSlide(selection: shellSelection.wrappedValue))
-        } else {
-            TabView(selection: current) {
-                ForEach(visibleTabs) { tab in
-                    content(for: tab)
-                        .tabItem {
-                            Label { Text(tab.title) } icon: {
-                                tab.barIcon(tunnelActive: tunnelMark.status.isActive)
-                            }
-                        }
-                        .tag(tab)
-                }
-            }
-            .modifier(SystemBarClearance())
-            .modifier(SystemTabSlide(selection: current.wrappedValue))
-        }
-        #else
-        MacSidebarShell(tabs: tabs, visibleTabs: visibleTabs, selection: current,
-                        tunnelActive: tunnelMark.status.isActive)
-        #endif
-    }
-
-    #if os(iOS)
-    private var customShell: some View {
-        GeometryReader { proxy in
-            let side = SideTabRail.applies(to: SideTabRail.windowSize ?? proxy.size)
-            customPages(bottomBar: !side)
-                .overlay(alignment: .bottomTrailing) {
-                    if side { sideRail(in: proxy) }
-                }
-        }
-    }
-
-    /// Sits in the trailing safe-area column, below the toolbar buttons
-    private func sideRail(in proxy: GeometryProxy) -> some View {
-        let column = proxy.safeAreaInsets.trailing
-        let width = SideTabRail.width(column: column)
-        return SideTabRail(tabs: visibleTabs, selection: current,
-                           tunnelActive: tunnelMark.status.isActive,
-                           selectedTint: CustomTabBar.selectedTint(accentRaw: accentRaw, iconRaw: iconRaw),
-                           width: width,
-                           onReselect: { tab in reselectCounters[tab, default: 0] += 1 })
-            .appTourTarget(.sectionBar)
-            .frame(maxHeight: proxy.size.height * 0.6, alignment: .bottom)
-            .padding(.trailing, max(SideTabRail.gap, (column - width) / 2))
-            .padding(.bottom, 8)
-            .ignoresSafeArea(edges: .trailing)
-    }
-
-    private func customPages(bottomBar: Bool) -> some View {
-        let active = current.wrappedValue
-        let showsBar = bottomBar && overflow.screensOwningBottom == 0
-        return SlidingPages(pages: visibleTabs, selection: active) { tab in
-            content(for: tab)
-        }
-        .bottomBarClearanceEverywhere()
-        .environment(\.barClearance, showsBar ? CustomTabBar.totalFootprint : 0)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                ActivityBanner(surface: .ownCapsule)
-                    .padding(.horizontal, ActivityBanner.classicBarInset)
-                if showsBar {
-                    CustomTabBar(tabs: visibleTabs, selection: current,
-                                 tunnelActive: tunnelMark.status.isActive,
-                                 onReselect: { tab in reselectCounters[tab, default: 0] += 1 })
-                        .transition(.move(edge: .bottom))
-                }
-            }
-            .animation(.easeInOut(duration: 0.22), value: overflow.screensOwningBottom == 0)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-        }
-        .environment(\.sectionReselectTicks, reselectCounters)
-    }
-    #endif
-
-    @ViewBuilder private var moreSlot: some View {
-        if let section = overflowContent {
-            content(for: section)
-        } else {
-            MoreSectionsView(sections: overflowTabs) { overflow.current = $0 }
-                .modifier(BannerAboveClassicTabBar())
-        }
-    }
-
-    @ViewBuilder
-    private func content(for tab: AppTab) -> some View {
-        Group {
-            switch tab {
-            case .servers: ServerListView()
-            case .containers: ContainersSection().licenseLocked(exceptDemo: true)
-            case .metrics: MetricsDashboardView().licenseLocked(exceptDemo: true)
-            case .vpn: VPNSectionView().licenseLocked(exceptDemo: true)
-            case .terminal: TerminalSection().licenseLocked(exceptDemo: true)
-            case .ai: AITabView()
-            case .configurator: AppRootView().licenseLocked(exceptDemo: true)
-            case .settings: AppSettingsView()
-            }
-        }
-        .modifier(BannerAboveClassicTabBar())
-    }
 }
 
 private struct BannerInTabBarAccessory: ViewModifier {
@@ -462,13 +476,9 @@ private struct BannerInTabBarAccessory: ViewModifier {
 }
 
 private struct BannerAboveClassicTabBar: ViewModifier {
-    @ObservedObject private var tabs = TabBarSettings.shared
-
     func body(content: Content) -> some View {
         #if os(iOS)
-        if tabs.barStyle == .custom {
-            content
-        } else if #available(iOS 26.1, *) {
+        if #available(iOS 26.1, *) {
             content
         } else {
             content.safeAreaInset(edge: .bottom) {
@@ -553,18 +563,7 @@ private struct MacSidebarShell: View {
                 .frame(minWidth: 420, minHeight: 380)
             }
         } detail: {
-            Group {
-                switch selection {
-                case .servers: ServerListView()
-                case .containers: ContainersSection().licenseLocked(exceptDemo: true)
-                case .metrics: MetricsDashboardView().licenseLocked(exceptDemo: true)
-                case .vpn: VPNSectionView().licenseLocked(exceptDemo: true)
-                case .terminal: TerminalSection().licenseLocked(exceptDemo: true)
-                case .ai: AITabView()
-                case .configurator: AppRootView().licenseLocked(exceptDemo: true)
-                case .settings: AppSettingsView()
-                }
-            }
+            SectionScreen(tab: selection)
             .safeAreaInset(edge: .bottom) { ActivityBanner(surface: .ownCapsule) }
         }
     }

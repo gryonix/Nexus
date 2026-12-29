@@ -50,6 +50,20 @@ class AppNavigator {
         _openServerID.value = serverID
     }
 
+    private var askedQuick: Pair<String, ServerQuickAction>? = null
+
+    /** Opens a server and starts one action there */
+    fun open(serverID: String, action: ServerQuickAction) {
+        askedQuick = serverID to action
+        open(serverID, if (action == ServerQuickAction.Terminal) ServerSection.TERMINAL else ServerSection.GENERAL)
+    }
+
+    fun takeQuickAction(serverID: String): ServerQuickAction? {
+        val asked = askedQuick?.takeIf { it.first == serverID } ?: return null
+        askedQuick = null
+        return asked.second
+    }
+
     fun takeSection(serverID: String): ServerSection? {
         val asked = _askedSection.value?.takeIf { it.first == serverID } ?: return null
         _askedSection.value = null

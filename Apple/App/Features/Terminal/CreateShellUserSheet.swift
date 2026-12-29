@@ -5,7 +5,7 @@ import SwiftUI
 struct CreateShellUserSheet: View {
     let deployment: Deployment
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var name = ""
     @State private var withSudo = false
     @State private var running = false

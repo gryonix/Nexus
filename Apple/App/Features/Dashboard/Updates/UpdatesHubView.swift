@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Everything about updates in one place
 struct UpdatesHubView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     var body: some View {
         Form {
@@ -13,7 +13,7 @@ struct UpdatesHubView: View {
             settingsSection
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -36,7 +36,7 @@ struct UpdatesHubView: View {
 
     private var actionsSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 UpdateServicesView(viewModel: viewModel)
             } label: {
                 Label("All services", systemImage: "list.bullet.rectangle")
@@ -80,7 +80,7 @@ struct UpdatesHubView: View {
 
     private var settingsSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 UpdateScheduleView(viewModel: viewModel)
             } label: {
                 LabeledContent {
@@ -89,7 +89,7 @@ struct UpdatesHubView: View {
                     Label("Scheduled updates", systemImage: "clock.arrow.2.circlepath")
                 }
             }
-            NavigationLink {
+            PaneLink {
                 BackupPartsView(viewModel: viewModel, scope: .beforeUpdate)
             } label: {
                 LabeledContent {
@@ -99,13 +99,13 @@ struct UpdatesHubView: View {
                     Label("Copy before updating", systemImage: "externaldrive.badge.checkmark")
                 }
             }
-            NavigationLink {
+            PaneLink {
                 SystemUpdatePage(viewModel: viewModel)
             } label: {
                 Label("System update", systemImage: "gearshape.arrow.triangle.2.circlepath")
             }
             if viewModel.deployment.usesAgent {
-                NavigationLink {
+                PaneLink {
                     AgentUpdatesPage(viewModel: viewModel)
                 } label: {
                     Label("Agent updates", systemImage: "cpu")
@@ -117,7 +117,7 @@ struct UpdatesHubView: View {
 
 /// How many services wait, and when updates last ran
 struct UpdateNumbersSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     var body: some View {
         Section {
@@ -140,7 +140,7 @@ struct UpdateNumbersSection: View {
             if let error = viewModel.autoUpdateError {
                 Label(error, systemImage: HealthLevel.critical.systemImageName)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
         }
     }
@@ -156,7 +156,7 @@ struct UpdateNumbersSection: View {
 
 /// The agent's own updates, on a page of their own
 struct AgentUpdatesPage: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     var body: some View {
         Form {
@@ -164,7 +164,7 @@ struct AgentUpdatesPage: View {
             AgentOpeningCheckRow(deploymentID: viewModel.deployment.id)
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .bottomBarClearance()
         .screenTitle("Agent updates")

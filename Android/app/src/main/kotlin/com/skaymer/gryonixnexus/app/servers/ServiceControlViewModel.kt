@@ -39,11 +39,14 @@ class ServiceControlViewModel(
     private val control: suspend (Deployment, SSHCommandRunner) -> ServiceControlling =
         { deployment, runner -> SSHServiceControl(runner, deployment) },
     private val agentTransportAvailable: Boolean = false,
+    private val cache: ServiceStatesCache = ServiceStatesCache(null),
 ) {
     private val _states = MutableStateFlow<Map<ServiceID, ServiceState>>(emptyMap())
     val states: StateFlow<Map<ServiceID, ServiceState>> = _states.asStateFlow()
 
     private var job: Job? = null
+    /** The server whose states are on screen */
+    private var shownID: String? = null
 
     /** Which implementation this app uses for this server */
     fun route(deployment: Deployment): ServiceControlRoute =
@@ -53,6 +56,28 @@ class ServiceControlViewModel(
         )
 
     fun refresh(deployment: Deployment) {
+        show(deployment)
+        reload(deployment)
+    }
+
+    /** Shows cached states, reads again only when stale */
+    fun open(deployment: Deployment) {
+        show(deployment)
+        val covered = deployment.services.all { it in _states.value || ServiceRegistry.service(it) == null }
+        if (covered && cache.isFresh(deployment.id.toString())) return
+        reload(deployment)
+    }
+
+    /** Puts the last known states of this server on screen */
+    private fun show(deployment: Deployment) {
+        val id = deployment.id.toString()
+        if (shownID == id) return
+        job?.cancel()
+        shownID = id
+        _states.value = cache.states(id)
+    }
+
+    private fun reload(deployment: Deployment) {
         job?.cancel()
         job = scope.launch {
             for (id in deployment.services) {
@@ -74,6 +99,7 @@ class ServiceControlViewModel(
             }
             val asked = deployment.services.filter { ServiceRegistry.service(it) != null }
             val answered = asked.mapNotNull { _states.value[it] }.filter { it.errorMessage == null && it.hasAnswered }
+            cache.store(deployment.id.toString(), _states.value, complete = answered.size == asked.size)
             if (answered.size == asked.size) {
                 WidgetFeed.services(deployment, answered.size, answered.count { it.containersNeedingAttention > 0 })
             }
@@ -101,11 +127,19 @@ class ServiceControlViewModel(
     fun stop() {
         job?.cancel()
         job = null
+        _states.value = _states.value.mapValues { (_, state) -> state.copy(isBusy = false) }
     }
 
     private fun update(id: ServiceID, change: (ServiceState) -> ServiceState) {
         val current = _states.value
         _states.value = current + (id to change(current[id] ?: ServiceState()))
+        shownID?.let { cache.store(it, _states.value, complete = false) }
+    }
+
+    /** Drops what is remembered about a removed server */
+    fun forget(deploymentID: String) {
+        cache.forget(deploymentID)
+        if (shownID == deploymentID) shownID = null
     }
 
     private fun reason(failure: Exception): String =

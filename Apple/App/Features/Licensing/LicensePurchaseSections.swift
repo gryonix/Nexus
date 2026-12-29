@@ -9,7 +9,9 @@ import AppKit
 /// The three plans: App Store, or the website outside it.
 struct LicensePlansSection: View {
     @ObservedObject private var store = PurchaseStore.shared
+    #if !STORE_EDITION
     @Environment(\.openURL) private var openURL
+    #endif
 
     var body: some View {
         Section {
@@ -18,20 +20,28 @@ struct LicensePlansSection: View {
                     PlanRow(product: product)
                 }
                 if store.products.isEmpty { ProgressView() }
-            } else {
+            }
+            #if !STORE_EDITION
+            if !PurchaseStore.isAvailable {
                 Button {
                     openURL(URL(string: "https://gryonix.com/buy")!)
                 } label: {
                     Label("Buy on gryonix.com", systemImage: "cart")
                 }
             }
+            #endif
             if let failure = store.failure {
                 Text(failure).font(.footnote).foregroundStyle(.red)
             }
         } header: {
             Text("Buy")
         } footer: {
-            if PurchaseStore.isAvailable { PurchaseLegalLinks() }
+            if PurchaseStore.isAvailable {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Payment is charged to your Apple Account at confirmation of purchase. Monthly and Yearly plans renew automatically unless canceled at least 24 hours before the end of the current period. Manage or cancel them in your Apple Account settings.")
+                    PurchaseLegalLinks()
+                }
+            }
         }
         .task { await store.loadProducts() }
     }
@@ -80,13 +90,16 @@ struct LicenseRestoreSection: View {
                     Label("Restore Apple purchases", systemImage: "arrow.clockwise")
                 }
                 .disabled(store.isWorking)
-            } else {
-                NavigationLink {
+            }
+            #if !STORE_EDITION
+            if !PurchaseStore.isAvailable {
+                PaneLink {
                     MacPairingView()
                 } label: {
                     Label("Restore Apple purchases with iPhone", systemImage: "iphone.and.arrow.forward")
                 }
             }
+            #endif
             if case .active(_, _, true) = license.status { AppStoreExtras() }
         }
     }
@@ -104,7 +117,7 @@ private struct AppStoreExtras: View {
         Button {
             Task { await reveal() }
         } label: {
-            Label("Code for Android and Mac", systemImage: "key")
+            Label("Activation code", systemImage: "key")
         }
         if let code { CopyableCode(code: code) }
         if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }

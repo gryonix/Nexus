@@ -123,6 +123,7 @@ struct MetricsHistoryContent: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
@@ -131,7 +132,7 @@ struct MetricsHistoryContent: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $choosingMetric) {
+        .paneSheet(isPresented: $choosingMetric) {
             MetricChoiceSheet(offered: availableMetrics, selected: selectedMetrics) { chosen in
                 selection = Set(chosen)
             }
@@ -142,7 +143,7 @@ struct MetricsHistoryContent: View {
     private var chartContent: some View {
         if let error = viewModel.errorMessage {
             Label(error, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
                 .font(.callout)
         } else if viewModel.points.isEmpty {
             if viewModel.isLoading {
@@ -255,6 +256,7 @@ private struct MetricsTotalsRow: View {
             Text(verbatim: MetricsFormat.bytes(value))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -308,7 +310,14 @@ private struct RangeSliderBar: View {
 
     @ViewBuilder private var picker: some View {
         #if os(iOS)
-        if bars.periodStripStyle == .custom {
+        if #available(iOS 26.0, *) {
+            GlassTabBar(buttons: ranges.map {
+                            TabStrip.Button(title: $0.plainTitle, iconName: "",
+                                            identifier: "metrics.period.\($0.rawValue)", spoken: $0.plainTitle)
+                        },
+                        chosen: chosen.wrappedValue, identifier: "metrics.periods", probe: "periods",
+                        select: { chosen.wrappedValue = $0 })
+        } else if bars.periodStripStyle == .custom {
             GlassSegmentStrip(
                 items: ranges.map {
                     StripItem(id: $0.rawValue, title: $0.plainTitle,
@@ -325,9 +334,22 @@ private struct RangeSliderBar: View {
         } else {
             systemPicker
         }
+        #elseif os(macOS)
+        if #available(macOS 26.0, *) {
+            MacSectionBar(buttons: ranges.map { MacStrip.Button(title: $0.plainTitle, iconName: "", labels: .text) },
+                          chosen: chosen)
+                .frame(maxWidth: .infinity)
+        } else {
+            systemPicker
+        }
         #else
         systemPicker
         #endif
+    }
+
+    private var chosen: Binding<Int> {
+        Binding(get: { ranges.firstIndex(of: selection) ?? -1 },
+                set: { if ranges.indices.contains($0) { selection = ranges[$0] } })
     }
 
     private var systemPicker: some View {
@@ -365,7 +387,7 @@ extension HistoryRange {
 
 /// Which reading the chart plots
 enum HistoryMetric: String, CaseIterable, Identifiable {
-    case cpu, memory, disk, network, diskIO, load, temperature, power
+    case cpu, memory, swap, disk, network, diskIO, load, temperature, power
 
     var id: String { rawValue }
 
@@ -373,6 +395,7 @@ enum HistoryMetric: String, CaseIterable, Identifiable {
         switch self {
         case .cpu: return "CPU"
         case .memory: return "Memory"
+        case .swap: return "Swap"
         case .disk: return "Disk"
         case .network: return "Network"
         case .diskIO: return "Disk I/O"
@@ -386,6 +409,7 @@ enum HistoryMetric: String, CaseIterable, Identifiable {
         switch self {
         case .cpu: return UIL10n.string("CPU")
         case .memory: return UIL10n.string("Memory")
+        case .swap: return UIL10n.string("Swap")
         case .disk: return UIL10n.string("Disk")
         case .network: return UIL10n.string("Network")
         case .diskIO: return UIL10n.string("Disk I/O")
@@ -399,6 +423,7 @@ enum HistoryMetric: String, CaseIterable, Identifiable {
         switch self {
         case .cpu: return "cpu"
         case .memory: return "memorychip"
+        case .swap: return "memorychip.fill"
         case .disk: return "internaldrive"
         case .network: return "network"
         case .diskIO: return "arrow.up.arrow.down.circle"
@@ -412,6 +437,7 @@ enum HistoryMetric: String, CaseIterable, Identifiable {
         switch self {
         case .cpu: return .blue
         case .memory: return .purple
+        case .swap: return .orange
         case .disk: return .teal
         case .network: return .green
         case .diskIO: return .pink
@@ -421,7 +447,7 @@ enum HistoryMetric: String, CaseIterable, Identifiable {
         }
     }
 
-    var isPercent: Bool { self == .cpu || self == .memory || self == .disk }
+    var isPercent: Bool { self == .cpu || self == .memory || self == .swap || self == .disk }
 
     static func toggling(_ metric: HistoryMetric, in selection: Set<HistoryMetric>) -> Set<HistoryMetric> {
         guard metric.isPercent else { return [metric] }
@@ -565,6 +591,7 @@ struct HistoryChart: View, Equatable {
                         Text(verbatim: format(doubleValue))
                             .font(.caption2)
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                             .padding(.leading, 5)
                     }
                 }
@@ -628,10 +655,9 @@ struct HistoryChart: View, Equatable {
             case .memory:
                 out.append(Series(name: "Memory", key: "mem", color: HistoryMetric.memory.tint,
                                   values: values { $0.memUsedFraction * 100 }))
-                if hasSwap {
-                    out.append(Series(name: "Swap", key: "swap", color: .orange,
-                                      values: values { $0.swapUsedFraction.map { $0 * 100 } }))
-                }
+            case .swap:
+                out.append(Series(name: "Swap", key: "swap", color: HistoryMetric.swap.tint,
+                                  values: values { $0.swapUsedFraction.map { $0 * 100 } }))
             case .disk where !diskLines.isEmpty:
                 out += diskSeries
             case .disk:
@@ -659,10 +685,6 @@ struct HistoryChart: View, Equatable {
             }
         }
         return out
-    }
-
-    private var hasSwap: Bool {
-        points.contains { ($0.swapTotalBytes ?? 0) > 0 }
     }
 
     private static let diskColors: [Color] = [.teal, .indigo, .orange, .pink, .green, .purple, .brown]
@@ -761,12 +783,13 @@ struct HistoryChart: View, Equatable {
                         Text(verbatim: format(value))
                             .font(.caption)
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                     }
                 }
             }
         }
         .padding(6)
-        .background(tooltipBackground, in: RoundedRectangle(cornerRadius: 6))
+        .glassPanel(in: RoundedRectangle(cornerRadius: 6), fallback: tooltipBackground)
         .overlay {
             RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(.quaternary)

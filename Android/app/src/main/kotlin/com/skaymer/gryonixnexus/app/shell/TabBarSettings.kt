@@ -10,6 +10,7 @@ class TabBarSettings(private val store: SettingsStore) {
     object Keys {
         const val ORDER = "tabs.order"
         const val HIDDEN = "tabs.hidden"
+        const val OFFERED = "tabs.offered"
         const val START = "tabs.start"
         const val GROUP_SERVICES = ServiceGrouping.OVERRIDE_KEY
         /** The same key the other app writes — see [sitesCollapsible] */
@@ -20,12 +21,7 @@ class TabBarSettings(private val store: SettingsStore) {
     private val _order = MutableStateFlow(reconcile(storedOrder(), store))
     val order: StateFlow<List<AppTab>> = _order.asStateFlow()
 
-    private val _hidden = MutableStateFlow(
-        (store.stringList(Keys.HIDDEN) ?: emptyList())
-            .mapNotNull(AppTab::of)
-            .filter { it.canBeHidden }
-            .toSet()
-    )
+    private val _hidden = MutableStateFlow(hiddenWithNewSections(store))
     val hidden: StateFlow<Set<AppTab>> = _hidden.asStateFlow()
 
     private val _startTab = MutableStateFlow(
@@ -123,6 +119,17 @@ class TabBarSettings(private val store: SettingsStore) {
     }
 
     companion object {
+        /** Stored hidden sections, plus new ones never offered before */
+        fun hiddenWithNewSections(store: SettingsStore): Set<AppTab> {
+            val hidden = (store.stringList(Keys.HIDDEN) ?: emptyList())
+                .mapNotNull(AppTab::of).filter { it.canBeHidden }.toMutableSet()
+            val offered = store.stringList(Keys.OFFERED).orEmpty().toSet()
+            AppTab.HIDDEN_UNTIL_CHOSEN.filter { it.key !in offered }.forEach { hidden += it }
+            store.setStringList(Keys.OFFERED, AppTab.entries.map { it.key })
+            store.setStringList(Keys.HIDDEN, hidden.map { it.key }.sorted())
+            return hidden
+        }
+
         fun reconcile(stored: List<AppTab>, store: SettingsStore): List<AppTab> {
             val all = AppTab.entries.toList()
             if (stored.isEmpty()) return all
@@ -147,6 +154,8 @@ class TabBarSettings(private val store: SettingsStore) {
             listOf(AppTab.SERVERS, AppTab.METRICS, AppTab.CONFIGURATOR, AppTab.VPN, AppTab.SETTINGS),
             listOf(AppTab.SERVERS, AppTab.METRICS, AppTab.CONFIGURATOR, AppTab.SETTINGS, AppTab.VPN),
             listOf(AppTab.SERVERS, AppTab.METRICS, AppTab.VPN, AppTab.CONFIGURATOR, AppTab.SETTINGS),
+            listOf(AppTab.SERVERS, AppTab.METRICS, AppTab.CONTAINERS, AppTab.VPN, AppTab.TERMINAL, AppTab.AI,
+                AppTab.CONFIGURATOR, AppTab.SETTINGS),
             AppTab.entries.toList()
         )
     }

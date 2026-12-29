@@ -32,6 +32,8 @@ struct WheelRow<Choice: Hashable>: View {
             .listRowSeparator(isOpen ? .hidden : .automatic, edges: .bottom)
             .accessibilityAddTraits(.isButton)
         if isOpen { wheel }
+        #elseif os(tvOS)
+        picker
         #else
         stepper
         #endif
@@ -58,6 +60,15 @@ struct WheelRow<Choice: Hashable>: View {
         .pickerStyle(.wheel)
         .labelsHidden()
         .frame(height: 132)
+    }
+    #elseif os(tvOS)
+    private var picker: some View {
+        Picker(title, selection: $selection) {
+            ForEach(choices, id: \.self) { choice in
+                (line ?? text)(choice).tag(choice)
+            }
+        }
+        .disabled(disabled)
     }
     #else
     private var stepper: some View {

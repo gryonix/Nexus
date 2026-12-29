@@ -217,8 +217,8 @@ private fun ConnectionStep(
         ActionRow(stringResource(R.string.add_server_check_agent), onClick = onCheckAgent,
             enabled = form.canConnect && !adopting, showDivider = false)
     }
-    if (!form.usesPassword) AppKeyCard(store, form.id)
     if (relay) LocalServerCard(form, onChange)
+    if (!form.usesPassword) AppKeyCard(store, form.id, relay)
 }
 
 @Composable
@@ -257,14 +257,14 @@ private fun probeFooter(probe: ProbeState): String = when (probe) {
 
 /** The app's public key and the command that installs it */
 @Composable
-private fun AppKeyCard(store: SecretStore, deploymentID: String) {
+private fun AppKeyCard(store: SecretStore, deploymentID: String, relay: Boolean) {
     val clipboard = LocalClipboardManager.current
     var key by remember(deploymentID) { mutableStateOf("") }
     var copied by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(deploymentID) {
         key = runCatching { withContext(Dispatchers.IO) { AppIdentities(store).publicKey(deploymentID) } }.getOrDefault("")
     }
-    val footer = stringResource(R.string.add_server_key_footer) +
+    val footer = stringResource(if (relay) R.string.add_server_key_footer_relay else R.string.add_server_key_footer) +
         (copied?.let { "\n" + stringResource(it) } ?: "")
     GroupedSection(header = stringResource(R.string.add_server_key_header), footer = footer) {
         if (key.isEmpty()) {

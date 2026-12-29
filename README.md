@@ -2,9 +2,9 @@
 
 **Run your own services on your own servers, without a cloud in between.**
 
-gryonixNexus is an app for iPhone, iPad, Mac and Apple TV. It sets up and manages
-self-hosted services on servers you control: mail, VPN, file storage,
-photos, passwords, smart home and more. There is no account system and no
+gryonixNexus is a configurator for your own servers, for iPhone, iPad, Mac and Android. You
+pick what you need (mail, VPN, file storage, photos, passwords, smart home and more),
+answer a few questions, and the app installs it and keeps it running. There is no account system and no
 cloud between you and your servers: the app manages them over SSH. Everything
 else it contacts is listed under [What the app connects to](#what-the-app-connects-to).
 
@@ -16,15 +16,15 @@ else it contacts is listed under [What the app connects to](#what-the-app-connec
 </p>
 
 <p align="center">
+  <img src="Apple/Screenshots/iphone-configurator.jpg" alt="Configurator on iPhone" width="30%">
   <img src="Apple/Screenshots/iphone-servers.png" alt="Servers on iPhone" width="30%">
   <img src="Apple/Screenshots/iphone-dashboard.png" alt="Server dashboard on iPhone" width="30%">
-  <img src="Apple/Screenshots/iphone-vpn.png" alt="VPN on iPhone" width="30%">
 </p>
 
 <p align="center">
+  <img src="Apple/Screenshots/iphone-duo-configurator.jpg" alt="Configurator on iPhone Duo" width="30%">
   <img src="Apple/Screenshots/iphone-duo-servers.png" alt="Servers on iPhone Duo" width="30%">
   <img src="Apple/Screenshots/iphone-duo-dashboard.png" alt="Server dashboard on iPhone Duo" width="30%">
-  <img src="Apple/Screenshots/iphone-duo-vpn.png" alt="VPN on iPhone Duo" width="30%">
 </p>
 
 <p align="center">
@@ -37,10 +37,11 @@ else it contacts is listed under [What the app connects to](#what-the-app-connec
 
 About 40 services, each installed and managed from the app:
 
-- **Mail**: Mailcow, Mailu, Docker Mailserver, with DKIM signing, DNS records
+- **Mail**: Mailcow, Mailu, Docker Mailserver, Stalwart, with DKIM signing, DNS records
   and a guided domain setup.
 - **VPN**: WireGuard, AmneziaWG, Shadowsocks, VLESS with Reality and OpenVPN,
-  with a panel for client profiles. The app itself is the VPN client too.
+  with a panel for client profiles. On the Mac and on Android the app is
+  the VPN client too; the App Store edition for iPhone and iPad [is not](#two-editions).
   [How the protocols compare and which to pick](Docs/VPN.md).
 - **Files, photos and passwords**: Nextcloud, Seafile, Immich, PhotoPrism,
   Vaultwarden, Passbolt, Psono.
@@ -98,7 +99,7 @@ step. More on [making the VPN fast](Docs/VPN.md#speed).
 - **Your servers**, over SSH. Everything the app does to a server goes this way.
 - **gryonix.com**: the license server, when you activate a code bought on the
   website and when the app checks that license; the update feed of the Mac build.
-- **push.gryonix.com**: the notification relay, only for servers where you
+- **push.nexus.gryonix.com**: the notification relay, only for servers where you
   turned notifications on. It receives the device's push token and the events
   that server sends. You can name your own relay instead.
 - **GitHub**: the agent's sources and its version from
@@ -115,9 +116,24 @@ step. More on [making the VPN fast](Docs/VPN.md#speed).
 
 ## Get it
 
-- **Mac**: the signed disk image from [gryonix.com/nexus](https://gryonix.com/nexus/).
-- **iPhone, iPad and Apple TV**: the App Store.
-- **Android**: the code is in this repository, but no Android build is released yet.
+- **Mac**: the full edition, a signed disk image from
+  [gryonix.com/nexus](https://gryonix.com/nexus/).
+- **iPhone and iPad**: the App Store edition. It is with App Review and will appear
+  in the App Store once Apple approves it.
+- **Apple TV**: the code is in this repository, but it is not in the App Store yet.
+- **Android**: the full edition, an APK from the same page (Android 8.0 or later).
+
+### Two editions
+
+| | Mac and Android | iPhone and iPad, App Store |
+|---|---|---|
+| Configurator, services, backups, updates, metrics, terminal | Yes | Yes |
+| VPN server on your own server, with its device profiles | Yes | Yes |
+| Connecting this device to the VPN from the app | Yes | No, use the protocol's own app |
+
+We are submitting the iPhone and iPad edition without the VPN connection. Apple takes
+apps with a VPN client only from organization accounts, and ours is an individual one.
+Both editions are built from the code in this repository.
 
 ## Support
 

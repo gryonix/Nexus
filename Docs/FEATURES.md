@@ -39,7 +39,7 @@ About 40 services:
 
 | Group | Services |
 |---|---|
-| Mail | Mailcow, Mailu, Docker Mailserver. DKIM signing, MX, SPF, DKIM and DMARC records, a guided domain setup. |
+| Mail | Mailcow, Mailu, Docker Mailserver, Stalwart. DKIM signing, MX, SPF, DKIM and DMARC records, a guided domain setup. Mail can be moved from Mailcow, Mailu or Docker Mailserver to Stalwart from the app, with a trial install, a checked copy and a rollback. |
 | VPN | WireGuard, AmneziaWG, Shadowsocks, VLESS with Reality, OpenVPN, and a panel for client profiles. See [VPN.md](VPN.md). |
 | Files | Nextcloud, Seafile |
 | Photos | Immich, PhotoPrism |

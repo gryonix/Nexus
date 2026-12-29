@@ -23,6 +23,8 @@ extension DemoAgentState {
             return await mailboxes(machine).demoPayload
         case "/gryonixnexusd.v1.Mail/SetMailboxPassword":
             return await mailboxes(machine).demoPayload
+        case _ where path.hasPrefix("/gryonixnexusd.v1.ServiceUsers/"):
+            return try await DemoServiceUsers.shared.answer(path, request, machine: machine)
         case "/gryonixnexusd.v1.Dkim/GetDkimRecords":
             return Self.dkim(machine).demoPayload
         case "/gryonixnexusd.v1.Install/ProvisionHost":

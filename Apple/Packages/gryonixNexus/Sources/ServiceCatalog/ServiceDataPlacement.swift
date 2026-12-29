@@ -6,6 +6,7 @@ extension ServiceSettings {
         .mailcow: [\.mailcowPath],
         .mailu: [\.mailuPath],
         .dockerMailserver: [\.dockerMailserverPath],
+        .stalwart: [\.stalwartPath],
         .vaultwarden: [\.vaultwardenDataPath],
         .psono: [\.psonoPath],
         .passbolt: [\.passboltPath],

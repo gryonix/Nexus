@@ -172,6 +172,37 @@ final class NativeAudioServicesTests: XCTestCase {
         XCTAssertTrue(text.contains("/etc/raspotify/conf\nsystemctl daemon-reload"))
     }
 
+    func testSpotifyPlaysThroughTheChosenCardWithItsHardwareVolume() throws {
+        let text = try script([.raspotify], settings: ServiceSettings(spotifyOutput: "hw:CARD=T8,DEV=0", spotifyMixer: "PCM"))
+        for line in [
+            "sed -i '/^LIBRESPOT_DEVICE=/d' /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_DEVICE=\"plughw:CARD=T8,DEV=0\"' >> /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_MIXER=\"alsa\"' >> /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_ALSA_MIXER_DEVICE=\"hw:CARD=T8\"' >> /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_ALSA_MIXER_CONTROL=\"PCM\"' >> /etc/raspotify/conf\n",
+        ] {
+            XCTAssertTrue(text.contains(line), line)
+        }
+    }
+
+    func testSpotifyWithoutAControlScalesTheVolumeInSoftware() throws {
+        let text = try script([.raspotify], settings: ServiceSettings(spotifyOutput: "hw:1,0"))
+        XCTAssertTrue(text.contains("LIBRESPOT_DEVICE=\"plughw:1,0\""), text)
+        XCTAssertTrue(text.contains("LIBRESPOT_MIXER=\"softvol\""), text)
+        XCTAssertFalse(text.contains("echo 'LIBRESPOT_ALSA"))
+        let hdmi = try script([.raspotify], settings: ServiceSettings(spotifyOutput: "hw:CARD=vc4hdmi0,DEV=0", spotifyMixer: "PCM"))
+        XCTAssertTrue(hdmi.contains("LIBRESPOT_DEVICE=\"hdmi:CARD=vc4hdmi0,DEV=0\"") && hdmi.contains("softvol"), hdmi)
+        let numbered = try script([.raspotify], settings: ServiceSettings(spotifyOutput: "hw:2,0", spotifyMixer: "PCM"))
+        XCTAssertTrue(numbered.contains("LIBRESPOT_ALSA_MIXER_DEVICE=\"hw:2\""), numbered)
+    }
+
+    func testSpotifyDefaultOutputClearsTheKeysAndUnsetLeavesThem() throws {
+        let cleared = try script([.raspotify], settings: ServiceSettings(spotifyOutput: "default"))
+        XCTAssertTrue(cleared.contains("sed -i '/^LIBRESPOT_DEVICE=/d'"))
+        XCTAssertFalse(cleared.contains("echo 'LIBRESPOT_DEVICE"))
+        XCTAssertFalse(try script([.raspotify], settings: ServiceSettings(spotifyMixer: "PCM")).contains("LIBRESPOT_MIXER"))
+    }
+
     func testTheMusicLibraryAnswersOnItsOwnPortAndRemovalKeepsSharedUnits() throws {
         let text = try script([.mympd])
         XCTAssertTrue(text.contains("odio-mympd/releases/download/v26.1.2/mympd_26.1.2-1_$(dpkg --print-architecture).deb"), text)

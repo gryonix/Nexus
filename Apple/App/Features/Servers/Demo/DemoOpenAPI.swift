@@ -10,7 +10,7 @@ actor DemoOpenAPI {
     private var chosen: [UUID: [String: [String]]] = [:]
 
     /// Open by default where the site opens them today
-    private static let openByDefault: Set<ServiceID> = [.vaultwarden, .mailcow, .n8n]
+    private static let openByDefault: Set<ServiceID> = [.vaultwarden, .mailcow, .stalwart, .n8n]
 
     func state(of machine: DemoAgentMachine) -> Gryonixnexusd_V1_OpenAPIState {
         var answer = Gryonixnexusd_V1_OpenAPIState()

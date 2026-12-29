@@ -11,11 +11,19 @@ struct ServerMetricsWidget: Widget {
                                intent: ServerSelectionConfiguration.self,
                                provider: Provider()) { entry in
             ServerMetricsWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .gryonixWidget()
         }
-        .configurationDisplayName("Server load")
-        .description("CPU, memory and disk of one server, as the app last read them.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName("Server")
+        .description("Load of one server; the large size adds services, security, backups and updates.")
+        .supportedFamilies(Self.families)
+    }
+
+    private static var families: [WidgetFamily] {
+        #if os(iOS)
+        [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+        #else
+        [.systemSmall, .systemMedium, .systemLarge]
+        #endif
     }
 
     struct Provider: AppIntentTimelineProvider {
@@ -32,7 +40,8 @@ struct ServerMetricsWidget: Widget {
 
         func timeline(for configuration: ServerSelectionConfiguration,
                       in context: Context) async -> Timeline<ServerMetricsEntry> {
-            Timeline(entries: [entry(for: configuration)], policy: .rereadSoon)
+            await WidgetFeed().refresh()
+            return Timeline(entries: [entry(for: configuration)], policy: .rereadSoon)
         }
 
         private func entry(for configuration: ServerSelectionConfiguration) -> ServerMetricsEntry {

@@ -11,10 +11,10 @@ struct AdoptServerSheet: View {
     let onCancel: () -> Void
 
     @StateObject private var model = AdoptModel()
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             VStack(alignment: .leading, spacing: 16) {
                 switch model.phase {
                 case .running(let stage):
@@ -119,7 +119,7 @@ struct AdoptServerSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Agent connected", systemImage: "checkmark.circle")
                 .font(.headline)
-                .foregroundStyle(.green)
+                .foregroundStyle(StatusColor.ok)
             if result.discoveredServices.isEmpty {
                 Text("The agent found no installed services yet.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -133,7 +133,7 @@ struct AdoptServerSheet: View {
                         Spacer()
                         if result.installedOutside.contains(service.id) {
                             Text("not from this app")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption).foregroundStyle(StatusColor.warning)
                         } else if AgentServiceMapping.serviceIDs(forAgentIDs: [service.id]).isEmpty {
                             Text("untracked")
                                 .font(.caption).foregroundStyle(.secondary)

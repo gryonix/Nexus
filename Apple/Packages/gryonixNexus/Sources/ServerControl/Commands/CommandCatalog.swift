@@ -49,9 +49,6 @@ public enum CommandCatalog {
 
     public static let wgShow = "sudo wg show"
 
-    public static let defaultRouteMACAddress =
-        "cat /sys/class/net/$(ip route show default | awk '{print $5; exit}')/address"
-
     /// VPN-only access switch for admin web panels
     public enum AdminLockdown {
         public static let on = "sudo /opt/gryonixnexus-admin-lockdown.sh on"
@@ -179,11 +176,6 @@ public enum CommandCatalog {
 
         public static func backup(mailcowPath: String, backupDir: String) -> String {
             "mkdir -p \(ShellQuoting.singleQuoted(backupDir)) && sudo \(ShellQuoting.argument(mailcowPath + "/bot-backup.sh"))"
-        }
-
-        /// Size of the newest backup produced by the wrapper
-        public static func latestBackupSize(backupDir: String) -> String {
-            "du -sh \"$(ls -1dt \(ShellQuoting.argument(backupDir))/* | head -n 1)\" | tail -n 1"
         }
 
         /// Root-owned read-only wrapper the mailcow setup installs

@@ -65,7 +65,11 @@ private struct CloudSyncModeSection: View {
         case .off:
             return "Servers and keys stay on this device."
         case .apple:
+            #if STORE_EDITION
+            return "Servers and their SSH and VPN keys reach your other devices. iCloud Keychain encrypts them end to end; Apple cannot read them."
+            #else
             return "Servers, SSH and VPN keys and imported VPN configurations reach your other devices. iCloud Keychain encrypts them end to end; Apple cannot read them."
+            #endif
         case .applePassword:
             return "As with Apple's encryption, and everything is also sealed with your own password. Even someone inside your Apple Account cannot read it without the password."
         case .withoutKeys:

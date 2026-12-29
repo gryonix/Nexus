@@ -5,7 +5,7 @@ import SwiftUI
 
 @available(macOS 15.0, *)
 struct ModelKeysView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     /// What is typed, by provider id
     @State private var typed: [String: String] = [:]

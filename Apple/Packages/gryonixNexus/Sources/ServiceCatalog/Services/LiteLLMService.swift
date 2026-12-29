@@ -21,6 +21,7 @@ public struct LiteLLMService: ManagedService {
 
     public let id = ServiceID.liteLLM
     public let displayName = "LiteLLM"
+    public let adminPath: String? = "/ui"
     public let systemImage = "arrow.triangle.branch"
     public let category = ServiceCategory.ai
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)

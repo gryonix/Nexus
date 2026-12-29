@@ -64,7 +64,7 @@ final class NotifySyncTests: XCTestCase {
 
     func testAFollowingServerGetsTheAppsChannel() {
         var current = server(custom: false, checks: NotifyPreferences().checks)
-        current.relayURL = "https://push.gryonix.com"
+        current.relayURL = NotifyDraft.defaultRelayURL
         var choice = NotifyChannelDefault()
         choice.channel = .ntfy
         choice.ntfyTopic = "gnx-topic"
@@ -73,10 +73,14 @@ final class NotifySyncTests: XCTestCase {
         XCTAssertEqual(request?.channel, .ntfy)
         XCTAssertEqual(request?.ntfyTopic, "gnx-topic")
         choice.channel = .relay
-        choice.relayURL = "https://push.gryonix.com"
+        choice.relayURL = NotifyDraft.defaultRelayURL
         XCTAssertNil(DashboardViewModel.notifySyncRequest(current: current, wanted: NotifyPreferences(),
                                                           language: "ru", appKey: key, channel: choice),
                      "already in step")
+        current.relayURL = "https://push.gryonix.com"
+        XCTAssertEqual(DashboardViewModel.notifySyncRequest(current: current, wanted: NotifyPreferences(),
+                                                            language: "ru", appKey: key, channel: choice)?.relayURL,
+                       "https://push.nexus.gryonix.com", "the old common address becomes this app's own")
     }
 
     func testAServerKeepingItsChannelIsLeftAlone() {

@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnv
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupDatabase
 import com.skaymer.gryonixnexus.catalog.BackupPart
@@ -16,6 +17,8 @@ import com.skaymer.gryonixnexus.catalog.SH
 import com.skaymer.gryonixnexus.catalog.ServiceActions
 import com.skaymer.gryonixnexus.catalog.ServiceCategory
 import com.skaymer.gryonixnexus.catalog.ServiceCommand
+import com.skaymer.gryonixnexus.catalog.SMTPEnvironment
+import com.skaymer.gryonixnexus.catalog.SMTPNames
 import com.skaymer.gryonixnexus.catalog.ServiceContext
 import com.skaymer.gryonixnexus.catalog.ServiceDefaultHostnames
 import com.skaymer.gryonixnexus.catalog.ServiceID
@@ -27,10 +30,12 @@ import com.skaymer.gryonixnexus.catalog.UninstallSpec
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
 import com.skaymer.gryonixnexus.catalog.WebIngress
 import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.isOnForKey
 
 class ForgejoService : ManagedService {
     override val id = ServiceID.FORGEJO
     override val displayName = "Forgejo"
+    override val adminPath: String? = "/-/admin"
     override val systemImage = "arrow.triangle.branch"
     override val category = ServiceCategory.CODE
     override val usesSharedAdminLogin = true
@@ -56,6 +61,12 @@ class ForgejoService : ManagedService {
     fun sshPort(context: ServiceContext): Int? =
         context.settings.forgejoSSHPort.takeIf { it > 0 }
 
+    private val SMTP_NAMES = SMTPNames(
+        "forgejo", listOf("FORGEJO__mailer__ENABLED" to "true"), "FORGEJO__mailer__SMTP_ADDR",
+        "FORGEJO__mailer__SMTP_PORT", "FORGEJO__mailer__PROTOCOL", listOf("smtp+starttls", "smtps", "smtp"),
+        "FORGEJO__mailer__USER", "FORGEJO__mailer__PASSWD", "FORGEJO__mailer__FROM",
+    )
+
     override fun composeFile(context: ServiceContext): ComposeFile {
         val path = context.settings.forgejoPath
         val host = hostname(context)
@@ -76,6 +87,10 @@ class ForgejoService : ManagedService {
             "\n      FORGEJO__server__START_SSH_SERVER: \"false\""
         }
         val sshPublish = ssh?.let { "\n      - \"$it:22\"" } ?: ""
+        val registrationClosed = if (context.settings.isOnForKey("forgejo_open_registration")) "false" else "true"
+        val signInLine = (if (context.settings.isOnForKey("forgejo_require_signin"))
+            "\n      FORGEJO__service__REQUIRE_SIGNIN_VIEW: \"true\"" else "") +
+            AppSettingEnv.leading(context, AppSettingEnv.FORGEJO)
         return ComposeFile(
             directory = path,
             composeContents = """
@@ -112,14 +127,15 @@ class ForgejoService : ManagedService {
                   FORGEJO__security__INSTALL_LOCK: "true"
                   # Closed by default — this is a personal forge on a public
                   # URL. Further users are invited from Site Administration.
-                  FORGEJO__service__DISABLE_REGISTRATION: "true"
+                  FORGEJO__service__DISABLE_REGISTRATION: "$registrationClosed"@SIGNIN@@SMTP@
                 volumes:
                   - $path/data:/var/lib/gitea
                   - /etc/localtime:/etc/localtime:ro
                 ports:
                   - "127.0.0.1:$WEB_UI_PORT:3000"@SSHPUBLISH@
             """.trimIndent()
-                .embedding("SSHSETTINGS" to sshSettings, "SSHPUBLISH" to sshPublish),
+                .embedding("SSHSETTINGS" to sshSettings, "SSHPUBLISH" to sshPublish, "SIGNIN" to signInLine,
+                    "SMTP" to SMTPEnvironment.lines(context, SMTP_NAMES)),
             envTemplate = """
             POSTGRES_PASSWORD=__RANDOM__
             FORGEJO_ADMIN_PASSWORD=__RANDOM__

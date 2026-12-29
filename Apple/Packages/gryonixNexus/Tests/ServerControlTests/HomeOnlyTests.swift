@@ -53,6 +53,39 @@ final class HomeOnlyTests: XCTestCase {
         XCTAssertEqual(decoded.homeOnlyDNSRemoved, [.nextcloud])
     }
 
+    func testTheAccessModeIsReadFromTheTwoSwitches() {
+        XCTAssertEqual(AccessMode(homeOnly: false, noVPN: false), .internet)
+        XCTAssertEqual(AccessMode(homeOnly: false, noVPN: true), .internet, "a stray VPN refusal means nothing when open")
+        XCTAssertEqual(AccessMode(homeOnly: true, noVPN: false), .homeAndVPN)
+        XCTAssertEqual(AccessMode(homeOnly: true, noVPN: true), .homeOnly)
+        let deployment = relay(homeOnly: [.nextcloud], noVPN: [.nextcloud])
+        XCTAssertEqual(AccessMode(.nextcloud, in: deployment), .homeOnly)
+        XCTAssertEqual(AccessMode(.vaultwarden, in: deployment), .internet)
+    }
+
+    func testEachAccessModeSetsTheSwitchesItNeeds() {
+        let open = relay(homeOnly: [])
+        let home = AccessMode.homeOnly.applied(to: .nextcloud, in: open)
+        XCTAssertEqual(home.homeOnlyServices, [.nextcloud])
+        XCTAssertEqual(home.homeOnlyNoVPN, [.nextcloud])
+        let withVPN = AccessMode.homeAndVPN.applied(to: .nextcloud, in: home)
+        XCTAssertEqual(withVPN.homeOnlyServices, [.nextcloud])
+        XCTAssertEqual(withVPN.homeOnlyNoVPN, [])
+        let back = AccessMode.internet.applied(to: .nextcloud, in: home)
+        XCTAssertEqual(back.homeOnlyServices, [])
+        XCTAssertEqual(back.homeOnlyNoVPN, [])
+    }
+
+    func testChangingOneServiceLeavesTheOthersAlone() {
+        let both = relay(homeOnly: [.nextcloud, .vaultwarden], noVPN: [.vaultwarden])
+        let changed = AccessMode.internet.applied(to: .nextcloud, in: both)
+        XCTAssertEqual(changed.homeOnlyServices, [.vaultwarden])
+        XCTAssertEqual(changed.homeOnlyNoVPN, [.vaultwarden])
+        XCTAssertEqual(AccessMode.allCases, [.homeOnly, .homeAndVPN, .internet])
+        XCTAssertTrue(AccessMode.homeOnly.isClosedToInternet && AccessMode.homeAndVPN.isClosedToInternet)
+        XCTAssertFalse(AccessMode.internet.isClosedToInternet)
+    }
+
     func testEmptyNoVPNAndRemovedRecordsAreOmitted() throws {
         let json = try String(decoding: JSONEncoder().encode(relay(homeOnly: [.nextcloud])), as: UTF8.self)
         XCTAssertFalse(json.contains("homeOnlyNoVPN"))
@@ -91,6 +124,7 @@ final class HomeOnlyTests: XCTestCase {
         let data = try XCTUnwrap(InternalCertificateProfile.mobileconfig(pem: Self.pem, serverName: "Server"))
         let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         XCTAssertEqual(plist["PayloadType"] as? String, "Configuration")
+        XCTAssertEqual(plist["PayloadScope"] as? String, "System")
         let payload = try XCTUnwrap((plist["PayloadContent"] as? [[String: Any]])?.first)
         XCTAssertEqual(payload["PayloadType"] as? String, "com.apple.security.root")
         XCTAssertEqual(payload["PayloadContent"] as? Data, InternalCertificateProfile.der(fromPEM: Self.pem))

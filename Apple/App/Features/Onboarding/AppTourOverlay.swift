@@ -21,7 +21,6 @@ struct AppTourOverlay: View {
     @ObservedObject var tour: AppTour
     let onConfigure: () -> Void
 
-    @ObservedObject private var bars = TabBarSettings.shared
     @State private var pulse = false
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var barLayoutTick = 0
@@ -34,7 +33,7 @@ struct AppTourOverlay: View {
                 let spots = arriving ? [] : spotlightRects(for: step, in: proxy)
                 let spotlight = spots.dropFirst().reduce(spots.first) { $0?.union($1) }
                 ZStack {
-                    dimming(cutouts: spots, tryable: step.isStyleChoice, in: proxy.size)
+                    dimming(cutouts: spots, in: proxy.size)
                     ForEach(Array(spots.enumerated()), id: \.offset) { glow(around: $0.element) }
                     if !arriving {
                         placedCard(for: step, room: cardRoom(around: spotlight, in: proxy))
@@ -47,7 +46,7 @@ struct AppTourOverlay: View {
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.3), value: tour.step == nil)
-        .task(id: bars.barStyle) {
+        .task {
             for delay in [150, 400, 900] {
                 try? await Task.sleep(for: .milliseconds(delay))
                 barLayoutTick += 1
@@ -142,11 +141,11 @@ struct AppTourOverlay: View {
     }
 
     /// On a style step the spotlight stays tappable
-    private func dimming(cutouts: [CGRect], tryable: Bool, in size: CGSize) -> some View {
+    private func dimming(cutouts: [CGRect], in size: CGSize) -> some View {
         let shape = DimmedArea(cutouts: cutouts)
         return shape
             .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-            .contentShape(tryable ? AnyShape(shape) : AnyShape(Rectangle()), eoFill: tryable)
+            .contentShape(Rectangle())
             .onTapGesture {}
     }
 
@@ -190,7 +189,7 @@ struct AppTourOverlay: View {
     }
 
     private func card(for step: AppTourStep) -> some View {
-        AppTourCard(step: step, bars: bars,
+        AppTourCard(step: step,
                     onBack: { tour.back() },
                     onNext: { tour.next() },
                     onSkip: { tour.finish() },

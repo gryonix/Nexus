@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Everything about backups in one place
 struct BackupsHubView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let requests: BackupRequests
 
     @StateObject private var backups: ServerBackupsModel
@@ -22,7 +22,7 @@ struct BackupsHubView: View {
         Form {
             BackupNumbersSection(model: backups)
             Section {
-                NavigationLink {
+                PaneLink {
                     AllBackupsView(model: backups)
                 } label: {
                     Label("All backups", systemImage: "list.bullet.rectangle")
@@ -33,7 +33,7 @@ struct BackupsHubView: View {
             settingsSection
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -42,10 +42,10 @@ struct BackupsHubView: View {
         .refreshable { await refresh() }
         .task { await backups.load() }
         .task { await refreshSettings() }
-        .navigationDestination(isPresented: $showingDestination) {
+        .paneDestination(isPresented: $showingDestination) {
             BackupDestinationView(viewModel: viewModel)
         }
-        .sheet(isPresented: $choosingBackup, onDismiss: startPendingBackup) {
+        .paneSheet(isPresented: $choosingBackup, onDismiss: startPendingBackup) {
             BackupNowSheet(viewModel: viewModel,
                            onCancel: { choosingBackup = false },
                            onConfirm: { choice in
@@ -111,7 +111,7 @@ struct BackupsHubView: View {
 
     private var settingsSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 BackupScheduleView(viewModel: viewModel)
             } label: {
                 LabeledContent {
@@ -121,7 +121,7 @@ struct BackupsHubView: View {
                     Label("Scheduled backups", systemImage: "clock.arrow.2.circlepath")
                 }
             }
-            NavigationLink {
+            PaneLink {
                 BackupPartsView(viewModel: viewModel, scope: .regular)
             } label: {
                 LabeledContent {
@@ -130,7 +130,7 @@ struct BackupsHubView: View {
                     Label("What to copy", systemImage: "checklist")
                 }
             }
-            NavigationLink {
+            PaneLink {
                 BackupDestinationView(viewModel: viewModel)
             } label: {
                 LabeledContent {
@@ -140,7 +140,7 @@ struct BackupsHubView: View {
                 }
             }
             if viewModel.deployment.hasPhysicalAccess {
-                NavigationLink {
+                PaneLink {
                     BackupDrivesView(viewModel: viewModel)
                 } label: {
                     Label("USB drives", systemImage: "externaldrive")

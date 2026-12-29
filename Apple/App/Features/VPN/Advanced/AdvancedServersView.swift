@@ -6,12 +6,18 @@ struct AdvancedServersView: View {
     @ObservedObject var model: AdvancedVPNModel
 
     var body: some View {
-        List {
+        GroupedList {
             ForEach(model.profile.servers) { server in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: server.name)
                     Text(verbatim: "\(server.kind.rawValue) · \(server.host):\(server.port)")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                .contextMenu {
+                    Button("Delete", role: .destructive) {
+                        model.update { $0 = $0.removing(serverIDs: [server.id]) }
+                    }
+                    .dangerTint()
                 }
             }
             .onDelete { offsets in

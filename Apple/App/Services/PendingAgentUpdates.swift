@@ -53,8 +53,8 @@ struct PendingAgentUpdates {
 
     private func save(_ entries: [Entry]) {
         if entries.isEmpty {
-            defaults.removeObject(forKey: Self.key)
-        } else if let data = try? JSONEncoder().encode(entries) {
+            defaults.setIfChanged(nil, forKey: Self.key)
+        } else if entries != load(), let data = try? JSONEncoder().encode(entries) {
             defaults.set(data, forKey: Self.key)
         }
     }

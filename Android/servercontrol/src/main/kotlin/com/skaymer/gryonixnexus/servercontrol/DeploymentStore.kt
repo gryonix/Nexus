@@ -24,7 +24,7 @@ fun DeploymentStore.remove(id: String) {
 class FileDeploymentStore(private val file: File) : DeploymentStore {
     override fun load(): List<Deployment> {
         if (!file.exists()) return emptyList()
-        return DeploymentListCodec.decode(file.readText())
+        return DeploymentListCodec.decode(file.readText()).also { SshQuantumChoices.adopt(it) }
     }
 
     override fun save(deployments: List<Deployment>) {
@@ -35,5 +35,6 @@ class FileDeploymentStore(private val file: File) : DeploymentStore {
             staging.copyTo(file, overwrite = true)
             staging.delete()
         }
+        SshQuantumChoices.adopt(deployments)
     }
 }

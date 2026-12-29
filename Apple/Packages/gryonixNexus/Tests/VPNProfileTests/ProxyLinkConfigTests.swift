@@ -76,6 +76,29 @@ final class ProxyLinkConfigTests: XCTestCase {
                                     serviceName: "")))
     }
 
+    private let quantumKey = "mlkem768x25519plus.native.0rtt.A0L4phrDRa7GdTbMeL_k3AnQkOLcHfZPOPcMQVypfS4"
+
+    func testAQuantumSafeLinkKeepsItsEncryption() throws {
+        let link = try ProxyLinkConfig(
+            parsing: vless.replacingOccurrences(of: "encryption=none", with: "encryption=\(quantumKey)"), kind: .vless)
+        guard case .vless(let parameters) = link.credential else { return XCTFail("not VLESS") }
+        XCTAssertEqual(parameters.encryption, quantumKey)
+    }
+
+    func testALinkWithoutEncryptionMeansNone() throws {
+        let link = try ProxyLinkConfig(
+            parsing: vless.replacingOccurrences(of: "encryption=none&", with: ""), kind: .vless)
+        guard case .vless(let parameters) = link.credential else { return XCTFail("not VLESS") }
+        XCTAssertEqual(parameters.encryption, "none")
+    }
+
+    func testAnEncryptionTheEngineDoesNotCarryIsRefused() {
+        let odd = vless.replacingOccurrences(of: "encryption=none", with: "encryption=aes-128-gcm")
+        XCTAssertThrowsError(try ProxyLinkConfig(parsing: odd, kind: .vless)) { error in
+            XCTAssertEqual(error as? ProxyLinkConfig.ParseError, .unsupportedTransport("encryption"))
+        }
+    }
+
     func testALabelWithSpacesAndCyrillicSurvivesTheURL() throws {
         let link = try ProxyLinkConfig(parsing: shadowsocks.replacingOccurrences(
             of: "#iPhone", with: "#iPhone Марины"), kind: .shadowsocks)

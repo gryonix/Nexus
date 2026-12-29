@@ -5,7 +5,7 @@ import SwiftUI
 
 /// One service's APIs, each open or closed without the VPN
 struct ServiceOpenAPIView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @ObservedObject var model: OpenAPIModel
     let service: ServiceID
     let name: String
@@ -17,7 +17,7 @@ struct ServiceOpenAPIView: View {
         }
         .pendingRowEdits(edits)
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle(name)
         #if os(iOS) || os(tvOS)

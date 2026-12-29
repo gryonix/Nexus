@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Where the VPN runs: at home or on the VPS
 struct VPNPlacementSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var confirming = false
     @State private var moving = false
 

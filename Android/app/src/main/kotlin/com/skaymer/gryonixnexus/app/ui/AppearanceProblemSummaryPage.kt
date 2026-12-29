@@ -15,6 +15,8 @@ import com.skaymer.gryonixnexus.app.ui.design.GroupedContentPadding
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSection
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSpacing
 import com.skaymer.gryonixnexus.app.ui.design.Gryonix
+import com.skaymer.gryonixnexus.app.ui.design.MenuCheckItem
+import com.skaymer.gryonixnexus.app.ui.design.MenuValueRow
 import com.skaymer.gryonixnexus.app.ui.design.ToggleRow
 import com.skaymer.gryonixnexus.servercontrol.ServerProblem
 
@@ -22,7 +24,7 @@ import com.skaymer.gryonixnexus.servercontrol.ServerProblem
 @Composable
 internal fun AppearanceProblemSummaryPage(store: SettingsStore) {
     val revision by store.revision.collectAsState()
-    val shown = remember(revision) { store.boolean(PROBLEM_SUMMARY_KEY) ?: true }
+    val mode = remember(revision) { storedProblemSummaryMode(store) }
     val hiddenRaw = remember(revision) { store.string(PROBLEM_SUMMARY_HIDDEN_KEY) }
     val tiles = remember(hiddenRaw) { visibleProblemTiles(hiddenRaw) }
     LazyColumn(
@@ -32,15 +34,18 @@ internal fun AppearanceProblemSummaryPage(store: SettingsStore) {
     ) {
         item {
             GroupedSection(footer = stringResource(R.string.problem_summary_footer)) {
-                ToggleRow(
-                    title = stringResource(R.string.problem_summary_show),
-                    checked = shown,
-                    onCheckedChange = { store.setBoolean(PROBLEM_SUMMARY_KEY, it) },
-                    showDivider = false,
-                )
+                MenuValueRow(stringResource(R.string.problem_summary_show), stringResource(modeTitle(mode)),
+                    showDivider = false) { close ->
+                    ProblemSummaryMode.entries.forEach { option ->
+                        MenuCheckItem(stringResource(modeTitle(option)), option == mode) {
+                            store.setString(PROBLEM_SUMMARY_MODE_KEY, option.raw)
+                            close()
+                        }
+                    }
+                }
             }
         }
-        if (shown) {
+        if (mode != ProblemSummaryMode.NEVER) {
             item {
                 GroupedSection(header = stringResource(R.string.problem_summary_tiles)) {
                     ServerProblem.entries.forEach { problem ->
@@ -62,8 +67,15 @@ internal fun AppearanceProblemSummaryPage(store: SettingsStore) {
 /** The value shown on the Appearance row */
 @Composable
 internal fun problemSummaryValue(store: SettingsStore, revision: Long): String {
-    val shown = remember(revision) { store.boolean(PROBLEM_SUMMARY_KEY) ?: true }
-    if (!shown) return stringResource(R.string.widget_off)
+    val mode = remember(revision) { storedProblemSummaryMode(store) }
+    if (mode == ProblemSummaryMode.NEVER) return stringResource(R.string.widget_off)
     val count = remember(revision) { visibleProblemTiles(store.string(PROBLEM_SUMMARY_HIDDEN_KEY)).size }
     return "$count/${ServerProblem.entries.size}"
+}
+
+/** The words for one mode */
+private fun modeTitle(mode: ProblemSummaryMode): Int = when (mode) {
+    ProblemSummaryMode.ALWAYS -> R.string.settings_group_always
+    ProblemSummaryMode.PROBLEMS -> R.string.problem_summary_when_problem
+    ProblemSummaryMode.NEVER -> R.string.settings_group_never
 }

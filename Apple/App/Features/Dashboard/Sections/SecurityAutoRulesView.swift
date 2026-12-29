@@ -2,7 +2,7 @@ import ServerControl
 import SwiftUI
 
 struct SecurityAutoRulesView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @AppStorage(SecurityRulesTemplate.storageKey) private var templateJSON = ""
 
     @State private var draft = HostSecurityAutoRules()
@@ -27,7 +27,7 @@ struct SecurityAutoRulesView: View {
             templateSection
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -66,7 +66,7 @@ struct SecurityAutoRulesView: View {
             InfoSectionHeader("Automatic blocking", note: "Rules the server itself applies to every attempt, whether this app is running or not — they are written into the protection's own configuration. Without them the engine still blocks what it recognises; these say what else counts as too much.")
         } footer: {
             if let error = viewModel.securityAutoRulesError {
-                Text(verbatim: error).foregroundStyle(.red)
+                Text(verbatim: error).foregroundStyle(StatusColor.critical)
             }
         }
     }
@@ -75,7 +75,7 @@ struct SecurityAutoRulesView: View {
 
     @ViewBuilder private var countriesSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 CountryRegionPickerView(codes: $draft.countries)
             } label: {
                 LabeledContent {
@@ -86,7 +86,7 @@ struct SecurityAutoRulesView: View {
                 }
             }
             #if DEBUG
-            .navigationDestination(isPresented: $showingCountryPicker) {
+            .paneDestination(isPresented: $showingCountryPicker) {
                 CountryRegionPickerView(codes: $draft.countries)
             }
             .task {
@@ -104,7 +104,7 @@ struct SecurityAutoRulesView: View {
                 Label("This server cannot tell where a connection comes from — its protection has no country data installed, so a country rule would never match.",
                       systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         } header: {
             InfoSectionHeader("Countries", note: "Blocking a country stops every address in it before it has tried anything; allowing only a few is the opposite order and refuses everywhere else, which is worth being sure about — your own phone abroad is somewhere else.")
@@ -123,6 +123,7 @@ struct SecurityAutoRulesView: View {
                          ? UIL10n.string("Engine's own") : "\(draft.attemptThreshold)")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
         } header: {
@@ -174,6 +175,7 @@ struct SecurityAutoRulesView: View {
                                  ? UIL10n.string("Engine's own") : "\(rule.attemptThreshold)")
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
+                                .contentTransition(.numericText())
                         }
                         .font(.caption)
                     }

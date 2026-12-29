@@ -29,6 +29,10 @@ struct ServerCardRow: View {
     var onWidthArrived: (() -> Void)? = nil
     @State private var drawn: CGFloat?
     @Environment(\.glassCardFloating) private var floating
+    @AppStorage(MetricsDisplaySettings.cardDensityKey)
+    private var densityRaw = CardDensity.large.rawValue
+
+    private var small: Bool { MetricsDisplaySettings.cardDensity(of: deployment, appRaw: densityRaw) == .small }
 
     private static let liftedShadowRoom: CGFloat = 200
 
@@ -51,7 +55,8 @@ struct ServerCardRow: View {
     var body: some View {
         card
             .frame(width: layoutWidth, alignment: .leading)
-            .animation(.snappy(duration: Self.slide), value: compact)
+            // Full width at once; the clip grows
+            .animation(nil, value: compact)
             .frame(width: drawn, alignment: .leading)
             .clipShape(RoundedRectangle(cornerRadius: GlassCardSurface.defaultCornerRadius,
                                         style: .continuous)
@@ -81,12 +86,14 @@ struct ServerCardRow: View {
                     }
                 }
             }
+            .onChange(of: densityRaw) { settled = [:] }
             .cardResizeProbeIfDebug(deployment.name)
     }
 
+    /// New shape in first, old shape out after
     private static let crossfade = AnyTransition.asymmetric(
-        insertion: .opacity.animation(.easeIn(duration: 0.22 * slowdown).delay(0.04 * slowdown)),
-        removal: .opacity.animation(.easeOut(duration: 0.1 * slowdown)))
+        insertion: .opacity.animation(.easeOut(duration: 0.16 * slowdown)),
+        removal: .opacity.animation(.easeIn(duration: 0.1 * slowdown).delay(0.08 * slowdown)))
 
     /// How long the width takes to travel, either way
     #if os(macOS)
@@ -132,7 +139,10 @@ struct ServerCardRow: View {
 
     @ViewBuilder
     private var card: some View {
-        cardBody(compact: compact)
+        // Both shapes pinned top-left while one fades out.
+        ZStack(alignment: .topLeading) {
+            cardBody(compact: compact)
+        }
     }
 
     /// The card itself for a given shape
@@ -141,8 +151,9 @@ struct ServerCardRow: View {
         let hosts = deployment.nodes.map(\.sshHost)
         if hosts.count > 1 {
             let machines = hosts.map { ($0, metrics.state(for: $0)) }
-            if compact {
-                CompactCombinedServerCard(deployment: deployment, machines: machines)
+            if compact || small {
+                CompactCombinedServerCard(deployment: deployment, machines: machines,
+                                          small: small, wide: !compact)
                     .equatable()
                     .transition(Self.crossfade)
             } else {
@@ -152,9 +163,9 @@ struct ServerCardRow: View {
             }
         } else {
             let host = hosts.first ?? .vps
-            if compact {
+            if compact || small {
                 CompactServerCard(deployment: deployment, host: host,
-                                  state: metrics.state(for: host))
+                                  state: metrics.state(for: host), small: small, wide: !compact)
                     .equatable()
                     .transition(Self.crossfade)
             } else {

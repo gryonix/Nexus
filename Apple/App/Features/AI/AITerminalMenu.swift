@@ -20,12 +20,12 @@ struct AITerminalMenu: View {
             } label: {
                 Label("Ask AI", systemImage: "sparkles")
             }
-            .sheet(isPresented: $describing) { askSheet }
+            .paneSheet(isPresented: $describing) { askSheet }
         }
     }
 
     private var askSheet: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("What do you want to do?", text: $need, axis: .vertical).lineLimit(2...6)

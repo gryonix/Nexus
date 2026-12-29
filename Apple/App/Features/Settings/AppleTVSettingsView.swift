@@ -20,8 +20,8 @@ struct AppleTVSettingsView: View {
         .onAppear { link.startBrowsing() }
         .onDisappear { link.stopBrowsing() }
         .task { await link.vouchAll() }
-        .sheet(item: $pairing) { PairTVSheet(pending: $0) }
-        .sheet(item: $sendingTo) { SendServersToTVSheet(tv: $0) }
+        .paneSheet(item: $pairing) { PairTVSheet(pending: $0) }
+        .paneSheet(item: $sendingTo) { SendServersToTVSheet(tv: $0) }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         }
@@ -36,9 +36,7 @@ struct AppleTVSettingsView: View {
                 Button("Confirm the license now") { Task { await link.confirmNow() } }
             }
         } header: {
-            Text("Paired")
-        } footer: {
-            Text("Nexus confirms your license on a paired Apple TV by itself whenever it is open on the same network. Without that, the Apple TV stays unlocked for 10 days, or 20 with a lifetime license.")
+            InfoSectionHeader("Paired", note: "Nexus confirms your license on a paired Apple TV by itself whenever it is open on the same network. Without that, the Apple TV stays unlocked for 10 days, or 20 with a lifetime license.")
         }
     }
 
@@ -56,9 +54,7 @@ struct AppleTVSettingsView: View {
                 }
             }
         } header: {
-            Text("On this network")
-        } footer: {
-            Text("Open Nexus on the Apple TV. It shows a code to type here.")
+            InfoSectionHeader("On this network", note: "Open Nexus on the Apple TV. It shows a code to type here.")
         }
     }
 
@@ -105,13 +101,13 @@ private struct PairedTVRow: View {
 /// Typing the TV's six digits
 private struct PairTVSheet: View {
     let pending: PendingTVPairing
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var digits = ""
     @State private var working = false
     @State private var failure: String?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("123 456", text: $digits)
@@ -155,14 +151,14 @@ private struct PairTVSheet: View {
 /// Picks servers and sends them, keys included, to one TV
 private struct SendServersToTVSheet: View {
     let tv: TVPairedTV
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var deployments: [Deployment] = []
     @State private var chosen: Set<UUID> = []
     @State private var working = false
     @State private var failure: String?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             List(deployments, selection: $chosen) { deployment in
                 Text(verbatim: deployment.name).tag(deployment.id)
             }

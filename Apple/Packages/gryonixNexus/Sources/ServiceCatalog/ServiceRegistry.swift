@@ -19,6 +19,7 @@ public enum ServiceRegistry {
         MailcowService(),
         MailuService(),
         DockerMailserverService(),
+        StalwartService(),
         VaultwardenService(),
         PsonoService(),
         PassboltService(),

@@ -35,6 +35,8 @@ struct SectionSwipe: UIViewRepresentable {
         weak var host: UIViewController?
         private var lastSwipe: Date?
         private var reportedThisTouch = false
+        /// The view the finger came down on
+        weak var touched: UIView?
 
         init(onSwipe: @escaping (CGFloat) -> Void) { self.onSwipe = onSwipe }
 
@@ -44,7 +46,45 @@ struct SectionSwipe: UIViewRepresentable {
             let travelled = pan.translation(in: pan.view)
             guard accepts(travel: travelled) else { return }
             reportedThisTouch = true
+            cancelTapsUnderFinger(except: pan)
             onSwipe(travelled.x)
+        }
+
+        /// Keeps the row under the finger from opening
+        func cancelTapsUnderFinger(except own: UIGestureRecognizer) {
+            var view = touched
+            while let current = view {
+                (current as? UIControl)?.cancelTracking(with: nil)
+                for other in current.gestureRecognizers ?? [] where other !== own && Self.isTapLike(other) {
+                    other.isEnabled = false
+                    other.isEnabled = true
+                }
+                view = current.superview
+            }
+        }
+
+        /// Taps and holds, not scrolling or zooming
+        static func isTapLike(_ recogniser: UIGestureRecognizer) -> Bool {
+            !(recogniser is UIPanGestureRecognizer) && !(recogniser is UIPinchGestureRecognizer)
+                && !(recogniser is UIRotationGestureRecognizer)
+        }
+
+        func gestureRecognizer(_ recogniser: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard !Self.movesSideways(touch.view) else { return false }
+            touched = touch.view
+            return true
+        }
+
+        /// A slider or sideways strip keeps its own drag
+        static func movesSideways(_ view: UIView?) -> Bool {
+            var current = view
+            while let candidate = current {
+                if candidate is UISlider { return true }
+                if let strip = candidate as? UIScrollView,
+                   strip.contentSize.width > strip.bounds.width + 1 { return true }
+                current = candidate.superview
+            }
+            return false
         }
 
         /// Sideways, far enough, and not a repeat
@@ -140,7 +180,7 @@ struct SectionSwipe: UIViewRepresentable {
             let recogniser = Pan(target: coordinator, action: #selector(Coordinator.handle(_:)))
             recogniser.owner = coordinator
             recogniser.delegate = coordinator
-            recogniser.cancelsTouchesInView = false
+            recogniser.cancelsTouchesInView = true
             recogniser.delaysTouchesBegan = false
             recogniser.delaysTouchesEnded = false
             screen.addGestureRecognizer(recogniser)

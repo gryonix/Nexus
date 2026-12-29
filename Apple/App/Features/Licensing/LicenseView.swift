@@ -13,7 +13,11 @@ struct LicenseView: View {
                 LicensePlansSection()
             }
             LicenseRestoreSection()
+            #if STORE_EDITION
+            if license.code != nil, license.status.isActive { LicenseCodeSection() }
+            #else
             LicenseCodeSection()
+            #endif
             if license.code != nil { LicenseDevicesSection() }
             LicenseDemoSection()
         }
@@ -97,7 +101,7 @@ struct LicenseSettingsSection: View {
 
     var body: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 LicenseView()
             } label: {
                 LabeledContent {

@@ -21,12 +21,12 @@ struct EraseServerSheet: View {
     private var purge: PurgeOptions { PurgeOptions(data: purgeData, backups: purgeBackups) }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     Label("This removes everything gryonixNexus installed: containers, the reverse proxy, the tunnel, helper scripts and the app's own access — on every machine of this server.",
                           systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                         .font(.callout)
                 }
 
@@ -47,13 +47,11 @@ struct EraseServerSheet: View {
                         #endif
                         .font(.body.monospaced())
                 } header: {
-                    Text("Type \(Self.confirmationWord) to confirm")
-                } footer: {
-                    Text("Then Face ID, Touch ID or the device passcode is asked for before anything is removed.")
+                    InfoSectionHeader("Type \(Self.confirmationWord) to confirm", note: "Then Face ID, Touch ID or the device passcode is asked for before anything is removed.")
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             .screenTitle("Erase \(deployment.name)?")
             #if os(iOS) || os(tvOS)

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Edits when and what is updated on a schedule
 struct UpdateScheduleView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var draft = AutoUpdateSettings()
     @State private var loaded = false
@@ -36,7 +36,7 @@ struct UpdateScheduleView: View {
             saveSection
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -66,7 +66,7 @@ struct UpdateScheduleView: View {
             if let error = viewModel.autoUpdateError {
                 Label(error, systemImage: HealthLevel.critical.systemImageName)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
         }
     }

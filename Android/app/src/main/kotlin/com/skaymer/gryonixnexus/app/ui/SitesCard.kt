@@ -49,7 +49,9 @@ fun SitesCard(deployment: Deployment, tabs: TabBarSettings) {
     val context = LocalContext.current
     val collapsible by tabs.sitesCollapsible.collectAsState()
     val serviceContext = remember(deployment) { deployment.serviceContext }
-    val sites = remember(deployment) { WebSites.of(deployment.services, serviceContext) }
+    val sites = remember(deployment) {
+        WebSites.of(deployment.services, serviceContext).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
     val needDomain = remember(deployment) {
         WebSites.needDomain(deployment.services, serviceContext)
     }

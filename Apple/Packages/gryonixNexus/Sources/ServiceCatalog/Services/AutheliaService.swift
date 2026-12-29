@@ -16,7 +16,7 @@ public struct AutheliaService: ManagedService {
     /// The services whose FIRST-PARTY APPS a forward-auth gate breaks
     public static let breaksAppClients: Set<ServiceID> = [
         .nextcloud, .seafile, .immich, .photoprism, .vaultwarden, .psono, .passbolt,
-        .jellyfin, .mailcow, .mailu, .dockerMailserver
+        .jellyfin, .mailcow, .mailu, .dockerMailserver, .stalwart
     ]
 
     public let id = ServiceID.authelia

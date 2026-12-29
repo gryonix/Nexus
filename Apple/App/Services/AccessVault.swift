@@ -18,8 +18,8 @@ enum AccessVault {
         guard deployment.usesAgent else { return Fetched() }
         var result = Fetched()
         do {
-            let session = try await AgentConnection.open(deployment: deployment)
-            defer { Task { await session.runner.disconnect() } }
+            let session = try await AgentConnection.open(deployment: deployment, shared: true)
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             let operations = AgentVaultOperations(client: session.client, deviceUID: DeviceIdentity.uid)
             result.entries = try await operations.snapshot().entries
             result.reachedServer = true
@@ -38,8 +38,8 @@ enum AccessVault {
                      deployment: Deployment) async -> Bool {
         guard deployment.usesAgent, !entries.isEmpty else { return false }
         do {
-            let session = try await AgentConnection.open(deployment: deployment)
-            defer { Task { await session.runner.disconnect() } }
+            let session = try await AgentConnection.open(deployment: deployment, shared: true)
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             let operations = AgentVaultOperations(client: session.client, deviceUID: DeviceIdentity.uid)
             _ = try await operations.save(entries)
             return true
@@ -77,6 +77,15 @@ enum AccessVaultEntry {
         let title = "Mailbox: \(login)"
         return make(id: "\(host)|\(title)", host: host, title: title, website: nil,
                     login: login, password: password, token: "", updatedAt: date, updatedBy: writer)
+    }
+
+    /// A service user's login and password, as a vault row
+    static func serviceUser(host: String, serviceName: String, login: String, password: String,
+                            at date: Date, writer: String) -> Gryonixnexusd_V1_VaultEntry {
+        let name = login.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = "\(serviceName): \(name)"
+        return make(id: "\(host)|\(title)", host: host, title: title, website: nil,
+                    login: name, password: password, token: "", updatedAt: date, updatedBy: writer)
     }
 
     /// One model provider's API key, as a vault row

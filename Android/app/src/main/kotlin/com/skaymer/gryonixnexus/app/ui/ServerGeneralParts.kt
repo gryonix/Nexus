@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.GppBad
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Memory
@@ -41,7 +42,6 @@ import com.skaymer.gryonixnexus.app.ui.design.GroupedRow
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSection
 import com.skaymer.gryonixnexus.app.ui.design.Gryonix
 import com.skaymer.gryonixnexus.app.ui.design.IOSSwitch
-import com.skaymer.gryonixnexus.app.ui.design.RefreshButton
 import com.skaymer.gryonixnexus.app.ui.design.RowLabel
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 
@@ -62,19 +62,15 @@ fun GeneralLinks(
     onLogins: () -> Unit,
     onConfiguration: () -> Unit,
     onSystem: (() -> Unit)?,
+    onNotify: (() -> Unit)?,
+    onAgent: () -> Unit,
 ) {
-    GroupedSection {
+    GroupedSection(header = stringResource(R.string.general_manage)) {
         NavRow(Icons.Outlined.Key, stringResource(R.string.general_logins), onLogins)
-        NavRow(Icons.Outlined.ManageSearch, stringResource(R.string.general_configuration), onConfiguration,
-            showDivider = onSystem != null)
-        onSystem?.let { NavRow(Icons.Outlined.ViewInAr, stringResource(R.string.system_page_title), it, showDivider = false) }
-    }
-}
-
-@Composable
-fun AgentLink(onOpen: () -> Unit) {
-    GroupedSection {
-        NavRow(Icons.Outlined.Memory, stringResource(R.string.general_agent), onOpen, showDivider = false)
+        NavRow(Icons.Outlined.ManageSearch, stringResource(R.string.general_configuration), onConfiguration)
+        onSystem?.let { NavRow(Icons.Outlined.ViewInAr, stringResource(R.string.system_page_title), it) }
+        onNotify?.let { NavRow(Icons.Outlined.NotificationsActive, stringResource(R.string.notify_title), it) }
+        NavRow(Icons.Outlined.Memory, stringResource(R.string.general_agent), onAgent, showDivider = false)
     }
 }
 
@@ -87,6 +83,8 @@ fun SecuritySummary(
     onLockdown: () -> Unit,
     onCrowdSec: () -> Unit,
     onSsh: () -> Unit,
+    onPostQuantum: () -> Unit,
+    onPostQuantumToggle: (Boolean) -> Unit,
 ) {
     val state by security.state.collectAsState()
     val hostState by actions.state.collectAsState()
@@ -106,7 +104,8 @@ fun SecuritySummary(
     ) {
         if (hasGuard) LockdownRow(deployment, actions, onLockdown)
         CrowdSecRow(deployment, security, onCrowdSec)
-        SshRow(deployment, security, onSsh, showDivider = false)
+        SshRow(deployment, security, onSsh, showDivider = true)
+        PostQuantumRow(deployment, onPostQuantumToggle, onPostQuantum, showDivider = false)
     }
 }
 
@@ -121,9 +120,6 @@ private fun LockdownRow(deployment: Deployment, actions: HostActionsViewModel, o
         title = stringResource(R.string.actions_lockdown),
         subtitle = stringResource(R.string.actions_lockdown_short),
         status = if (read is LockdownRead.Failed) stringResource(R.string.security_could_not_read) else null,
-        refreshDescription = stringResource(R.string.refresh_lockdown_again),
-        refreshing = read is LockdownRead.Loading,
-        onRefresh = { actions.refreshLockdown(deployment) },
         checked = on,
         onToggle = { actions.setLockdown(deployment, it) },
         onOpen = onOpen,
@@ -152,9 +148,6 @@ private fun CrowdSecRow(deployment: Deployment, security: SecurityViewModel, onO
             status != null && !status.isHealthy -> stringResource(R.string.security_row_degraded)
             else -> null
         },
-        refreshDescription = stringResource(R.string.refresh_security_again),
-        refreshing = state.reading,
-        onRefresh = { security.load(deployment) },
         checked = status?.takeIf { it.isPresent }?.engineRunning,
         enabled = state.runningAction == null,
         onToggle = { wanted ->
@@ -198,9 +191,6 @@ private fun SshRow(deployment: Deployment, security: SecurityViewModel, onOpen: 
         },
         title = stringResource(R.string.security_ssh_title),
         status = if (unread) stringResource(R.string.security_could_not_read) else null,
-        refreshDescription = stringResource(R.string.refresh_ssh_again),
-        refreshing = state.readingSsh,
-        onRefresh = { security.loadSshAccess(deployment) },
         checked = access?.isClosed,
         enabled = !state.busy && (access?.isClosed == true || access?.canClose == true),
         onToggle = { keyOnly -> if (keyOnly) confirmingClose = true else confirmingOpen = true },
@@ -242,9 +232,6 @@ private fun SecurityRow(
     title: String,
     subtitle: String? = null,
     status: String?,
-    refreshDescription: String,
-    refreshing: Boolean,
-    onRefresh: () -> Unit,
     checked: Boolean?,
     enabled: Boolean = true,
     onToggle: (Boolean) -> Unit,
@@ -262,7 +249,6 @@ private fun SecurityRow(
                 IOSSwitch(checked = checked, onCheckedChange = onToggle, enabled = enabled,
                     onColor = Gryonix.colors.success)
             }
-            RefreshButton(contentDescription = refreshDescription, onClick = onRefresh, busy = refreshing)
             DisclosureChevron()
         },
     ) { RowLabel(title, subtitle) }

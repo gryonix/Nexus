@@ -85,4 +85,14 @@ final class AgentServiceMappingTests: XCTestCase {
                                                       (id: "portainer", outside: false)])
         XCTAssertEqual(ids, [.headscale])
     }
+
+    func testAServiceTheAgentNoLongerListsIsGone() {
+        let gone = AgentServiceMapping.goneFromServer([.uxplay, .raspotify, .vpnPanel, .wireguardVPN],
+                                                      reported: ["raspotify", "shairport-sync"])
+        XCTAssertEqual(gone, [.uxplay])
+    }
+
+    func testAnEmptyAgentReportRemovesNothing() {
+        XCTAssertEqual(AgentServiceMapping.goneFromServer([.uxplay], reported: []), [])
+    }
 }

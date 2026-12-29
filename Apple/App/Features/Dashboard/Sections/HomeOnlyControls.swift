@@ -3,7 +3,7 @@ import ServiceCatalog
 import SwiftUI
 
 struct HomeOnlyRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
     let onUpdate: (Deployment) -> Void
     @State private var applying = false
@@ -12,60 +12,55 @@ struct HomeOnlyRow: View {
     var body: some View {
         if viewModel.offersHomeOnly(service) {
             VStack(alignment: .leading, spacing: 10) {
-                homeOnlyToggle
+                accessPicker
                 failureLine
-                if viewModel.isHomeOnly(service.id) {
-                    if hasWebSite { noVPNToggle }
-                    if let host = service.webIngress(viewModel.deployment.serviceContext)?.hostname {
-                        HomeLocalNameToggle(viewModel: viewModel, host: host)
+                if viewModel.accessMode(service.id).isClosedToInternet {
+                    if let host = webHost {
+                        HomeNameLine(host: host, name: viewModel.accessReports[service.id]?.localNames[host])
                         HomeOnlyReachLine(host: host)
                     }
                     PublicPortsStatus(viewModel: viewModel, service: service)
+                    driftLine
                 }
             }
+            .task { await viewModel.loadAccessReports() }
             .onChange(of: draft) { offerEdit() }
         }
     }
 
-    /// Tells the bar whether the switches wait
+    private var webHost: String? {
+        service.webIngress(viewModel.deployment.serviceContext)?.hostname
+    }
+
+    /// The modes this service can be set to
+    private var modes: [AccessMode] {
+        webHost == nil ? [.homeAndVPN, .internet] : AccessMode.allCases
+    }
+
+    /// Tells the bar whether the choice waits
     private func offerEdit() {
         let field = $draft
         let edit = PendingRowEdits.Edit(
             id: "home-only-\(service.id.rawValue)", text: .apply,
             apply: { await applyDraft(field.wrappedValue) },
             revert: { field.wrappedValue = HomeOnlyDraft() })
-        viewModel.rowEdits.offer(edit, changed: waits(draft))
+        viewModel.rowEdits.offer(edit, changed: draft.waits(saved: viewModel.accessMode(service.id)))
     }
 
-    private func waits(_ asked: HomeOnlyDraft) -> Bool {
-        asked.waits(homeOnly: viewModel.isHomeOnly(service.id), noVPN: viewModel.isNoVPN(service.id))
-    }
-
-    /// Applies the waiting switches; false when one failed
+    /// Applies the waiting choice; false when it failed
     private func applyDraft(_ asked: HomeOnlyDraft) async -> Bool {
-        applying = true
-        if let wanted = asked.homeOnly, wanted != viewModel.isHomeOnly(service.id) {
-            onUpdate(await viewModel.setHomeOnly(service, wanted))
+        if let wanted = asked.mode, asked.waits(saved: viewModel.accessMode(service.id)) {
+            await apply(wanted)
         }
-        if let wanted = asked.noVPN, viewModel.isHomeOnly(service.id), wanted != viewModel.isNoVPN(service.id) {
-            onUpdate(await viewModel.setNoVPN(service, wanted))
-        }
-        applying = false
         draft = HomeOnlyDraft()
         return viewModel.homeOnlyFailures[service.id] == nil
     }
 
-    private var hasWebSite: Bool {
-        service.webIngress(viewModel.deployment.serviceContext) != nil
-    }
-
-    /// Applies the switch, showing progress meanwhile
-    private func apply(_ wanted: Bool) {
+    /// Applies the mode, showing progress meanwhile
+    private func apply(_ wanted: AccessMode) async {
         applying = true
-        Task {
-            onUpdate(await viewModel.setHomeOnly(service, wanted))
-            applying = false
-        }
+        onUpdate(await viewModel.setAccess(service, wanted))
+        applying = false
     }
 
     @ViewBuilder
@@ -73,66 +68,95 @@ struct HomeOnlyRow: View {
         if let failure = viewModel.homeOnlyFailures[service.id], !applying {
             HStack(alignment: .top) {
                 Text(verbatim: failure)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
                 Spacer()
-                Button("Try again") { apply(viewModel.isHomeOnly(service.id)) }
+                Button("Try again") { Task { await apply(viewModel.accessMode(service.id)) } }
                     .buttonStyle(.borderless)
             }
             .font(.caption)
         }
     }
 
-    private var homeOnlyToggle: some View {
-        Toggle(isOn: Binding(
-            get: { draft.homeOnly ?? viewModel.isHomeOnly(service.id) },
-            set: { draft.homeOnly = $0 }
-        )) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("Only at home")
-                    if applying { ProgressView().controlSize(.small) }
-                }
-                Text("Closed from the internet; works in your home network and over your VPN.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    @ViewBuilder
+    private var driftLine: some View {
+        if let report = viewModel.accessReports[service.id], !report.inSync, !applying {
+            HStack(alignment: .top) {
+                Text("The server's settings no longer match this choice.")
+                    .foregroundStyle(StatusColor.warning)
+                Spacer()
+                Button("Try again") { Task { await apply(viewModel.accessMode(service.id)) } }
+                    .buttonStyle(.borderless)
             }
+            .font(.caption)
         }
-        .disabled(applying)
     }
 
-    private var noVPNToggle: some View {
-        Toggle(isOn: Binding(
-            get: { !(draft.noVPN ?? viewModel.isNoVPN(service.id)) },
-            set: { draft.noVPN = !$0 }
-        )) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Also over our VPN")
-                Text("Turn off to keep VPN clients out too; only your home network gets in.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    private var accessPicker: some View {
+        let shown = draft.mode ?? viewModel.accessMode(service.id)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Who can open it")
+                if applying { ProgressView().controlSize(.small) }
             }
+            Picker("Who can open it", selection: Binding(get: { shown }, set: { draft.mode = $0 })) {
+                ForEach(modes, id: \.self) { Text(AccessModeText.title($0)) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(applying)
+            Text(AccessModeText.detail(shown))
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .disabled(applying)
-        .padding(.leading, 16)
     }
 }
 
-/// Home-only switches that wait to be applied
-struct HomeOnlyDraft: Equatable {
-    var homeOnly: Bool?
-    var noVPN: Bool?
+/// The wording of each access mode
+enum AccessModeText {
+    static func title(_ mode: AccessMode) -> LocalizedStringKey {
+        switch mode {
+        case .homeOnly: "Only at home"
+        case .homeAndVPN: "Home + VPN"
+        case .internet: "Internet"
+        }
+    }
 
-    /// Whether a switch differs from the server
-    func waits(homeOnly saved: Bool, noVPN savedNoVPN: Bool) -> Bool {
-        let home = homeOnly.map { $0 != saved } ?? false
-        let vpn = noVPN.map { $0 != savedNoVPN } ?? false
-        return home || vpn
+    static func detail(_ mode: AccessMode) -> LocalizedStringKey {
+        switch mode {
+        case .homeOnly: "Only devices in your home network get in; VPN clients are refused."
+        case .homeAndVPN: "Closed from the internet; works in your home network and over your VPN."
+        case .internet: "Open to anyone on the internet."
+        }
+    }
+}
+
+/// The access choice that waits to be applied
+struct HomeOnlyDraft: Equatable {
+    var mode: AccessMode?
+
+    /// Whether the choice differs from the server
+    func waits(saved: AccessMode) -> Bool {
+        mode.map { $0 != saved } ?? false
+    }
+}
+
+private struct HomeNameLine: View {
+    let host: String
+    let name: String?
+
+    var body: some View {
+        if let name {
+            Text(UIL10n.string("Name at home: %@", name))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 16)
+        }
     }
 }
 
 /// What the relay found open from outside
 private struct PublicPortsStatus: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
 
     var body: some View {
@@ -141,11 +165,11 @@ private struct PublicPortsStatus: View {
                 switch verdict {
                 case .closed:
                     Text("Closed from the internet ✓")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(StatusColor.ok)
                 case .open(let ports):
                     Text(UIL10n.string("Still open from the internet on: %@",
                                        ports.map(String.init).joined(separator: ", ")))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                 }
                 Spacer()
                 Button("Check again") { Task { await viewModel.probePublicPorts(of: service) } }
@@ -158,7 +182,7 @@ private struct PublicPortsStatus: View {
 }
 
 struct SiteDNSControls: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
     let onUpdate: (Deployment) -> Void
     @State private var busy = false
@@ -177,7 +201,7 @@ struct SiteDNSControls: View {
             ForEach(report, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
         }
         .padding(.leading, 16)
-        .sheet(item: $manual) { pending in
+        .paneSheet(item: $manual) { pending in
             DNSByHandSheet(manual: pending) {
                 onUpdate(viewModel.markDNSRemoved(service, pending.action == .remove))
                 manual = nil
@@ -215,8 +239,8 @@ private struct DNSByHandSheet: View {
     let done: () -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
+        PaneStack {
+            GroupedList {
                 Section {
                     Text(manual.action == .remove
                          ? "Remove these records at your DNS provider, then tap Done."
@@ -230,110 +254,6 @@ private struct DNSByHandSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: done) }
             }
-        }
-    }
-}
-
-/// Offers the server's own root certificate to this device
-struct InternalCertificateRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
-    @State private var busy = false
-    @State private var note: String?
-
-    var body: some View {
-        if viewModel.deployment.scope.usesInternalTLS {
-            VStack(alignment: .leading, spacing: 6) {
-                Button("Trust this server's certificate on this device", action: install)
-                    .disabled(busy)
-                if let note {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func install() {
-        busy = true
-        note = nil
-        Task {
-            do {
-                let pem = try await viewModel.fetchLocalRootCA()
-                guard let profile = InternalCertificateProfile.mobileconfig(
-                    pem: pem, serverName: viewModel.deployment.name) else {
-                    throw ServerControlError.notConfigured(UIL10n.string("This server has no certificate of its own yet."))
-                }
-                let step = try await ProfileInstaller.install(profile, fileName: "\(viewModel.deployment.name)-root-ca.mobileconfig")
-                note = step == .openSettings
-                    ? UIL10n.string("Open Settings, tap Profile Downloaded, install it, then switch it on under General › About › Certificate Trust Settings.")
-                    : UIL10n.string("Confirm the install in the prompt, then set the certificate to Always Trust in Keychain Access.")
-            } catch {
-                note = error.localizedDescription
-            }
-            busy = false
-        }
-    }
-}
-
-/// The site's second name, answered on the home network
-private struct HomeLocalNameToggle: View {
-    @ObservedObject var viewModel: DashboardViewModel
-    let host: String
-    @State private var alias: String?
-    @State private var loaded = false
-    @State private var error: String?
-    @State private var draft: Bool?
-
-    private var proposed: String { (host.split(separator: ".").first.map(String.init) ?? host) + ".local" }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Toggle(isOn: Binding(get: { draft ?? (alias != nil) }, set: { draft = $0 })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(UIL10n.string("Name at home: %@", proposed))
-                    Text("Phones and computers at home open it by this name, without the internet.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .disabled(!loaded)
-            if let error { Text(error).font(.caption).foregroundStyle(.orange) }
-        }
-        .padding(.leading, 16)
-        .task { await load() }
-        .onChange(of: draft) { offerEdit() }
-    }
-
-    private func load() async {
-        alias = (try? await viewModel.localAliases())?[host]
-        loaded = true
-    }
-
-    /// Tells the bar whether the name waits
-    private func offerEdit() {
-        let field = $draft
-        let edit = PendingRowEdits.Edit(
-            id: "local-name-\(host)", text: .apply,
-            apply: {
-                guard let wanted = field.wrappedValue else { return true }
-                let done = await change(wanted)
-                field.wrappedValue = nil
-                return done
-            },
-            revert: { field.wrappedValue = nil })
-        viewModel.rowEdits.offer(edit, changed: draft.map { $0 != (alias != nil) } ?? false)
-    }
-
-    /// Sets the name; false when the server refused
-    private func change(_ on: Bool) async -> Bool {
-        loaded = false
-        defer { loaded = true }
-        do {
-            alias = try await viewModel.localAliases(setting: host, on: on)[host]
-            error = nil
-            return true
-        } catch {
-            self.error = error.localizedDescription
-            return false
         }
     }
 }

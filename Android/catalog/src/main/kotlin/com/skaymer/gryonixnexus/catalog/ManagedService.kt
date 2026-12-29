@@ -51,6 +51,12 @@ interface ManagedService {
 
     fun reportSteps(context: ServiceContext): List<String> = emptyList()
 
+    /** The service's own phone apps, best first */
+    val companionApps: List<CompanionApp> get() = emptyList()
+
+    /** Web-admin path on the service site, if it has one */
+    val adminPath: String? get() = null
+
     // ---------------------------------------------------------------- Management
 
     fun actions(context: ServiceContext): ServiceActions

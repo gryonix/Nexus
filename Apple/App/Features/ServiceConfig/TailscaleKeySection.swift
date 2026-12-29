@@ -27,9 +27,7 @@ struct TailscaleKeySection: View {
             Link("Open the Tailscale admin console",
                  destination: URL(string: "https://login.tailscale.com/admin/settings/keys")!)
         } header: {
-            Text(verbatim: "Tailscale")
-        } footer: {
-            Text("This option needs an account at tailscale.com — Tailscale's service, not this app's. In its admin console, create an auth key (Settings → Keys) and paste it here. The key is stored securely on this device and sent to the server once.")
+            InfoSectionHeader("Tailscale", note: "This option needs an account at tailscale.com — Tailscale's service, not this app's. In its admin console, create an auth key (Settings → Keys) and paste it here. The key is stored securely on this device and sent to the server once.")
         }
         .task { viewModel.hasTailscaleKey = await TailscaleKeyStore.load() != nil }
     }

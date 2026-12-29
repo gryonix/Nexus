@@ -27,6 +27,7 @@ public struct MailuService: MailEngineService {
 
     public let id = ServiceID.mailu
     public let displayName = "Mailu"
+    public let adminPath: String? = "/admin"
     public let systemImage = "envelope.badge.shield.half.filled"
     /// One mail stack at a time
     public let category = ServiceCategory.mail

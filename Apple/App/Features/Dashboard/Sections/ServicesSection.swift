@@ -4,7 +4,7 @@ import ServiceCatalog
 import SwiftUI
 
 struct ServicesSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     /// Prompts the user for the service's encrypted backup passphrase
     let requestPassphrase: (ServiceID) -> Void
     /// Opens the size estimate + options sheet for a wrapper-driven backup
@@ -18,6 +18,8 @@ struct ServicesSection: View {
     let requestLogs: (ServiceID) -> Void
     let requestVPNDevices: (ServiceID) -> Void
     let onUpdate: (Deployment) -> Void
+    /// The last row: opens the add-service flow
+    var addService: (() -> Void)?
     @ObservedObject private var tabs = TabBarSettings.shared
 
     struct PendingAction: Identifiable {
@@ -45,7 +47,16 @@ struct ServicesSection: View {
     }
 
     var body: some View {
+        Group { rows }
+            .task(id: viewModel.deployment.id) {
+                if let reopened = await viewModel.reopenServicesThatMustBePublic() { onUpdate(reopened) }
+            }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
         if tabs.groupsServices(in: viewModel.services.map(\.id)) {
+            Section {
             ForEach(groupedServices, id: \.category) { group in
                 ServiceCategoryRow(viewModel: viewModel,
                                    category: group.category,
@@ -58,6 +69,8 @@ struct ServicesSection: View {
                                    requestLogs: requestLogs,
                                    requestVPNDevices: requestVPNDevices,
                                    onUpdate: onUpdate)
+            }
+            addServiceRow
             }
         } else {
             ForEach(viewModel.services, id: \.id) { service in
@@ -72,6 +85,16 @@ struct ServicesSection: View {
                            requestVPNDevices: requestVPNDevices,
                            onUpdate: onUpdate)
             }
+            if addService != nil { Section { addServiceRow } }
+        }
+    }
+
+    @ViewBuilder private var addServiceRow: some View {
+        if let addService {
+            Button(action: addService) {
+                Label("Add service", systemImage: "plus.circle")
+            }
+            .infoNote("Add service", "Installs another service from the catalog onto this server.")
         }
     }
 
@@ -91,7 +114,7 @@ struct ServicesSection: View {
 }
 
 private struct ServiceCategoryRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let category: ServiceCategory
     let services: [any ManagedService]
     let requestPassphrase: (ServiceID) -> Void
@@ -124,13 +147,21 @@ private struct ServiceCategoryRow: View {
         self.requestLogs = requestLogs
         self.requestVPNDevices = requestVPNDevices
         self.onUpdate = onUpdate
-        _expanded = AppStorage(wrappedValue: false,
+        _expanded = AppStorage(wrappedValue: Self.demoOpensCategory(services),
                                "serviceCategoryExpanded.\(viewModel.deployment.id).\(category.id)")
     }
 
+    private static func demoOpensCategory(_ services: [any ManagedService]) -> Bool {
+        #if DEBUG
+        let asked = ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_SERVICE_SETTINGS"]
+        return asked != nil && services.contains { $0.id.rawValue == asked }
+        #else
+        return false
+        #endif
+    }
+
     var body: some View {
-        Section {
-            DisclosureGroup(isExpanded: Binding(
+        DisclosureGroup(isExpanded: Binding(
                 get: { expanded },
                 set: { newValue in withAnimation(.smooth) { expanded = newValue } }
             )) {
@@ -151,16 +182,45 @@ private struct ServiceCategoryRow: View {
                     Label { Text(LocalizedStringKey(category.title)) } icon: { CategoryIcon(category: category) }
                     Text(verbatim: "\(services.count)")
                         .foregroundStyle(.secondary)
+                    Spacer()
+                    groupBadge
                 }
                 .appTourTarget(.serverApps)
             }
+            .onReceive(AppNavigator.shared.$serviceScreen) { asked in
+                guard let asked, asked.deploymentID == viewModel.deployment.id,
+                      services.contains(where: { $0.id == asked.service }) else { return }
+                expanded = true
+            }
+    }
+}
+
+extension ServiceCategoryRow {
+    /// Traffic light for the services in this group
+    @ViewBuilder
+    var groupBadge: some View {
+        let known = services.compactMap { Self.needsAttention(viewModel.serviceStatuses[$0.id] ?? .idle) }
+        if !known.isEmpty {
+            let failing = known.filter { $0 }.count
+            Image(systemName: failing == 0 ? "checkmark.circle.fill" : HealthLevel.warning.systemImageName)
+                .foregroundStyle(failing == 0 ? StatusColor.ok
+                                 : failing == known.count ? StatusColor.critical : StatusColor.warning)
+        }
+    }
+
+    /// Whether one service needs attention; nil while unknown
+    static func needsAttention(_ status: Loadable<[ContainerStatus]>) -> Bool? {
+        switch status {
+        case .loaded(let containers): containers.isEmpty ? nil : containers.contains { $0.health != .ok }
+        case .failed: true
+        default: nil
         }
     }
 }
 
 /// One service, folded away by default
 private struct ServiceRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
     let requestPassphrase: (ServiceID) -> Void
     let requestBackup: (ServiceID) -> Void
@@ -213,7 +273,18 @@ private struct ServiceRow: View {
             } label: {
                 header.appTourTarget(.serverApps)
             }
-            .navigationDestination(isPresented: $showingSettings) { settingsScreen }
+            .paneDestination(isPresented: $showingSettings) { settingsScreen }
+            .onReceive(AppNavigator.shared.$serviceScreen) { asked in
+                guard let asked, asked.deploymentID == viewModel.deployment.id, asked.service == service.id else { return }
+                AppNavigator.shared.serviceScreen = nil
+                showingSettings = true
+            }
+            #if DEBUG
+            .task {
+                let asked = ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_SERVICE_SETTINGS"]
+                if asked == service.id.rawValue { showingSettings = true }
+            }
+            #endif
         }
     }
 
@@ -222,13 +293,29 @@ private struct ServiceRow: View {
             Label(viewModel.title(of: service), systemImage: service.systemImage)
                 .font(.headline)
             Spacer()
-            if viewModel.isHomeOnly(service.id) {
-                Image(systemName: "house.fill")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("Home"))
-            }
+            accessBadge
             healthBadge
+        }
+    }
+
+    /// Shows who can reach the service
+    @ViewBuilder
+    private var accessBadge: some View {
+        if viewModel.offersHomeOnly(service) || DashboardViewModel.mustStayPublic(service) {
+            let mode = viewModel.accessMode(service.id)
+            HStack(spacing: 3) {
+                switch mode {
+                case .homeOnly: Image(systemName: "house.fill")
+                case .homeAndVPN:
+                    Image(systemName: "house.fill")
+                    Image(systemName: "lock.shield.fill")
+                case .internet: Image(systemName: "globe")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(AccessModeText.title(mode)))
         }
     }
 
@@ -241,7 +328,7 @@ private struct ServiceRow: View {
                 EmptyView()
             } else if unhealthy == 0 {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(StatusColor.ok)
             } else {
                 Label {
                     Text(verbatim: "\(unhealthy)")
@@ -249,7 +336,7 @@ private struct ServiceRow: View {
                     Image(systemName: HealthLevel.warning.systemImageName)
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
             }
         case .loading:
             ProgressView().controlSize(.small)
@@ -264,6 +351,10 @@ private struct ServiceRow: View {
         CompactActionGroup(buttons(actions: actions))
             .listRowSeparator(.hidden)
             .padding(.vertical, 2)
+
+        if service.id == .raspotify {
+            SpeakerCardWarning(viewModel: viewModel) { showingSettings = true }
+        }
 
         statusRows
 
@@ -283,10 +374,59 @@ private struct ServiceRow: View {
 
     @ViewBuilder
     private var settingsRows: some View {
-        ServiceNameRow(viewModel: viewModel, service: service)
+        Section { identityRows }
+        if viewModel.deployment.usesAgent {
+            AppSettingsSections(viewModel: viewModel, service: service, onUpdate: onUpdate)
+        }
+        Section { linkRows }
+        Section { addressRows }
+        if service.id == AgentMailMigration.adminEngine, viewModel.deployment.usesAgent {
+            Section {
+                PaneLink {
+                    EngineAdminView(viewModel: viewModel, service: service.id)
+                } label: {
+                    Label("Administrator login", systemImage: "key")
+                }
+            }
+        }
+        if AgentMailMigration.engines.contains(service.id), viewModel.deployment.usesAgent {
+            Section {
+                PaneLink {
+                    MailMigrationView(viewModel: viewModel, oldEngine: service.id)
+                } label: {
+                    Label("Migrate mail", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+        }
+    }
 
-        if service.id == .dockerMailserver {
-            NavigationLink {
+    @ViewBuilder
+    private var identityRows: some View {
+        ServiceNameRow(viewModel: viewModel, service: service)
+            .task(id: service.id) {
+                guard viewModel.deployment.usesAgent else { return }
+                if let adopted = await viewModel.adoptServerDoh(service.id) { onUpdate(adopted) }
+                await viewModel.probeServiceUsers(service.id.rawValue)
+            }
+
+        if viewModel.deployment.usesAgent {
+            ServiceUsersLink(viewModel: viewModel, serviceID: service.id.rawValue,
+                             name: viewModel.title(of: service))
+        }
+    }
+
+    @ViewBuilder
+    private var linkRows: some View {
+        CompanionAppButton(
+            service: service,
+            webURL: viewModel.webSites.first { $0.id == service.id.rawValue }?.url)
+
+        ServiceAdminButton(
+            service: service,
+            webURL: viewModel.webSites.first { $0.id == service.id.rawValue }?.url)
+
+        if viewModel.mailEngine == service.id {
+            PaneLink {
                 MailboxesView(viewModel: viewModel)
             } label: {
                 Label("Mailboxes", systemImage: "tray.full")
@@ -307,7 +447,7 @@ private struct ServiceRow: View {
 
         if service.id == .liteLLM, viewModel.deployment.usesAgent,
            #available(macOS 15.0, *) {
-            NavigationLink {
+            PaneLink {
                 ModelKeysView(viewModel: viewModel)
             } label: {
                 Label("API keys", systemImage: "key.horizontal")
@@ -318,7 +458,7 @@ private struct ServiceRow: View {
 
         if service.id == .minecraftJava, viewModel.deployment.usesAgent,
            #available(macOS 15.0, *) {
-            NavigationLink {
+            PaneLink {
                 ModsView(viewModel: viewModel, onUpdate: onUpdate)
             } label: {
                 Label(AgentModOperations.slot(forFlavour: viewModel.deployment.serviceSettings.minecraftJavaFlavour) == .plugins
@@ -327,8 +467,14 @@ private struct ServiceRow: View {
             }
         }
 
+        agentRows
+
+        accessLinks
+    }
+
+    @ViewBuilder
+    private var agentRows: some View {
         if service.id == .vaultwarden, viewModel.deployment.usesAgent {
-            VaultwardenSignupsRow(viewModel: viewModel, onUpdate: onUpdate)
             VaultwardenTwoFactorRow(deployment: viewModel.deployment)
         }
 
@@ -348,26 +494,32 @@ private struct ServiceRow: View {
             SpeakerNameRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
         }
 
-        accessLinks
+        if service.id == .raspotify, viewModel.deployment.usesAgent {
+            SpotifyOutputRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
+        }
 
-        SiteAddressRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
-
-        HomeOnlyRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
-
-        if service.webIngress(viewModel.deployment.serviceContext) != nil {
-            InternalCertificateRow(viewModel: viewModel)
+        if PackagedAudioService.powering.contains(service.id), viewModel.deployment.usesAgent {
+            ServicePowerRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
         }
     }
 
+    @ViewBuilder
+    private var addressRows: some View {
+        SiteAddressRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
+
+        HomeOnlyRow(viewModel: viewModel, service: service, onUpdate: onUpdate)
+    }
+
     private var settingsScreen: some View {
-        List { settingsRows }
+        CardList { settingsRows }
             .navigationTitle(viewModel.title(of: service))
+            .pendingRowEdits(viewModel.rowEdits)
     }
 
     @ViewBuilder
     private var accessLinks: some View {
         if viewModel.offersOpenAPI, !ServiceAPIGroups.groups(for: service.id).isEmpty {
-            NavigationLink {
+            PaneLink {
                 ServiceOpenAPIView(viewModel: viewModel, model: viewModel.openAPI,
                                    service: service.id, name: viewModel.title(of: service))
             } label: {
@@ -376,7 +528,7 @@ private struct ServiceRow: View {
         }
 
         if service.id == .headscale, viewModel.managesMesh {
-            NavigationLink {
+            PaneLink {
                 MeshDevicesView(viewModel: viewModel)
             } label: {
                 Label("Devices", systemImage: "laptopcomputer.and.iphone")
@@ -394,13 +546,13 @@ private struct ServiceRow: View {
     private var modelsLink: some View {
         if service.id == .ollama, viewModel.deployment.usesAgent,
            #available(macOS 15.0, *) {
-            NavigationLink {
+            PaneLink {
                 ModelsView(viewModel: viewModel)
             } label: {
                 Label("Models", systemImage: "shippingbox")
             }
             #if DEBUG
-            .navigationDestination(isPresented: $openingModels) {
+            .paneDestination(isPresented: $openingModels) {
                 ModelsView(viewModel: viewModel)
             }
             .task {
@@ -482,42 +634,12 @@ private struct ServiceRow: View {
                 Task { await viewModel.controlContainer(container, action: action, service: service) }
             }
         case .loading:
-            HStack { Text("Status"); Spacer(); ProgressView().controlSize(.small) }
+            LoadingPlaceholderRow(title: "Status")
         case .failed(let message):
             Label(message, systemImage: HealthLevel.critical.systemImageName)
-                .font(.caption).foregroundStyle(.red)
+                .font(.caption).foregroundStyle(StatusColor.critical)
         case .idle:
             Text("—").foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// Opens or closes Vaultwarden's new-account sign-up
-private struct VaultwardenSignupsRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
-    let onUpdate: (Deployment) -> Void
-    @State private var confirmingOpen = false
-
-    var body: some View {
-        Toggle(isOn: Binding(
-            get: { viewModel.deployment.serviceSettings.vaultwardenAllowSignups },
-            set: { open in open ? (confirmingOpen = true) : apply(false) }
-        )) {
-            Text("Vaultwarden registration")
-                .infoNote("Vaultwarden registration",
-                          "When on, anyone who reaches the vault can create an account. Turn it on while you add people, then off again.")
-        }
-        .confirmationDialog("Open registration?", isPresented: $confirmingOpen, titleVisibility: .visible) {
-            Button("Open", role: .destructive) { apply(true) }
-                .dangerTint()
-        } message: {
-            Text("Anyone who can reach Vaultwarden can create an account until you close registration again.")
-        }
-    }
-
-    private func apply(_ open: Bool) {
-        Task {
-            if let updated = await viewModel.setVaultwardenSignups(open) { onUpdate(updated) }
         }
     }
 }

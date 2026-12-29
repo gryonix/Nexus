@@ -12,8 +12,6 @@ final class BarStyleSettingTests: XCTestCase {
 
     func testAFreshInstallStartsOnAppleBarsEverywhere() {
         let (tabs, store) = settings("bar.fresh")
-        XCTAssertEqual(tabs.barStyle, .system)
-        XCTAssertEqual(tabs.sectionStripStyle, .system)
         XCTAssertEqual(tabs.groupStripStyle, .system)
         XCTAssertEqual(store.string(forKey: "tabs.barStyle"), "system", "the start must be written down")
     }
@@ -23,17 +21,25 @@ final class BarStyleSettingTests: XCTestCase {
         let store = UserDefaults(suiteName: name)!
         store.removePersistentDomain(forName: name)
         store.set(true, forKey: "welcome.shown")
-        XCTAssertEqual(TabBarSettings(defaults: store).barStyle, .custom)
+        XCTAssertEqual(TabBarSettings(defaults: store).groupStripStyle, .custom)
+    }
+
+    func testAServersSectionsStartWithTextBelowAsTheBarAtTheBottom() {
+        let (tabs, store) = settings("bar.labels")
+        XCTAssertEqual(tabs.sectionLabels, .below)
+        XCTAssertEqual(SectionLabels.allCases.count, 4)
+        tabs.sectionLabels = .beside
+        XCTAssertEqual(TabBarSettings(defaults: store).sectionLabels, .beside)
     }
 
     func testAChoiceOfSystemSurvivesARestart() {
         let name = "bar.persist"
         let (first, store) = settings(name)
-        first.barStyle = .system
+        first.groupStripStyle = .system
 
         let second = TabBarSettings(defaults: store)
-        XCTAssertEqual(second.barStyle, .system,
-                       "the setting must round-trip — a picked system bar cannot revert to custom")
+        XCTAssertEqual(second.groupStripStyle, .system,
+                       "the setting must round-trip — a picked system strip cannot revert to custom")
     }
 
     func testAnUnrecognisedStoredValueFallsBackToCustom() {
@@ -41,6 +47,6 @@ final class BarStyleSettingTests: XCTestCase {
         let store = UserDefaults(suiteName: name)!
         store.removePersistentDomain(forName: name)
         store.set("liquid-glass-deluxe", forKey: "tabs.barStyle")
-        XCTAssertEqual(TabBarSettings(defaults: store).barStyle, .custom)
+        XCTAssertEqual(TabBarSettings(defaults: store).groupStripStyle, .custom)
     }
 }

@@ -1,34 +1,38 @@
+import AgentClient
 import ServerControl
 import SwiftUI
 
 /// Remote control for the odio audio hub
 struct AudioHubView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var state: AudioHubState?
     @State private var error: String?
     @State private var volume: Double = 0
     @State private var draft = AudioHubDraft()
     @State private var sources = AudioHubSources()
     @State private var sourcesDraft = AudioHubSources()
+    @State private var outputs: [Gryonixnexusd_V1_AudioOutput] = []
+    @State private var outputsError: String?
     @StateObject private var edits = PendingRowEdits()
 
     var body: some View {
         Form {
-            if let error { Section { Text(error).foregroundStyle(.red) } }
+            if let error { Section { Text(error).foregroundStyle(StatusColor.critical) } }
             if let state, !showsOnlySources {
                 AudioHubVolumeSection(state: state, volume: $volume, draft: $draft, run: run)
                 AudioHubPlayersSection(players: state.players, run: run)
                 AudioHubServicesSection(services: state.services, draft: $draft)
                 AudioHubBluetoothSection(state: state, draft: $draft, run: run)
-                AudioHubSourcesSections(saved: sources, draft: $sourcesDraft)
+                AudioHubSourcesSections(saved: sources, draft: $sourcesDraft, outputs: outputs, outputsError: outputsError)
             } else if showsOnlySources {
-                AudioHubSourcesSections(saved: sources, draft: $sourcesDraft)
+                AudioHubSourcesSections(saved: sources, draft: $sourcesDraft, outputs: outputs, outputsError: outputsError)
             } else if error == nil {
                 ProgressView()
             }
         }
         .screenTitle("Audio hub")
         .task { await reload() }
+        .task { await loadOutputs() }
         .refreshable { await reload() }
         .onChange(of: draft) { offerEdit() }
         .onChange(of: sourcesDraft) { offerSourcesEdit() }
@@ -112,6 +116,15 @@ struct AudioHubView: View {
         }
     }
 
+    private func loadOutputs() async {
+        do {
+            outputs = try await viewModel.fetchAudioOutputs()
+            outputsError = nil
+        } catch {
+            outputsError = error.localizedDescription
+        }
+    }
+
     private func run(_ path: String, _ body: String) {
         Task {
             do {
@@ -131,13 +144,31 @@ struct AudioHubVolumeSection: View {
     @Binding var draft: AudioHubDraft
     let run: (String, String) -> Void
 
+    @ViewBuilder private var volumeControl: some View {
+        #if os(tvOS)
+        Button("−") { step(-0.05) }
+        Button("+") { step(0.05) }
+        #else
+        Slider(value: $volume, in: 0...1) { editing in
+            if !editing { sendVolume() }
+        }
+        #endif
+    }
+
+    private func step(_ delta: Double) {
+        volume = min(1, max(0, volume + delta))
+        sendVolume()
+    }
+
+    private func sendVolume() {
+        run("/audio/server/volume", AudioHubParser.volumeBody(volume))
+    }
+
     var body: some View {
         Section {
             HStack {
                 Image(systemName: "speaker.fill").foregroundStyle(.secondary)
-                Slider(value: $volume, in: 0...1) { editing in
-                    if !editing { run("/audio/server/volume", AudioHubParser.volumeBody(volume)) }
-                }
+                volumeControl
                 Text(verbatim: "\(AudioHubState.percent(volume))%").monospacedDigit().foregroundStyle(.secondary)
             }
             Toggle("Mute", isOn: Binding(get: { state.muted }, set: { _ in run("/audio/server/mute", "") }))

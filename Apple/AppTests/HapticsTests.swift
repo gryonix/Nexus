@@ -7,9 +7,34 @@ import XCTest
 final class HapticsTests: XCTestCase {
     private let key = Haptics.settingKey
 
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removeObject(forKey: Haptics.levelKey)
+    }
+
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: key)
+        UserDefaults.standard.removeObject(forKey: Haptics.levelKey)
         super.tearDown()
+    }
+
+    func testAnOldSwitchBecomesALevel() {
+        UserDefaults.standard.set(false, forKey: key)
+        XCTAssertEqual(Haptics.level, .off)
+        UserDefaults.standard.set(true, forKey: key)
+        XCTAssertEqual(Haptics.level, .all)
+    }
+
+    func testImportantOnlyKeepsOutcomesAndDropsTaps() {
+        Haptics.level = .important
+        XCTAssertTrue(Haptics.allows(.success))
+        XCTAssertTrue(Haptics.allows(.weighty))
+        XCTAssertFalse(Haptics.allows(.tap))
+        XCTAssertFalse(Haptics.allows(.selection))
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: key), "the old switch still reads as on")
+        Haptics.level = .off
+        XCTAssertFalse(Haptics.allows(.failure))
+        XCTAssertFalse(UserDefaults.standard.bool(forKey: key))
     }
 
     func testOnlyADestructiveButtonFeelsHeavier() {

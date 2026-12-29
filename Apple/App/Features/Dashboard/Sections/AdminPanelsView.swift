@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The panel guard as one Security row
 struct AdminLockdownRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @Binding var route: SecurityRoute?
 
     var body: some View {
@@ -14,6 +14,7 @@ struct AdminLockdownRow: View {
                     status: isUnread ? "Could not read" : nil,
                     refreshLabel: "Read the panel guard again",
                     isRefreshing: viewModel.adminLockdown.isLoading,
+                    showsRefresh: false,
                     refresh: { await viewModel.refreshAdminLockdown() },
                     open: { route = .adminPanels }) {
             master
@@ -36,7 +37,7 @@ struct AdminLockdownRow: View {
 
 /// Which admin panels answer over the tunnel only
 struct AdminPanelsView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var apiService: ServiceID?
 
     var body: some View {
@@ -51,7 +52,7 @@ struct AdminPanelsView: View {
         #if os(iOS) || os(tvOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .navigationDestination(item: $apiService) { id in
+        .paneDestination(item: $apiService) { id in
             ServiceOpenAPIView(viewModel: viewModel, model: viewModel.openAPI, service: id,
                                name: ServiceRegistry.service(id)?.displayName ?? id.rawValue)
         }

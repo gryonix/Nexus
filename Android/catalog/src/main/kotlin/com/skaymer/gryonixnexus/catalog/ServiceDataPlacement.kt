@@ -4,7 +4,8 @@ package com.skaymer.gryonixnexus.catalog
 object ServiceDataPlacement {
     /** Services whose data can live on another disk */
     val services: Set<ServiceID> = setOf(
-        ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.VAULTWARDEN,
+        ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.STALWART,
+        ServiceID.VAULTWARDEN,
         ServiceID.PSONO, ServiceID.PASSBOLT, ServiceID.NEXTCLOUD, ServiceID.SEAFILE, ServiceID.IMMICH,
         ServiceID.PHOTOPRISM, ServiceID.JELLYFIN, ServiceID.FORGEJO, ServiceID.GITLAB,
         ServiceID.MINECRAFT_JAVA, ServiceID.MINECRAFT_BEDROCK, ServiceID.CRAFTY_CONTROLLER,
@@ -31,6 +32,7 @@ object ServiceDataPlacement {
                 ServiceID.MAILCOW -> copy(mailcowPath = at(mailcowPath))
                 ServiceID.MAILU -> copy(mailuPath = at(mailuPath))
                 ServiceID.DOCKER_MAILSERVER -> copy(dockerMailserverPath = at(dockerMailserverPath))
+                ServiceID.STALWART -> copy(stalwartPath = at(stalwartPath))
                 ServiceID.VAULTWARDEN -> copy(vaultwardenDataPath = at(vaultwardenDataPath))
                 ServiceID.PSONO -> copy(psonoPath = at(psonoPath))
                 ServiceID.PASSBOLT -> copy(passboltPath = at(passboltPath))

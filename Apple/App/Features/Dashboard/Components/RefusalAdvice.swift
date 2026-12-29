@@ -27,6 +27,10 @@ enum RefusalSolution {
             return UIL10n.string("This service is already being installed on this server. Wait until that run ends.")
         case "install.ports_in_use":
             return UIL10n.string("Another program on this machine holds the ports this service needs. Stop or remove it, then install again.")
+        case "install.container_name_taken":
+            return UIL10n.string("Another container on this machine already uses the name “%@”. Remove it, then install again.", refusal.args.first ?? "")
+        case "install.container_name_in_project":
+            return UIL10n.string("The name “%@” is used by another compose project on this machine. Remove that project first, then install again.", refusal.args.first ?? "")
         case "install.docker_unavailable", "host.docker_unavailable":
             return UIL10n.string("Docker does not answer on this machine. Use “%@” on this server, then install again.", UIL10n.string("Repair server"))
         default:
@@ -93,10 +97,10 @@ struct RefusalAdviceView: View {
 /// A refusal with its advice, over the screen
 struct RefusalSheet: View {
     let message: String
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     Text(verbatim: message).textSelection(.enabled)
@@ -105,7 +109,7 @@ struct RefusalSheet: View {
                     RefusalAdviceView(errorText: message)
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle("Error")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

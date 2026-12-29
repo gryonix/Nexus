@@ -7,6 +7,10 @@ struct CompactServerCard: View, Equatable {
     let host: SSHHostID
     let state: ServerHostMetricsState
     var embedded = false
+    /// Four readings side by side instead of rows
+    var small = false
+    /// Spans the row; only the small body draws it differently
+    var wide = false
 
     @AppStorage(MetricsDisplaySettings.indicatorStyleKey)
     private var indicatorStyleRaw = MetricsIndicatorStyle.bars.rawValue
@@ -30,12 +34,14 @@ struct CompactServerCard: View, Equatable {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: small ? 6 : 7) {
             header
             if state.errorMessage != nil {
                 ServerOfflineNote(deployment: deployment, host: host, lastSeen: state.lastSeen,
                                   offlineSince: state.offlineSince, compact: true)
-                    .frame(minHeight: metricsBlockHeight)
+                    .frame(minHeight: small ? nil : metricsBlockHeight)
+            } else if small {
+                smallBody
             } else {
                 gauges
                     .layoutPriority(1)
@@ -44,6 +50,24 @@ struct CompactServerCard: View, Equatable {
             }
         }
         .tint(deployment.displayTint)
+    }
+
+    @ViewBuilder
+    private var smallBody: some View {
+        if wide {
+            HStack(alignment: .bottom, spacing: 10) {
+                SmallMetricsGrid(snapshot: snapshot, indicator: indicatorStyle)
+                CompactNetStack(snapshot: snapshot)
+            }
+        } else {
+            SmallMetricsGrid(snapshot: snapshot, indicator: indicatorStyle)
+            if !embedded { CompactNetLine(snapshot: snapshot) }
+        }
+    }
+
+    /// Network rates take the uptime's place here
+    private var netInHeader: Bool {
+        small && !wide && embedded
     }
 
     // MARK: - Header
@@ -81,6 +105,7 @@ struct CompactServerCard: View, Equatable {
         Text(HostBadgeTitle.of(host, in: deployment))
             .font(.caption2.weight(.semibold))
             .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .background(.tint.opacity(0.18), in: Capsule())
@@ -95,20 +120,23 @@ struct CompactServerCard: View, Equatable {
                     // Stale: the last reading stays up, marked unreachable.
                     Image(systemName: "wifi.exclamationmark")
                         .font(.caption2)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                 }
-                if !snapshot.isPartial {
+                if netInHeader {
+                    CompactNetLine(snapshot: snapshot)
+                } else if !snapshot.isPartial {
                     Text(verbatim: MetricsFormat.uptime(snapshot.uptimeSeconds))
                         .font(.caption2)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                         .foregroundStyle(.secondary)
                 }
             }
-            .fixedSize()
+            .fixedSize(horizontal: !netInHeader, vertical: false)
         } else if state.errorMessage != nil {
             Image(systemName: "wifi.exclamationmark")
                 .font(.caption2)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         } else {
             ProgressView()
                 .controlSize(.small)
@@ -213,6 +241,8 @@ struct CompactServerCard: View, Equatable {
     static func == (lhs: CompactServerCard, rhs: CompactServerCard) -> Bool {
         lhs.host == rhs.host
             && lhs.embedded == rhs.embedded
+            && lhs.small == rhs.small
+            && lhs.wide == rhs.wide
             && lhs.state == rhs.state
             && lhs.deployment == rhs.deployment
     }
@@ -221,6 +251,8 @@ struct CompactServerCard: View, Equatable {
 struct CompactCombinedServerCard: View, Equatable {
     let deployment: Deployment
     let machines: [(host: SSHHostID, state: ServerHostMetricsState)]
+    var small = false
+    var wide = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -242,7 +274,7 @@ struct CompactCombinedServerCard: View, Equatable {
             ForEach(Array(machines.enumerated()), id: \.offset) { index, machine in
                 if index > 0 { Divider() }
                 CompactServerCard(deployment: deployment, host: machine.host,
-                                  state: machine.state, embedded: true)
+                                  state: machine.state, embedded: true, small: small, wide: wide)
             }
         }
         .padding(12)
@@ -253,6 +285,7 @@ struct CompactCombinedServerCard: View, Equatable {
 
     static func == (lhs: CompactCombinedServerCard, rhs: CompactCombinedServerCard) -> Bool {
         lhs.deployment == rhs.deployment
+            && lhs.small == rhs.small && lhs.wide == rhs.wide
             && lhs.machines.count == rhs.machines.count
             && zip(lhs.machines, rhs.machines).allSatisfy { $0.host == $1.host && $0.state == $1.state }
     }
@@ -273,6 +306,7 @@ struct CompactGaugeRow: View {
                 Text(verbatim: percent.map { MetricsFormat.percent($0) } ?? "—")
                     .font(.caption2)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             .lineLimit(1)
             if track {
@@ -299,6 +333,7 @@ struct CompactMinimalRow: View {
                 Text(verbatim: percent.map { MetricsFormat.percent($0) } ?? "—")
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             .lineLimit(1)
             GeometryReader { geo in

@@ -31,10 +31,13 @@ public struct ProxyLinkConfig: Equatable, Sendable {
         public let host: String
         /// gRPC only
         public let serviceName: String
+        /// `none`, or the quantum-safe `mlkem768x25519plus` string the server asks for
+        public let encryption: String
 
         public init(uuid: String, security: String, sni: String, fingerprint: String,
                     publicKey: String, shortID: String, flow: String,
-                    network: String, path: String, host: String, serviceName: String) {
+                    network: String, path: String, host: String, serviceName: String,
+                    encryption: String = "none") {
             self.uuid = uuid
             self.security = security
             self.sni = sni
@@ -46,6 +49,7 @@ public struct ProxyLinkConfig: Equatable, Sendable {
             self.path = path
             self.host = host
             self.serviceName = serviceName
+            self.encryption = encryption
         }
     }
 
@@ -73,6 +77,11 @@ public struct ProxyLinkConfig: Equatable, Sendable {
     /// What the datapath has a branch for
     static let carriedNetworks: Set<String> = ["tcp", "ws", "grpc"]
     static let carriedSecurities: Set<String> = ["none", "tls", "reality"]
+
+    /// No encryption, or the one VLESS encryption the engine carries
+    static func carriedEncryption(_ value: String) -> Bool {
+        value.isEmpty || value == "none" || value.hasPrefix("mlkem768x25519plus.")
+    }
 
     public static func kind(of text: String) -> Kind? {
         Kind.allCases.first { VPNConfigurationHandoff.link(in: text, scheme: $0.scheme) != nil }
@@ -121,6 +130,10 @@ public struct ProxyLinkConfig: Equatable, Sendable {
             guard Self.carriedNetworks.contains(network) else {
                 throw ParseError.unsupportedTransport(network)
             }
+            let encryption = query["encryption"] ?? "none"
+            guard Self.carriedEncryption(encryption) else {
+                throw ParseError.unsupportedTransport("encryption")
+            }
             self.credential = .vless(VLESSParameters(
                 uuid: user,
                 security: security,
@@ -132,7 +145,8 @@ public struct ProxyLinkConfig: Equatable, Sendable {
                 network: network,
                 path: query["path"] ?? "",
                 host: query["host"] ?? "",
-                serviceName: query["serviceName"] ?? ""))
+                serviceName: query["serviceName"] ?? "",
+                encryption: encryption.isEmpty ? "none" : encryption))
         }
     }
 

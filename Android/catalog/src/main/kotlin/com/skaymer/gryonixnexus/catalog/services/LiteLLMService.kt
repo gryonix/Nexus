@@ -34,6 +34,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class LiteLLMService : ManagedService {
     override val id = ServiceID.LITE_LLM
     override val displayName = "LiteLLM"
+    override val adminPath: String? = "/ui"
     override val systemImage = "arrow.triangle.branch"
     override val category = ServiceCategory.AI
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)

@@ -20,7 +20,6 @@ extension View {
     }
     func textSelection(_ selection: TVTextSelection) -> some View { self }
     func listRowSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
-    func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
     func scrollContentBackground(_ visibility: Visibility) -> some View { self }
     func scrollDismissesKeyboard(_ mode: TVKeyboardDismissMode) -> some View { self }
 

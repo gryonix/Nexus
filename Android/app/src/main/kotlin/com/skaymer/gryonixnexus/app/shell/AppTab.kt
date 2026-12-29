@@ -14,11 +14,15 @@ enum class AppTab(val key: String) {
     AI("ai"),
 
     CONFIGURATOR("configurator"),
+    EVENTS("events"),
     SETTINGS("settings");
 
     val canBeHidden: Boolean get() = this != SETTINGS
 
     companion object {
+        /** Sections that start off the bar until switched on */
+        val HIDDEN_UNTIL_CHOSEN: List<AppTab> = listOf(EVENTS)
+
         fun of(key: String): AppTab? = entries.firstOrNull { it.key == key }
     }
 }

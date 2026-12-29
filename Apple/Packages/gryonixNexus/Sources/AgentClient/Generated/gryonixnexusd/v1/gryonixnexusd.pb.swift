@@ -25,6 +25,54 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
+public nonisolated enum Gryonixnexusd_V1_AccessMode: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Home network only; VPN clients are refused at the site too.
+  case homeOnly // = 1
+
+  /// Home network and the VPN; closed from the internet.
+  case homeAndVpn // = 2
+
+  /// Open from the internet; the agent forgets the service.
+  case internet // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .homeOnly
+    case 2: self = .homeAndVpn
+    case 3: self = .internet
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .homeOnly: return 1
+    case .homeAndVpn: return 2
+    case .internet: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Gryonixnexusd_V1_AccessMode] = [
+    .unspecified,
+    .homeOnly,
+    .homeAndVpn,
+    .internet,
+  ]
+
+}
+
 /// What `ControlSecurity` may be asked to do.
 ///
 /// `REMOVE` purges rather than merely stopping: a half-removed CrowdSec is the
@@ -1343,6 +1391,120 @@ public nonisolated enum Gryonixnexusd_V1_InstallPlanItemState: SwiftProtobuf.Enu
 
 }
 
+public nonisolated enum Gryonixnexusd_V1_MailMigrationStep: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Create the domains and mailboxes in the trial engine.
+  case start // = 1
+
+  /// Copy the mail (safe to repeat; only what is missing is copied).
+  case copy // = 2
+
+  /// Copy the last mail, switch the ports and the web address over.
+  case finalize // = 3
+
+  /// Switch back to the old engine.
+  case rollback // = 4
+
+  /// Drop the migration before it was finalized.
+  case abandon // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .start
+    case 2: self = .copy
+    case 3: self = .finalize
+    case 4: self = .rollback
+    case 5: self = .abandon
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .start: return 1
+    case .copy: return 2
+    case .finalize: return 3
+    case .rollback: return 4
+    case .abandon: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Gryonixnexusd_V1_MailMigrationStep] = [
+    .unspecified,
+    .start,
+    .copy,
+    .finalize,
+    .rollback,
+    .abandon,
+  ]
+
+}
+
+public nonisolated enum Gryonixnexusd_V1_MailMigrationStage: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// No migration is recorded.
+  case idle // = 1
+
+  /// Mailboxes exist in the new engine; the mail is not yet verified there.
+  case started // = 2
+
+  /// Every mailbox was copied and its message counts match.
+  case copied // = 3
+
+  /// The new engine serves mail; the old one is stopped but not removed.
+  case finalized // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .idle
+    case 2: self = .started
+    case 3: self = .copied
+    case 4: self = .finalized
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .idle: return 1
+    case .started: return 2
+    case .copied: return 3
+    case .finalized: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Gryonixnexusd_V1_MailMigrationStage] = [
+    .unspecified,
+    .idle,
+    .started,
+    .copied,
+    .finalized,
+  ]
+
+}
+
 public nonisolated struct Gryonixnexusd_V1_RemoveAgentRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1451,6 +1613,76 @@ public nonisolated struct Gryonixnexusd_V1_AgentUpdateEvent: Sendable {
   public var reason: String = String()
 
   public var jobID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetAccessRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The catalog id of the service.
+  public var service: String = String()
+
+  public var mode: Gryonixnexusd_V1_AccessMode = .unspecified
+
+  /// Public names of the service's web sites.
+  public var hosts: [String] = []
+
+  /// Ports the service publishes on the host.
+  public var ports: [Gryonixnexusd_V1_HomeOnlyPort] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetAccessRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ServiceAccess: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var service: String = String()
+
+  public var mode: Gryonixnexusd_V1_AccessMode = .unspecified
+
+  public var hosts: [String] = []
+
+  public var ports: [Gryonixnexusd_V1_HomeOnlyPort] = []
+
+  /// False when the live settings no longer match the mode.
+  public var inSync: Bool = false
+
+  /// Stable ids of what differs: "guard", "vpn_rule", "ports", "local_name".
+  public var problems: [String] = []
+
+  /// The .local name each site answers at, for the sites that have one.
+  public var localNames: [Gryonixnexusd_V1_LocalAlias] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_AccessState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var services: [Gryonixnexusd_V1_ServiceAccess] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1601,6 +1833,29 @@ public nonisolated struct Gryonixnexusd_V1_ServiceNameSet: Sendable {
   public init() {}
 }
 
+public nonisolated struct Gryonixnexusd_V1_GetAppSettingsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_AppSettingValues: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Setting key to value; secrets are never stored or returned.
+  public var values: Dictionary<String,String> = [:]
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Gryonixnexusd_V1_OdioCallRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1722,6 +1977,150 @@ public nonisolated struct Gryonixnexusd_V1_GetLocalRootCARequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetSharedCARequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetSharedCARequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// PEM of the shared root; empty returns to Caddy's own authority.
+  public var rootPem: String = String()
+
+  /// PEM of this server's intermediate, signed by the root.
+  public var intermediatePem: String = String()
+
+  /// PEM of the intermediate's private key.
+  public var intermediateKeyPem: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SharedCAState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// PEM of the shared root; empty while Caddy uses its own.
+  public var rootPem: String = String()
+
+  /// PEM of this server's intermediate.
+  public var intermediatePem: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SignProfileRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The unsigned profile, as XML property list bytes.
+  public var profile: Data = Data()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetPostQuantumRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetPostQuantumRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "https" or "openvpn".
+  public var channel: String = String()
+
+  public var on: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_PostQuantumState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Caddy offers X25519MLKEM768 to browsers and apps.
+  public var https: Bool = false
+
+  /// OpenVPN offers X25519MLKEM768 on its control channel.
+  public var openvpn: Bool = false
+
+  /// OpenVPN runs here, so its switch means something.
+  public var openvpnInstalled: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SignProfileResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The signed profile; empty when no public certificate is here.
+  public var signed: Data = Data()
+
+  /// The name the signing certificate was issued to.
+  public var signer: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetDohAddressRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Service id: "pihole" or "adguard-home".
+  public var service: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetDohAddressResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// https://host/dns-query/secret; empty while DNS-over-HTTPS is off.
+  public var url: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2137,6 +2536,93 @@ public nonisolated struct Gryonixnexusd_V1_SecurityOperationEvent: Sendable {
   public init() {}
 
   fileprivate var _status: Gryonixnexusd_V1_SecurityStatus? = nil
+}
+
+public nonisolated struct Gryonixnexusd_V1_PublishServiceRecordsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The domains the server answers on; each name goes to the longest match.
+  public var zones: [String] = []
+
+  public var names: [String] = []
+
+  /// The IPv4 address the names point at.
+  public var address: String = String()
+
+  /// A Cloudflare token to keep on the host. Empty uses the one it holds.
+  public var token: String = String()
+
+  /// Remove the records that point at `address` instead of adding them.
+  public var remove: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_PublishServiceRecordsResult: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// False: the host holds no token, nothing was touched.
+  public var hasToken_p: Bool = false
+
+  public var zones: [Gryonixnexusd_V1_ZoneRecordsOutcome] = []
+
+  /// Names already pointing somewhere else, left alone.
+  public var elsewhere: [String] = []
+
+  /// Whether a local resolver's cache was cleared.
+  public var cacheCleared: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ZoneRecordsOutcome: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var zone: String = String()
+
+  /// Records created, updated or removed.
+  public var changed: UInt32 = 0
+
+  public var failed: UInt32 = 0
+
+  /// Why the zone could not be used at all; empty when it could.
+  public var error: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ClearResolverCacheRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ClearResolverCacheResult: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var cleared: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Gryonixnexusd_V1_SetDynamicDNSRequest: Sendable {
@@ -5486,12 +5972,15 @@ public nonisolated struct Gryonixnexusd_V1_RestoreEvent: Sendable {
   fileprivate var _status: Gryonixnexusd_V1_ServiceStatusResponse? = nil
 }
 
-public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
+public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var serviceID: String = String()
+  public var serviceID: String {
+    get {_storage._serviceID}
+    set {_uniqueStorage()._serviceID = newValue}
+  }
 
   /// Deployment-level context every service's declarative half reads (mirrors
   /// install::context::Input field for field). The agent holds no notion of
@@ -5499,13 +5988,25 @@ public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
   /// paired devices, not a Deployment record — so the one party that HAS a
   /// Deployment sends these on every call rather than the agent guessing, or
   /// caching a copy that could go stale between calls.
-  public var domain: String = String()
+  public var domain: String {
+    get {_storage._domain}
+    set {_uniqueStorage()._domain = newValue}
+  }
 
-  public var additionalDomains: [String] = []
+  public var additionalDomains: [String] {
+    get {_storage._additionalDomains}
+    set {_uniqueStorage()._additionalDomains = newValue}
+  }
 
-  public var localOnly: Bool = false
+  public var localOnly: Bool {
+    get {_storage._localOnly}
+    set {_uniqueStorage()._localOnly = newValue}
+  }
 
-  public var adminUsername: String = String()
+  public var adminUsername: String {
+    get {_storage._adminUsername}
+    set {_uniqueStorage()._adminUsername = newValue}
+  }
 
   /// BCP-47-ish code the app's own AppLanguage already uses ("en", "ru", …).
   /// An unrecognized or empty code falls back to English rather than being
@@ -5513,14 +6014,20 @@ public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
   /// this path branches its BEHAVIOUR on language today (see
   /// InstallServiceEvent.text's own doc for why event text is not localized
   /// at all yet).
-  public var language: String = String()
+  public var language: String {
+    get {_storage._language}
+    set {_uniqueStorage()._language = newValue}
+  }
 
   /// Per-service knobs, so this message does not grow a new field for every
   /// future service's settings. AdGuard Home reads "adguard_path" (default
   /// "/opt/adguardhome") and "adguard_hostname" (default "dns.<domain>") —
   /// absent or empty means "use the service's own default", the same rule
   /// `install::context::Input`'s own doc states for adguard_hostname.
-  public var settings: Dictionary<String,String> = [:]
+  public var settings: Dictionary<String,String> {
+    get {_storage._settings}
+    set {_uniqueStorage()._settings = newValue}
+  }
 
   /// Which half of the deployment this host is. The agent cannot work this out
   /// for itself and must not try: the two service-carrying roles differ in what
@@ -5531,7 +6038,10 @@ public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
   /// was considered and rejected: a leftover or unrelated tunnel would make a
   /// plain single host claim to be scenario B and put someone else's tunnel in
   /// its cleanup list.
-  public var hostRole: Gryonixnexusd_V1_HostRole = .unspecified
+  public var hostRole: Gryonixnexusd_V1_HostRole {
+    get {_storage._hostRole}
+    set {_uniqueStorage()._hostRole = newValue}
+  }
 
   /// What the install report needs and nothing else can supply, because none of
   /// it is visible from the host: the address a PTR record must resolve to and
@@ -5539,17 +6049,35 @@ public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
   /// endpoint the home half dials, plus the relay's own port, DNAT'd ports and
   /// the home tunnel address. All optional: a local-only deployment publishes
   /// no PTR (the report drops the line), and a single host has no tunnel.
-  public var ptrIp: String = String()
+  public var ptrIp: String {
+    get {_storage._ptrIp}
+    set {_uniqueStorage()._ptrIp = newValue}
+  }
 
-  public var ptrHostname: String = String()
+  public var ptrHostname: String {
+    get {_storage._ptrHostname}
+    set {_uniqueStorage()._ptrHostname = newValue}
+  }
 
-  public var tunnelEndpoint: String = String()
+  public var tunnelEndpoint: String {
+    get {_storage._tunnelEndpoint}
+    set {_uniqueStorage()._tunnelEndpoint = newValue}
+  }
 
-  public var relayWgPort: UInt32 = 0
+  public var relayWgPort: UInt32 {
+    get {_storage._relayWgPort}
+    set {_uniqueStorage()._relayWgPort = newValue}
+  }
 
-  public var relayForwardedPorts: [UInt32] = []
+  public var relayForwardedPorts: [UInt32] {
+    get {_storage._relayForwardedPorts}
+    set {_uniqueStorage()._relayForwardedPorts = newValue}
+  }
 
-  public var homeWgAddress: String = String()
+  public var homeWgAddress: String {
+    get {_storage._homeWgAddress}
+    set {_uniqueStorage()._homeWgAddress = newValue}
+  }
 
   /// The UDP half of the same list, kept SEPARATE for the same reason
   /// `MailContext` keeps `forwardedPorts` and `forwardedUDPPorts` apart: the
@@ -5557,7 +6085,18 @@ public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
   /// set, and a single merged list could only produce rules that open a port on
   /// a transport nothing listens on. Empty when the deployment selected no VPN
   /// protocol — every UDP forward this project has comes from one.
-  public var relayForwardedUdpPorts: [UInt32] = []
+  public var relayForwardedUdpPorts: [UInt32] {
+    get {_storage._relayForwardedUdpPorts}
+    set {_uniqueStorage()._relayForwardedUdpPorts = newValue}
+  }
+
+  /// Install the service as a trial next to the one it will replace: no public
+  /// ports, no web address, reachable only from this host. Only a mail engine
+  /// can be installed this way; it is what a mail migration copies into.
+  public var staging: Bool {
+    get {_storage._staging}
+    set {_uniqueStorage()._staging = newValue}
+  }
 
   /// The app's OWN public key, so the uninstall wrapper this call writes can
   /// take it back at erase time.
@@ -5572,11 +6111,16 @@ public nonisolated struct Gryonixnexusd_V1_InstallServiceRequest: Sendable {
   /// happens to be calling — and with several devices paired those differ.
   /// Empty means "no key to take back", which is also what every client that
   /// predates this field says.
-  public var dashboardPublicKey: String = String()
+  public var dashboardPublicKey: String {
+    get {_storage._dashboardPublicKey}
+    set {_uniqueStorage()._dashboardPublicKey = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct Gryonixnexusd_V1_ListMeshUsersRequest: Sendable {
@@ -6541,6 +7085,10 @@ public nonisolated struct Gryonixnexusd_V1_GetDkimRecordsRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  /// Which mail engine to read; empty means the one currently serving mail.
+  /// A migration names the incoming engine to publish its records early.
+  public var serviceID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -7475,6 +8023,12 @@ public nonisolated struct Gryonixnexusd_V1_NotifySettings: @unchecked Sendable {
   public var registered: [Gryonixnexusd_V1_NotifyDevice] {
     get {_storage._registered}
     set {_uniqueStorage()._registered = newValue}
+  }
+
+  /// Hex ChaCha20-Poly1305 key that seals widget summaries for the relay.
+  public var widgetKey: String {
+    get {_storage._widgetKey}
+    set {_uniqueStorage()._widgetKey = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -8523,9 +9077,424 @@ public nonisolated struct Gryonixnexusd_V1_PruneUnusedResult: Sendable {
   public init() {}
 }
 
+public nonisolated struct Gryonixnexusd_V1_RemoveForeignContainerRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var name: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_RemoveForeignContainerResult: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var removed: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ServiceUsersRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ServiceUserTarget: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var userID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_UserCapabilities: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// False when the service has no users of its own.
+  public var supported: Bool = false
+
+  public var canCreate: Bool = false
+
+  public var canDelete: Bool = false
+
+  public var canSetPassword: Bool = false
+
+  public var canSetEnabled: Bool = false
+
+  public var canSetQuota: Bool = false
+
+  /// For example ["admin", "user"]; empty when the service has no roles.
+  public var roles: [String] = []
+
+  public var needsEmail: Bool = false
+
+  public var userIDIsEmail: Bool = false
+
+  /// Key of a hint for the screen, for example "invite_only".
+  public var note: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ServiceUser: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// What the service itself calls the id.
+  public var id: String = String()
+
+  public var login: String = String()
+
+  public var displayName: String = String()
+
+  public var email: String = String()
+
+  /// One of UserCapabilities.roles.
+  public var role: String = String()
+
+  public var enabled: Bool = false
+
+  /// Zero: no quota or not supported.
+  public var quotaBytes: Int64 = 0
+
+  /// Zero: unknown.
+  public var usedBytes: Int64 = 0
+
+  /// The admin the agent itself uses: it is never removed.
+  public var isSelf: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_ServiceUserList: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var users: [Gryonixnexusd_V1_ServiceUser] = []
+
+  /// Stable refusal code; empty when the call went through.
+  public var refusal: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_CreateServiceUserRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var login: String = String()
+
+  public var displayName: String = String()
+
+  public var email: String = String()
+
+  public var password: String = String()
+
+  public var role: String = String()
+
+  public var quotaBytes: Int64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetServiceUserPasswordRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var userID: String = String()
+
+  public var password: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetServiceUserRoleRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var userID: String = String()
+
+  public var role: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetServiceUserEnabledRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var userID: String = String()
+
+  public var enabled: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetServiceUserQuotaRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var userID: String = String()
+
+  public var quotaBytes: Int64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_SetServiceAdminTokenRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var token: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetMailMigrationRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_RunMailMigrationRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var step: Gryonixnexusd_V1_MailMigrationStep = .unspecified
+
+  /// START only: the engines being moved between.
+  public var fromServiceID: String = String()
+
+  public var toServiceID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_MailMigrationMailbox: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var address: String = String()
+
+  /// Messages found in the old engine, and messages now in the new one.
+  public var sourceMessages: UInt64 = 0
+
+  public var copiedMessages: UInt64 = 0
+
+  /// True when the last copy of this mailbox matched without failures.
+  public var verified: Bool = false
+
+  /// What went wrong, empty when nothing did.
+  public var detail: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_MailMigrationState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var stage: Gryonixnexusd_V1_MailMigrationStage = .unspecified
+
+  public var fromServiceID: String = String()
+
+  public var toServiceID: String = String()
+
+  public var mailboxes: [Gryonixnexusd_V1_MailMigrationMailbox] = []
+
+  /// The owner has been shown the new passwords; FINALIZE needs this.
+  public var passwordsSeen: Bool = false
+
+  public var updatedUnix: Int64 = 0
+
+  /// The old engine still holds its data and can be rolled back to.
+  public var canRollBack: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_MailMigrationEvent: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var jobID: String = String()
+
+  public var phase: Gryonixnexusd_V1_ServiceOperationPhase = .unspecified
+
+  public var stream: String = String()
+
+  public var text: String = String()
+
+  /// Progress of the mailbox being copied.
+  public var mailbox: String = String()
+
+  public var done: UInt64 = 0
+
+  public var total: UInt64 = 0
+
+  /// Set on the COMPLETED event.
+  public var state: Gryonixnexusd_V1_MailMigrationState {
+    get {_state ?? Gryonixnexusd_V1_MailMigrationState()}
+    set {_state = newValue}
+  }
+  /// Returns true if `state` has been explicitly set.
+  public var hasState: Bool {self._state != nil}
+  /// Clears the value of `state`. Subsequent reads from it will return its default value.
+  public mutating func clearState() {self._state = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _state: Gryonixnexusd_V1_MailMigrationState? = nil
+}
+
+public nonisolated struct Gryonixnexusd_V1_TakeMailMigrationPasswordsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_MailMigrationPassword: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var address: String = String()
+
+  public var password: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_MailMigrationPasswords: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var passwords: [Gryonixnexusd_V1_MailMigrationPassword] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Gryonixnexusd_V1_GetMailEngineAdminRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// The administrator login of a mail engine's own web admin
+public nonisolated struct Gryonixnexusd_V1_MailEngineAdmin: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var serviceID: String = String()
+
+  public var username: String = String()
+
+  public var password: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "gryonixnexusd.v1"
+
+nonisolated extension Gryonixnexusd_V1_AccessMode: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ACCESS_MODE_UNSPECIFIED\0\u{1}ACCESS_MODE_HOME_ONLY\0\u{1}ACCESS_MODE_HOME_AND_VPN\0\u{1}ACCESS_MODE_INTERNET\0")
+}
 
 nonisolated extension Gryonixnexusd_V1_SecurityAction: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SECURITY_ACTION_UNSPECIFIED\0\u{1}SECURITY_ACTION_START\0\u{1}SECURITY_ACTION_STOP\0\u{1}SECURITY_ACTION_RESTART\0\u{1}SECURITY_ACTION_UPDATE\0\u{1}SECURITY_ACTION_INSTALL\0\u{1}SECURITY_ACTION_REMOVE\0")
@@ -8621,6 +9590,14 @@ nonisolated extension Gryonixnexusd_V1_InstallPlanPurpose: SwiftProtobuf._ProtoN
 
 nonisolated extension Gryonixnexusd_V1_InstallPlanItemState: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0INSTALL_PLAN_ITEM_STATE_UNSPECIFIED\0\u{1}INSTALL_PLAN_ITEM_STATE_PENDING\0\u{1}INSTALL_PLAN_ITEM_STATE_RUNNING\0\u{1}INSTALL_PLAN_ITEM_STATE_DONE\0\u{1}INSTALL_PLAN_ITEM_STATE_FAILED\0\u{1}INSTALL_PLAN_ITEM_STATE_SKIPPED\0")
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationStep: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MAIL_MIGRATION_STEP_UNSPECIFIED\0\u{1}MAIL_MIGRATION_STEP_START\0\u{1}MAIL_MIGRATION_STEP_COPY\0\u{1}MAIL_MIGRATION_STEP_FINALIZE\0\u{1}MAIL_MIGRATION_STEP_ROLLBACK\0\u{1}MAIL_MIGRATION_STEP_ABANDON\0")
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationStage: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MAIL_MIGRATION_STAGE_UNSPECIFIED\0\u{1}MAIL_MIGRATION_STAGE_IDLE\0\u{1}MAIL_MIGRATION_STAGE_STARTED\0\u{1}MAIL_MIGRATION_STAGE_COPIED\0\u{1}MAIL_MIGRATION_STAGE_FINALIZED\0")
 }
 
 nonisolated extension Gryonixnexusd_V1_RemoveAgentRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -8845,6 +9822,160 @@ nonisolated extension Gryonixnexusd_V1_AgentUpdateEvent: SwiftProtobuf.Message, 
     if lhs.text != rhs.text {return false}
     if lhs.reason != rhs.reason {return false}
     if lhs.jobID != rhs.jobID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetAccessRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetAccessRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}service\0\u{1}mode\0\u{1}hosts\0\u{1}ports\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.service) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.mode) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.hosts) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.ports) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.service.isEmpty {
+      try visitor.visitSingularStringField(value: self.service, fieldNumber: 1)
+    }
+    if self.mode != .unspecified {
+      try visitor.visitSingularEnumField(value: self.mode, fieldNumber: 2)
+    }
+    if !self.hosts.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.hosts, fieldNumber: 3)
+    }
+    if !self.ports.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.ports, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetAccessRequest, rhs: Gryonixnexusd_V1_SetAccessRequest) -> Bool {
+    if lhs.service != rhs.service {return false}
+    if lhs.mode != rhs.mode {return false}
+    if lhs.hosts != rhs.hosts {return false}
+    if lhs.ports != rhs.ports {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetAccessRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetAccessRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetAccessRequest, rhs: Gryonixnexusd_V1_GetAccessRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ServiceAccess: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ServiceAccess"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}service\0\u{1}mode\0\u{1}hosts\0\u{1}ports\0\u{3}in_sync\0\u{1}problems\0\u{3}local_names\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.service) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.mode) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.hosts) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.ports) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.inSync) }()
+      case 6: try { try decoder.decodeRepeatedStringField(value: &self.problems) }()
+      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.localNames) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.service.isEmpty {
+      try visitor.visitSingularStringField(value: self.service, fieldNumber: 1)
+    }
+    if self.mode != .unspecified {
+      try visitor.visitSingularEnumField(value: self.mode, fieldNumber: 2)
+    }
+    if !self.hosts.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.hosts, fieldNumber: 3)
+    }
+    if !self.ports.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.ports, fieldNumber: 4)
+    }
+    if self.inSync != false {
+      try visitor.visitSingularBoolField(value: self.inSync, fieldNumber: 5)
+    }
+    if !self.problems.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.problems, fieldNumber: 6)
+    }
+    if !self.localNames.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.localNames, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ServiceAccess, rhs: Gryonixnexusd_V1_ServiceAccess) -> Bool {
+    if lhs.service != rhs.service {return false}
+    if lhs.mode != rhs.mode {return false}
+    if lhs.hosts != rhs.hosts {return false}
+    if lhs.ports != rhs.ports {return false}
+    if lhs.inSync != rhs.inSync {return false}
+    if lhs.problems != rhs.problems {return false}
+    if lhs.localNames != rhs.localNames {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_AccessState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AccessState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}services\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.services) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.services.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.services, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_AccessState, rhs: Gryonixnexusd_V1_AccessState) -> Bool {
+    if lhs.services != rhs.services {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -9172,6 +10303,55 @@ nonisolated extension Gryonixnexusd_V1_ServiceNameSet: SwiftProtobuf.Message, Sw
   }
 }
 
+nonisolated extension Gryonixnexusd_V1_GetAppSettingsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetAppSettingsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetAppSettingsRequest, rhs: Gryonixnexusd_V1_GetAppSettingsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_AppSettingValues: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AppSettingValues"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}values\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &self.values) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.values.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: self.values, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_AppSettingValues, rhs: Gryonixnexusd_V1_AppSettingValues) -> Bool {
+    if lhs.values != rhs.values {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Gryonixnexusd_V1_OdioCallRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".OdioCallRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}method\0\u{1}path\0\u{1}body\0")
@@ -9450,6 +10630,319 @@ nonisolated extension Gryonixnexusd_V1_GetLocalRootCARequest: SwiftProtobuf.Mess
   }
 
   public static func ==(lhs: Gryonixnexusd_V1_GetLocalRootCARequest, rhs: Gryonixnexusd_V1_GetLocalRootCARequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetSharedCARequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetSharedCARequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetSharedCARequest, rhs: Gryonixnexusd_V1_GetSharedCARequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetSharedCARequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetSharedCARequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}root_pem\0\u{3}intermediate_pem\0\u{3}intermediate_key_pem\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.rootPem) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.intermediatePem) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.intermediateKeyPem) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.rootPem.isEmpty {
+      try visitor.visitSingularStringField(value: self.rootPem, fieldNumber: 1)
+    }
+    if !self.intermediatePem.isEmpty {
+      try visitor.visitSingularStringField(value: self.intermediatePem, fieldNumber: 2)
+    }
+    if !self.intermediateKeyPem.isEmpty {
+      try visitor.visitSingularStringField(value: self.intermediateKeyPem, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetSharedCARequest, rhs: Gryonixnexusd_V1_SetSharedCARequest) -> Bool {
+    if lhs.rootPem != rhs.rootPem {return false}
+    if lhs.intermediatePem != rhs.intermediatePem {return false}
+    if lhs.intermediateKeyPem != rhs.intermediateKeyPem {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SharedCAState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SharedCAState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}root_pem\0\u{3}intermediate_pem\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.rootPem) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.intermediatePem) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.rootPem.isEmpty {
+      try visitor.visitSingularStringField(value: self.rootPem, fieldNumber: 1)
+    }
+    if !self.intermediatePem.isEmpty {
+      try visitor.visitSingularStringField(value: self.intermediatePem, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SharedCAState, rhs: Gryonixnexusd_V1_SharedCAState) -> Bool {
+    if lhs.rootPem != rhs.rootPem {return false}
+    if lhs.intermediatePem != rhs.intermediatePem {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SignProfileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SignProfileRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBytesField(value: &self.profile) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.profile.isEmpty {
+      try visitor.visitSingularBytesField(value: self.profile, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SignProfileRequest, rhs: Gryonixnexusd_V1_SignProfileRequest) -> Bool {
+    if lhs.profile != rhs.profile {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetPostQuantumRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetPostQuantumRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetPostQuantumRequest, rhs: Gryonixnexusd_V1_GetPostQuantumRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetPostQuantumRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetPostQuantumRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}channel\0\u{1}on\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.channel) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.on) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.channel.isEmpty {
+      try visitor.visitSingularStringField(value: self.channel, fieldNumber: 1)
+    }
+    if self.on != false {
+      try visitor.visitSingularBoolField(value: self.on, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetPostQuantumRequest, rhs: Gryonixnexusd_V1_SetPostQuantumRequest) -> Bool {
+    if lhs.channel != rhs.channel {return false}
+    if lhs.on != rhs.on {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_PostQuantumState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PostQuantumState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}https\0\u{1}openvpn\0\u{3}openvpn_installed\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.https) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.openvpn) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.openvpnInstalled) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.https != false {
+      try visitor.visitSingularBoolField(value: self.https, fieldNumber: 1)
+    }
+    if self.openvpn != false {
+      try visitor.visitSingularBoolField(value: self.openvpn, fieldNumber: 2)
+    }
+    if self.openvpnInstalled != false {
+      try visitor.visitSingularBoolField(value: self.openvpnInstalled, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_PostQuantumState, rhs: Gryonixnexusd_V1_PostQuantumState) -> Bool {
+    if lhs.https != rhs.https {return false}
+    if lhs.openvpn != rhs.openvpn {return false}
+    if lhs.openvpnInstalled != rhs.openvpnInstalled {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SignProfileResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SignProfileResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}signed\0\u{1}signer\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBytesField(value: &self.signed) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.signer) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.signed.isEmpty {
+      try visitor.visitSingularBytesField(value: self.signed, fieldNumber: 1)
+    }
+    if !self.signer.isEmpty {
+      try visitor.visitSingularStringField(value: self.signer, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SignProfileResponse, rhs: Gryonixnexusd_V1_SignProfileResponse) -> Bool {
+    if lhs.signed != rhs.signed {return false}
+    if lhs.signer != rhs.signer {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetDohAddressRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetDohAddressRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}service\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.service) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.service.isEmpty {
+      try visitor.visitSingularStringField(value: self.service, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetDohAddressRequest, rhs: Gryonixnexusd_V1_GetDohAddressRequest) -> Bool {
+    if lhs.service != rhs.service {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetDohAddressResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetDohAddressResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}url\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.url) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.url.isEmpty {
+      try visitor.visitSingularStringField(value: self.url, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetDohAddressResponse, rhs: Gryonixnexusd_V1_GetDohAddressResponse) -> Bool {
+    if lhs.url != rhs.url {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -10205,6 +11698,195 @@ nonisolated extension Gryonixnexusd_V1_SecurityOperationEvent: SwiftProtobuf.Mes
     if lhs.stream != rhs.stream {return false}
     if lhs._status != rhs._status {return false}
     if lhs.jobID != rhs.jobID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_PublishServiceRecordsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PublishServiceRecordsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}zones\0\u{1}names\0\u{1}address\0\u{1}token\0\u{1}remove\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.zones) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.names) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.address) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.token) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.remove) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.zones.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.zones, fieldNumber: 1)
+    }
+    if !self.names.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.names, fieldNumber: 2)
+    }
+    if !self.address.isEmpty {
+      try visitor.visitSingularStringField(value: self.address, fieldNumber: 3)
+    }
+    if !self.token.isEmpty {
+      try visitor.visitSingularStringField(value: self.token, fieldNumber: 4)
+    }
+    if self.remove != false {
+      try visitor.visitSingularBoolField(value: self.remove, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_PublishServiceRecordsRequest, rhs: Gryonixnexusd_V1_PublishServiceRecordsRequest) -> Bool {
+    if lhs.zones != rhs.zones {return false}
+    if lhs.names != rhs.names {return false}
+    if lhs.address != rhs.address {return false}
+    if lhs.token != rhs.token {return false}
+    if lhs.remove != rhs.remove {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_PublishServiceRecordsResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PublishServiceRecordsResult"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}has_token\0\u{1}zones\0\u{1}elsewhere\0\u{3}cache_cleared\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.hasToken_p) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.zones) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.elsewhere) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.cacheCleared) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.hasToken_p != false {
+      try visitor.visitSingularBoolField(value: self.hasToken_p, fieldNumber: 1)
+    }
+    if !self.zones.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.zones, fieldNumber: 2)
+    }
+    if !self.elsewhere.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.elsewhere, fieldNumber: 3)
+    }
+    if self.cacheCleared != false {
+      try visitor.visitSingularBoolField(value: self.cacheCleared, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_PublishServiceRecordsResult, rhs: Gryonixnexusd_V1_PublishServiceRecordsResult) -> Bool {
+    if lhs.hasToken_p != rhs.hasToken_p {return false}
+    if lhs.zones != rhs.zones {return false}
+    if lhs.elsewhere != rhs.elsewhere {return false}
+    if lhs.cacheCleared != rhs.cacheCleared {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ZoneRecordsOutcome: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ZoneRecordsOutcome"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}zone\0\u{1}changed\0\u{1}failed\0\u{1}error\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.zone) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.changed) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.failed) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.zone.isEmpty {
+      try visitor.visitSingularStringField(value: self.zone, fieldNumber: 1)
+    }
+    if self.changed != 0 {
+      try visitor.visitSingularUInt32Field(value: self.changed, fieldNumber: 2)
+    }
+    if self.failed != 0 {
+      try visitor.visitSingularUInt32Field(value: self.failed, fieldNumber: 3)
+    }
+    if !self.error.isEmpty {
+      try visitor.visitSingularStringField(value: self.error, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ZoneRecordsOutcome, rhs: Gryonixnexusd_V1_ZoneRecordsOutcome) -> Bool {
+    if lhs.zone != rhs.zone {return false}
+    if lhs.changed != rhs.changed {return false}
+    if lhs.failed != rhs.failed {return false}
+    if lhs.error != rhs.error {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ClearResolverCacheRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ClearResolverCacheRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ClearResolverCacheRequest, rhs: Gryonixnexusd_V1_ClearResolverCacheRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ClearResolverCacheResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ClearResolverCacheResult"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}cleared\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.cleared) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.cleared != false {
+      try visitor.visitSingularBoolField(value: self.cleared, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ClearResolverCacheResult, rhs: Gryonixnexusd_V1_ClearResolverCacheResult) -> Bool {
+    if lhs.cleared != rhs.cleared {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -16288,104 +17970,177 @@ nonisolated extension Gryonixnexusd_V1_RestoreEvent: SwiftProtobuf.Message, Swif
 
 nonisolated extension Gryonixnexusd_V1_InstallServiceRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".InstallServiceRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{1}domain\0\u{3}additional_domains\0\u{3}local_only\0\u{3}admin_username\0\u{1}language\0\u{1}settings\0\u{3}host_role\0\u{3}ptr_ip\0\u{3}ptr_hostname\0\u{3}tunnel_endpoint\0\u{3}relay_wg_port\0\u{3}relay_forwarded_ports\0\u{3}home_wg_address\0\u{3}dashboard_public_key\0\u{3}relay_forwarded_udp_ports\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{1}domain\0\u{3}additional_domains\0\u{3}local_only\0\u{3}admin_username\0\u{1}language\0\u{1}settings\0\u{3}host_role\0\u{3}ptr_ip\0\u{3}ptr_hostname\0\u{3}tunnel_endpoint\0\u{3}relay_wg_port\0\u{3}relay_forwarded_ports\0\u{3}home_wg_address\0\u{3}dashboard_public_key\0\u{3}relay_forwarded_udp_ports\0\u{1}staging\0")
+
+  fileprivate class _StorageClass {
+    var _serviceID: String = String()
+    var _domain: String = String()
+    var _additionalDomains: [String] = []
+    var _localOnly: Bool = false
+    var _adminUsername: String = String()
+    var _language: String = String()
+    var _settings: Dictionary<String,String> = [:]
+    var _hostRole: Gryonixnexusd_V1_HostRole = .unspecified
+    var _ptrIp: String = String()
+    var _ptrHostname: String = String()
+    var _tunnelEndpoint: String = String()
+    var _relayWgPort: UInt32 = 0
+    var _relayForwardedPorts: [UInt32] = []
+    var _homeWgAddress: String = String()
+    var _relayForwardedUdpPorts: [UInt32] = []
+    var _staging: Bool = false
+    var _dashboardPublicKey: String = String()
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _serviceID = source._serviceID
+      _domain = source._domain
+      _additionalDomains = source._additionalDomains
+      _localOnly = source._localOnly
+      _adminUsername = source._adminUsername
+      _language = source._language
+      _settings = source._settings
+      _hostRole = source._hostRole
+      _ptrIp = source._ptrIp
+      _ptrHostname = source._ptrHostname
+      _tunnelEndpoint = source._tunnelEndpoint
+      _relayWgPort = source._relayWgPort
+      _relayForwardedPorts = source._relayForwardedPorts
+      _homeWgAddress = source._homeWgAddress
+      _relayForwardedUdpPorts = source._relayForwardedUdpPorts
+      _staging = source._staging
+      _dashboardPublicKey = source._dashboardPublicKey
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.domain) }()
-      case 3: try { try decoder.decodeRepeatedStringField(value: &self.additionalDomains) }()
-      case 4: try { try decoder.decodeSingularBoolField(value: &self.localOnly) }()
-      case 5: try { try decoder.decodeSingularStringField(value: &self.adminUsername) }()
-      case 6: try { try decoder.decodeSingularStringField(value: &self.language) }()
-      case 7: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &self.settings) }()
-      case 8: try { try decoder.decodeSingularEnumField(value: &self.hostRole) }()
-      case 9: try { try decoder.decodeSingularStringField(value: &self.ptrIp) }()
-      case 10: try { try decoder.decodeSingularStringField(value: &self.ptrHostname) }()
-      case 11: try { try decoder.decodeSingularStringField(value: &self.tunnelEndpoint) }()
-      case 12: try { try decoder.decodeSingularUInt32Field(value: &self.relayWgPort) }()
-      case 13: try { try decoder.decodeRepeatedUInt32Field(value: &self.relayForwardedPorts) }()
-      case 14: try { try decoder.decodeSingularStringField(value: &self.homeWgAddress) }()
-      case 15: try { try decoder.decodeSingularStringField(value: &self.dashboardPublicKey) }()
-      case 16: try { try decoder.decodeRepeatedUInt32Field(value: &self.relayForwardedUdpPorts) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._serviceID) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._domain) }()
+        case 3: try { try decoder.decodeRepeatedStringField(value: &_storage._additionalDomains) }()
+        case 4: try { try decoder.decodeSingularBoolField(value: &_storage._localOnly) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._adminUsername) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._language) }()
+        case 7: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &_storage._settings) }()
+        case 8: try { try decoder.decodeSingularEnumField(value: &_storage._hostRole) }()
+        case 9: try { try decoder.decodeSingularStringField(value: &_storage._ptrIp) }()
+        case 10: try { try decoder.decodeSingularStringField(value: &_storage._ptrHostname) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._tunnelEndpoint) }()
+        case 12: try { try decoder.decodeSingularUInt32Field(value: &_storage._relayWgPort) }()
+        case 13: try { try decoder.decodeRepeatedUInt32Field(value: &_storage._relayForwardedPorts) }()
+        case 14: try { try decoder.decodeSingularStringField(value: &_storage._homeWgAddress) }()
+        case 15: try { try decoder.decodeSingularStringField(value: &_storage._dashboardPublicKey) }()
+        case 16: try { try decoder.decodeRepeatedUInt32Field(value: &_storage._relayForwardedUdpPorts) }()
+        case 17: try { try decoder.decodeSingularBoolField(value: &_storage._staging) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.serviceID.isEmpty {
-      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
-    }
-    if !self.domain.isEmpty {
-      try visitor.visitSingularStringField(value: self.domain, fieldNumber: 2)
-    }
-    if !self.additionalDomains.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.additionalDomains, fieldNumber: 3)
-    }
-    if self.localOnly != false {
-      try visitor.visitSingularBoolField(value: self.localOnly, fieldNumber: 4)
-    }
-    if !self.adminUsername.isEmpty {
-      try visitor.visitSingularStringField(value: self.adminUsername, fieldNumber: 5)
-    }
-    if !self.language.isEmpty {
-      try visitor.visitSingularStringField(value: self.language, fieldNumber: 6)
-    }
-    if !self.settings.isEmpty {
-      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: self.settings, fieldNumber: 7)
-    }
-    if self.hostRole != .unspecified {
-      try visitor.visitSingularEnumField(value: self.hostRole, fieldNumber: 8)
-    }
-    if !self.ptrIp.isEmpty {
-      try visitor.visitSingularStringField(value: self.ptrIp, fieldNumber: 9)
-    }
-    if !self.ptrHostname.isEmpty {
-      try visitor.visitSingularStringField(value: self.ptrHostname, fieldNumber: 10)
-    }
-    if !self.tunnelEndpoint.isEmpty {
-      try visitor.visitSingularStringField(value: self.tunnelEndpoint, fieldNumber: 11)
-    }
-    if self.relayWgPort != 0 {
-      try visitor.visitSingularUInt32Field(value: self.relayWgPort, fieldNumber: 12)
-    }
-    if !self.relayForwardedPorts.isEmpty {
-      try visitor.visitPackedUInt32Field(value: self.relayForwardedPorts, fieldNumber: 13)
-    }
-    if !self.homeWgAddress.isEmpty {
-      try visitor.visitSingularStringField(value: self.homeWgAddress, fieldNumber: 14)
-    }
-    if !self.dashboardPublicKey.isEmpty {
-      try visitor.visitSingularStringField(value: self.dashboardPublicKey, fieldNumber: 15)
-    }
-    if !self.relayForwardedUdpPorts.isEmpty {
-      try visitor.visitPackedUInt32Field(value: self.relayForwardedUdpPorts, fieldNumber: 16)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      if !_storage._serviceID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._serviceID, fieldNumber: 1)
+      }
+      if !_storage._domain.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._domain, fieldNumber: 2)
+      }
+      if !_storage._additionalDomains.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._additionalDomains, fieldNumber: 3)
+      }
+      if _storage._localOnly != false {
+        try visitor.visitSingularBoolField(value: _storage._localOnly, fieldNumber: 4)
+      }
+      if !_storage._adminUsername.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._adminUsername, fieldNumber: 5)
+      }
+      if !_storage._language.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._language, fieldNumber: 6)
+      }
+      if !_storage._settings.isEmpty {
+        try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: _storage._settings, fieldNumber: 7)
+      }
+      if _storage._hostRole != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._hostRole, fieldNumber: 8)
+      }
+      if !_storage._ptrIp.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._ptrIp, fieldNumber: 9)
+      }
+      if !_storage._ptrHostname.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._ptrHostname, fieldNumber: 10)
+      }
+      if !_storage._tunnelEndpoint.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._tunnelEndpoint, fieldNumber: 11)
+      }
+      if _storage._relayWgPort != 0 {
+        try visitor.visitSingularUInt32Field(value: _storage._relayWgPort, fieldNumber: 12)
+      }
+      if !_storage._relayForwardedPorts.isEmpty {
+        try visitor.visitPackedUInt32Field(value: _storage._relayForwardedPorts, fieldNumber: 13)
+      }
+      if !_storage._homeWgAddress.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._homeWgAddress, fieldNumber: 14)
+      }
+      if !_storage._dashboardPublicKey.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._dashboardPublicKey, fieldNumber: 15)
+      }
+      if !_storage._relayForwardedUdpPorts.isEmpty {
+        try visitor.visitPackedUInt32Field(value: _storage._relayForwardedUdpPorts, fieldNumber: 16)
+      }
+      if _storage._staging != false {
+        try visitor.visitSingularBoolField(value: _storage._staging, fieldNumber: 17)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Gryonixnexusd_V1_InstallServiceRequest, rhs: Gryonixnexusd_V1_InstallServiceRequest) -> Bool {
-    if lhs.serviceID != rhs.serviceID {return false}
-    if lhs.domain != rhs.domain {return false}
-    if lhs.additionalDomains != rhs.additionalDomains {return false}
-    if lhs.localOnly != rhs.localOnly {return false}
-    if lhs.adminUsername != rhs.adminUsername {return false}
-    if lhs.language != rhs.language {return false}
-    if lhs.settings != rhs.settings {return false}
-    if lhs.hostRole != rhs.hostRole {return false}
-    if lhs.ptrIp != rhs.ptrIp {return false}
-    if lhs.ptrHostname != rhs.ptrHostname {return false}
-    if lhs.tunnelEndpoint != rhs.tunnelEndpoint {return false}
-    if lhs.relayWgPort != rhs.relayWgPort {return false}
-    if lhs.relayForwardedPorts != rhs.relayForwardedPorts {return false}
-    if lhs.homeWgAddress != rhs.homeWgAddress {return false}
-    if lhs.relayForwardedUdpPorts != rhs.relayForwardedUdpPorts {return false}
-    if lhs.dashboardPublicKey != rhs.dashboardPublicKey {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._serviceID != rhs_storage._serviceID {return false}
+        if _storage._domain != rhs_storage._domain {return false}
+        if _storage._additionalDomains != rhs_storage._additionalDomains {return false}
+        if _storage._localOnly != rhs_storage._localOnly {return false}
+        if _storage._adminUsername != rhs_storage._adminUsername {return false}
+        if _storage._language != rhs_storage._language {return false}
+        if _storage._settings != rhs_storage._settings {return false}
+        if _storage._hostRole != rhs_storage._hostRole {return false}
+        if _storage._ptrIp != rhs_storage._ptrIp {return false}
+        if _storage._ptrHostname != rhs_storage._ptrHostname {return false}
+        if _storage._tunnelEndpoint != rhs_storage._tunnelEndpoint {return false}
+        if _storage._relayWgPort != rhs_storage._relayWgPort {return false}
+        if _storage._relayForwardedPorts != rhs_storage._relayForwardedPorts {return false}
+        if _storage._homeWgAddress != rhs_storage._homeWgAddress {return false}
+        if _storage._relayForwardedUdpPorts != rhs_storage._relayForwardedUdpPorts {return false}
+        if _storage._staging != rhs_storage._staging {return false}
+        if _storage._dashboardPublicKey != rhs_storage._dashboardPublicKey {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -18281,18 +20036,29 @@ nonisolated extension Gryonixnexusd_V1_SetMailboxPasswordRequest: SwiftProtobuf.
 
 nonisolated extension Gryonixnexusd_V1_GetDkimRecordsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetDkimRecordsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Gryonixnexusd_V1_GetDkimRecordsRequest, rhs: Gryonixnexusd_V1_GetDkimRecordsRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -19929,7 +21695,7 @@ nonisolated extension Gryonixnexusd_V1_NotifyChecks: SwiftProtobuf.Message, Swif
 
 nonisolated extension Gryonixnexusd_V1_NotifySettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".NotifySettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}channel\0\u{3}relay_url\0\u{3}ntfy_url\0\u{3}ntfy_topic\0\u{1}checks\0\u{3}server_id\0\u{1}devices\0\u{3}last_error\0\u{3}last_check_at\0\u{3}active_problems\0\u{1}language\0\u{3}relay_maintenance\0\u{3}custom_checks\0\u{3}quiet_keys\0\u{1}registered\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}channel\0\u{3}relay_url\0\u{3}ntfy_url\0\u{3}ntfy_topic\0\u{1}checks\0\u{3}server_id\0\u{1}devices\0\u{3}last_error\0\u{3}last_check_at\0\u{3}active_problems\0\u{1}language\0\u{3}relay_maintenance\0\u{3}custom_checks\0\u{3}quiet_keys\0\u{1}registered\0\u{3}widget_key\0")
 
   fileprivate class _StorageClass {
     var _channel: Gryonixnexusd_V1_NotifyChannel = .unspecified
@@ -19947,6 +21713,7 @@ nonisolated extension Gryonixnexusd_V1_NotifySettings: SwiftProtobuf.Message, Sw
     var _customChecks: Bool = false
     var _quietKeys: [String] = []
     var _registered: [Gryonixnexusd_V1_NotifyDevice] = []
+    var _widgetKey: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -19972,6 +21739,7 @@ nonisolated extension Gryonixnexusd_V1_NotifySettings: SwiftProtobuf.Message, Sw
       _customChecks = source._customChecks
       _quietKeys = source._quietKeys
       _registered = source._registered
+      _widgetKey = source._widgetKey
     }
   }
 
@@ -20005,6 +21773,7 @@ nonisolated extension Gryonixnexusd_V1_NotifySettings: SwiftProtobuf.Message, Sw
         case 13: try { try decoder.decodeSingularBoolField(value: &_storage._customChecks) }()
         case 14: try { try decoder.decodeRepeatedStringField(value: &_storage._quietKeys) }()
         case 15: try { try decoder.decodeRepeatedMessageField(value: &_storage._registered) }()
+        case 16: try { try decoder.decodeSingularStringField(value: &_storage._widgetKey) }()
         default: break
         }
       }
@@ -20062,6 +21831,9 @@ nonisolated extension Gryonixnexusd_V1_NotifySettings: SwiftProtobuf.Message, Sw
       if !_storage._registered.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._registered, fieldNumber: 15)
       }
+      if !_storage._widgetKey.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._widgetKey, fieldNumber: 16)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -20086,6 +21858,7 @@ nonisolated extension Gryonixnexusd_V1_NotifySettings: SwiftProtobuf.Message, Sw
         if _storage._customChecks != rhs_storage._customChecks {return false}
         if _storage._quietKeys != rhs_storage._quietKeys {return false}
         if _storage._registered != rhs_storage._registered {return false}
+        if _storage._widgetKey != rhs_storage._widgetKey {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -22166,6 +23939,958 @@ nonisolated extension Gryonixnexusd_V1_PruneUnusedResult: SwiftProtobuf.Message,
     if lhs.volumesRemoved != rhs.volumesRemoved {return false}
     if lhs.reclaimedBytes != rhs.reclaimedBytes {return false}
     if lhs.failures != rhs.failures {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_RemoveForeignContainerRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RemoveForeignContainerRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_RemoveForeignContainerRequest, rhs: Gryonixnexusd_V1_RemoveForeignContainerRequest) -> Bool {
+    if lhs.name != rhs.name {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_RemoveForeignContainerResult: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RemoveForeignContainerResult"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}removed\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.removed) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.removed.isEmpty {
+      try visitor.visitSingularStringField(value: self.removed, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_RemoveForeignContainerResult, rhs: Gryonixnexusd_V1_RemoveForeignContainerResult) -> Bool {
+    if lhs.removed != rhs.removed {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ServiceUsersRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ServiceUsersRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ServiceUsersRequest, rhs: Gryonixnexusd_V1_ServiceUsersRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ServiceUserTarget: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ServiceUserTarget"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{3}user_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.userID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.userID.isEmpty {
+      try visitor.visitSingularStringField(value: self.userID, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ServiceUserTarget, rhs: Gryonixnexusd_V1_ServiceUserTarget) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.userID != rhs.userID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_UserCapabilities: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".UserCapabilities"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}supported\0\u{3}can_create\0\u{3}can_delete\0\u{3}can_set_password\0\u{3}can_set_enabled\0\u{3}can_set_quota\0\u{1}roles\0\u{3}needs_email\0\u{3}user_id_is_email\0\u{1}note\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.supported) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.canCreate) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.canDelete) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.canSetPassword) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.canSetEnabled) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.canSetQuota) }()
+      case 7: try { try decoder.decodeRepeatedStringField(value: &self.roles) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.needsEmail) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.userIDIsEmail) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.note) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.supported != false {
+      try visitor.visitSingularBoolField(value: self.supported, fieldNumber: 1)
+    }
+    if self.canCreate != false {
+      try visitor.visitSingularBoolField(value: self.canCreate, fieldNumber: 2)
+    }
+    if self.canDelete != false {
+      try visitor.visitSingularBoolField(value: self.canDelete, fieldNumber: 3)
+    }
+    if self.canSetPassword != false {
+      try visitor.visitSingularBoolField(value: self.canSetPassword, fieldNumber: 4)
+    }
+    if self.canSetEnabled != false {
+      try visitor.visitSingularBoolField(value: self.canSetEnabled, fieldNumber: 5)
+    }
+    if self.canSetQuota != false {
+      try visitor.visitSingularBoolField(value: self.canSetQuota, fieldNumber: 6)
+    }
+    if !self.roles.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.roles, fieldNumber: 7)
+    }
+    if self.needsEmail != false {
+      try visitor.visitSingularBoolField(value: self.needsEmail, fieldNumber: 8)
+    }
+    if self.userIDIsEmail != false {
+      try visitor.visitSingularBoolField(value: self.userIDIsEmail, fieldNumber: 9)
+    }
+    if !self.note.isEmpty {
+      try visitor.visitSingularStringField(value: self.note, fieldNumber: 10)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_UserCapabilities, rhs: Gryonixnexusd_V1_UserCapabilities) -> Bool {
+    if lhs.supported != rhs.supported {return false}
+    if lhs.canCreate != rhs.canCreate {return false}
+    if lhs.canDelete != rhs.canDelete {return false}
+    if lhs.canSetPassword != rhs.canSetPassword {return false}
+    if lhs.canSetEnabled != rhs.canSetEnabled {return false}
+    if lhs.canSetQuota != rhs.canSetQuota {return false}
+    if lhs.roles != rhs.roles {return false}
+    if lhs.needsEmail != rhs.needsEmail {return false}
+    if lhs.userIDIsEmail != rhs.userIDIsEmail {return false}
+    if lhs.note != rhs.note {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ServiceUser: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ServiceUser"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}login\0\u{3}display_name\0\u{1}email\0\u{1}role\0\u{1}enabled\0\u{3}quota_bytes\0\u{3}used_bytes\0\u{3}is_self\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.login) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.displayName) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.email) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.role) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
+      case 7: try { try decoder.decodeSingularInt64Field(value: &self.quotaBytes) }()
+      case 8: try { try decoder.decodeSingularInt64Field(value: &self.usedBytes) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.isSelf) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.login.isEmpty {
+      try visitor.visitSingularStringField(value: self.login, fieldNumber: 2)
+    }
+    if !self.displayName.isEmpty {
+      try visitor.visitSingularStringField(value: self.displayName, fieldNumber: 3)
+    }
+    if !self.email.isEmpty {
+      try visitor.visitSingularStringField(value: self.email, fieldNumber: 4)
+    }
+    if !self.role.isEmpty {
+      try visitor.visitSingularStringField(value: self.role, fieldNumber: 5)
+    }
+    if self.enabled != false {
+      try visitor.visitSingularBoolField(value: self.enabled, fieldNumber: 6)
+    }
+    if self.quotaBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.quotaBytes, fieldNumber: 7)
+    }
+    if self.usedBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.usedBytes, fieldNumber: 8)
+    }
+    if self.isSelf != false {
+      try visitor.visitSingularBoolField(value: self.isSelf, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ServiceUser, rhs: Gryonixnexusd_V1_ServiceUser) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.login != rhs.login {return false}
+    if lhs.displayName != rhs.displayName {return false}
+    if lhs.email != rhs.email {return false}
+    if lhs.role != rhs.role {return false}
+    if lhs.enabled != rhs.enabled {return false}
+    if lhs.quotaBytes != rhs.quotaBytes {return false}
+    if lhs.usedBytes != rhs.usedBytes {return false}
+    if lhs.isSelf != rhs.isSelf {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_ServiceUserList: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ServiceUserList"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}users\0\u{1}refusal\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.users) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.refusal) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.users.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.users, fieldNumber: 1)
+    }
+    if !self.refusal.isEmpty {
+      try visitor.visitSingularStringField(value: self.refusal, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_ServiceUserList, rhs: Gryonixnexusd_V1_ServiceUserList) -> Bool {
+    if lhs.users != rhs.users {return false}
+    if lhs.refusal != rhs.refusal {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_CreateServiceUserRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreateServiceUserRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{1}login\0\u{3}display_name\0\u{1}email\0\u{1}password\0\u{1}role\0\u{3}quota_bytes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.login) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.displayName) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.email) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.password) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.role) }()
+      case 7: try { try decoder.decodeSingularInt64Field(value: &self.quotaBytes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.login.isEmpty {
+      try visitor.visitSingularStringField(value: self.login, fieldNumber: 2)
+    }
+    if !self.displayName.isEmpty {
+      try visitor.visitSingularStringField(value: self.displayName, fieldNumber: 3)
+    }
+    if !self.email.isEmpty {
+      try visitor.visitSingularStringField(value: self.email, fieldNumber: 4)
+    }
+    if !self.password.isEmpty {
+      try visitor.visitSingularStringField(value: self.password, fieldNumber: 5)
+    }
+    if !self.role.isEmpty {
+      try visitor.visitSingularStringField(value: self.role, fieldNumber: 6)
+    }
+    if self.quotaBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.quotaBytes, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_CreateServiceUserRequest, rhs: Gryonixnexusd_V1_CreateServiceUserRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.login != rhs.login {return false}
+    if lhs.displayName != rhs.displayName {return false}
+    if lhs.email != rhs.email {return false}
+    if lhs.password != rhs.password {return false}
+    if lhs.role != rhs.role {return false}
+    if lhs.quotaBytes != rhs.quotaBytes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetServiceUserPasswordRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetServiceUserPasswordRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{3}user_id\0\u{1}password\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.userID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.password) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.userID.isEmpty {
+      try visitor.visitSingularStringField(value: self.userID, fieldNumber: 2)
+    }
+    if !self.password.isEmpty {
+      try visitor.visitSingularStringField(value: self.password, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetServiceUserPasswordRequest, rhs: Gryonixnexusd_V1_SetServiceUserPasswordRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.userID != rhs.userID {return false}
+    if lhs.password != rhs.password {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetServiceUserRoleRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetServiceUserRoleRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{3}user_id\0\u{1}role\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.userID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.role) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.userID.isEmpty {
+      try visitor.visitSingularStringField(value: self.userID, fieldNumber: 2)
+    }
+    if !self.role.isEmpty {
+      try visitor.visitSingularStringField(value: self.role, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetServiceUserRoleRequest, rhs: Gryonixnexusd_V1_SetServiceUserRoleRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.userID != rhs.userID {return false}
+    if lhs.role != rhs.role {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetServiceUserEnabledRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetServiceUserEnabledRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{3}user_id\0\u{1}enabled\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.userID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.userID.isEmpty {
+      try visitor.visitSingularStringField(value: self.userID, fieldNumber: 2)
+    }
+    if self.enabled != false {
+      try visitor.visitSingularBoolField(value: self.enabled, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetServiceUserEnabledRequest, rhs: Gryonixnexusd_V1_SetServiceUserEnabledRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.userID != rhs.userID {return false}
+    if lhs.enabled != rhs.enabled {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetServiceUserQuotaRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetServiceUserQuotaRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{3}user_id\0\u{3}quota_bytes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.userID) }()
+      case 3: try { try decoder.decodeSingularInt64Field(value: &self.quotaBytes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.userID.isEmpty {
+      try visitor.visitSingularStringField(value: self.userID, fieldNumber: 2)
+    }
+    if self.quotaBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.quotaBytes, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetServiceUserQuotaRequest, rhs: Gryonixnexusd_V1_SetServiceUserQuotaRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.userID != rhs.userID {return false}
+    if lhs.quotaBytes != rhs.quotaBytes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_SetServiceAdminTokenRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetServiceAdminTokenRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{1}token\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.token) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.token.isEmpty {
+      try visitor.visitSingularStringField(value: self.token, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_SetServiceAdminTokenRequest, rhs: Gryonixnexusd_V1_SetServiceAdminTokenRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.token != rhs.token {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetMailMigrationRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMailMigrationRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetMailMigrationRequest, rhs: Gryonixnexusd_V1_GetMailMigrationRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_RunMailMigrationRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RunMailMigrationRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}step\0\u{3}from_service_id\0\u{3}to_service_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.step) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.fromServiceID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.toServiceID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.step != .unspecified {
+      try visitor.visitSingularEnumField(value: self.step, fieldNumber: 1)
+    }
+    if !self.fromServiceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.fromServiceID, fieldNumber: 2)
+    }
+    if !self.toServiceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.toServiceID, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_RunMailMigrationRequest, rhs: Gryonixnexusd_V1_RunMailMigrationRequest) -> Bool {
+    if lhs.step != rhs.step {return false}
+    if lhs.fromServiceID != rhs.fromServiceID {return false}
+    if lhs.toServiceID != rhs.toServiceID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationMailbox: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MailMigrationMailbox"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}address\0\u{3}source_messages\0\u{3}copied_messages\0\u{1}verified\0\u{1}detail\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.address) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.sourceMessages) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.copiedMessages) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.verified) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.detail) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.address.isEmpty {
+      try visitor.visitSingularStringField(value: self.address, fieldNumber: 1)
+    }
+    if self.sourceMessages != 0 {
+      try visitor.visitSingularUInt64Field(value: self.sourceMessages, fieldNumber: 2)
+    }
+    if self.copiedMessages != 0 {
+      try visitor.visitSingularUInt64Field(value: self.copiedMessages, fieldNumber: 3)
+    }
+    if self.verified != false {
+      try visitor.visitSingularBoolField(value: self.verified, fieldNumber: 4)
+    }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_MailMigrationMailbox, rhs: Gryonixnexusd_V1_MailMigrationMailbox) -> Bool {
+    if lhs.address != rhs.address {return false}
+    if lhs.sourceMessages != rhs.sourceMessages {return false}
+    if lhs.copiedMessages != rhs.copiedMessages {return false}
+    if lhs.verified != rhs.verified {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MailMigrationState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stage\0\u{3}from_service_id\0\u{3}to_service_id\0\u{1}mailboxes\0\u{3}passwords_seen\0\u{3}updated_unix\0\u{3}can_roll_back\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.stage) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.fromServiceID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.toServiceID) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.mailboxes) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.passwordsSeen) }()
+      case 6: try { try decoder.decodeSingularInt64Field(value: &self.updatedUnix) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.canRollBack) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.stage != .unspecified {
+      try visitor.visitSingularEnumField(value: self.stage, fieldNumber: 1)
+    }
+    if !self.fromServiceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.fromServiceID, fieldNumber: 2)
+    }
+    if !self.toServiceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.toServiceID, fieldNumber: 3)
+    }
+    if !self.mailboxes.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.mailboxes, fieldNumber: 4)
+    }
+    if self.passwordsSeen != false {
+      try visitor.visitSingularBoolField(value: self.passwordsSeen, fieldNumber: 5)
+    }
+    if self.updatedUnix != 0 {
+      try visitor.visitSingularInt64Field(value: self.updatedUnix, fieldNumber: 6)
+    }
+    if self.canRollBack != false {
+      try visitor.visitSingularBoolField(value: self.canRollBack, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_MailMigrationState, rhs: Gryonixnexusd_V1_MailMigrationState) -> Bool {
+    if lhs.stage != rhs.stage {return false}
+    if lhs.fromServiceID != rhs.fromServiceID {return false}
+    if lhs.toServiceID != rhs.toServiceID {return false}
+    if lhs.mailboxes != rhs.mailboxes {return false}
+    if lhs.passwordsSeen != rhs.passwordsSeen {return false}
+    if lhs.updatedUnix != rhs.updatedUnix {return false}
+    if lhs.canRollBack != rhs.canRollBack {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MailMigrationEvent"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}job_id\0\u{1}phase\0\u{1}stream\0\u{1}text\0\u{1}mailbox\0\u{1}done\0\u{1}total\0\u{1}state\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.jobID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.phase) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.stream) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.text) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.mailbox) }()
+      case 6: try { try decoder.decodeSingularUInt64Field(value: &self.done) }()
+      case 7: try { try decoder.decodeSingularUInt64Field(value: &self.total) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._state) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.jobID.isEmpty {
+      try visitor.visitSingularStringField(value: self.jobID, fieldNumber: 1)
+    }
+    if self.phase != .unspecified {
+      try visitor.visitSingularEnumField(value: self.phase, fieldNumber: 2)
+    }
+    if !self.stream.isEmpty {
+      try visitor.visitSingularStringField(value: self.stream, fieldNumber: 3)
+    }
+    if !self.text.isEmpty {
+      try visitor.visitSingularStringField(value: self.text, fieldNumber: 4)
+    }
+    if !self.mailbox.isEmpty {
+      try visitor.visitSingularStringField(value: self.mailbox, fieldNumber: 5)
+    }
+    if self.done != 0 {
+      try visitor.visitSingularUInt64Field(value: self.done, fieldNumber: 6)
+    }
+    if self.total != 0 {
+      try visitor.visitSingularUInt64Field(value: self.total, fieldNumber: 7)
+    }
+    try { if let v = self._state {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_MailMigrationEvent, rhs: Gryonixnexusd_V1_MailMigrationEvent) -> Bool {
+    if lhs.jobID != rhs.jobID {return false}
+    if lhs.phase != rhs.phase {return false}
+    if lhs.stream != rhs.stream {return false}
+    if lhs.text != rhs.text {return false}
+    if lhs.mailbox != rhs.mailbox {return false}
+    if lhs.done != rhs.done {return false}
+    if lhs.total != rhs.total {return false}
+    if lhs._state != rhs._state {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_TakeMailMigrationPasswordsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TakeMailMigrationPasswordsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_TakeMailMigrationPasswordsRequest, rhs: Gryonixnexusd_V1_TakeMailMigrationPasswordsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationPassword: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MailMigrationPassword"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}address\0\u{1}password\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.address) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.password) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.address.isEmpty {
+      try visitor.visitSingularStringField(value: self.address, fieldNumber: 1)
+    }
+    if !self.password.isEmpty {
+      try visitor.visitSingularStringField(value: self.password, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_MailMigrationPassword, rhs: Gryonixnexusd_V1_MailMigrationPassword) -> Bool {
+    if lhs.address != rhs.address {return false}
+    if lhs.password != rhs.password {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_MailMigrationPasswords: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MailMigrationPasswords"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}passwords\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.passwords) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.passwords.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.passwords, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_MailMigrationPasswords, rhs: Gryonixnexusd_V1_MailMigrationPasswords) -> Bool {
+    if lhs.passwords != rhs.passwords {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_GetMailEngineAdminRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMailEngineAdminRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_GetMailEngineAdminRequest, rhs: Gryonixnexusd_V1_GetMailEngineAdminRequest) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Gryonixnexusd_V1_MailEngineAdmin: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MailEngineAdmin"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}service_id\0\u{1}username\0\u{1}password\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.serviceID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.username) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.password) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.serviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serviceID, fieldNumber: 1)
+    }
+    if !self.username.isEmpty {
+      try visitor.visitSingularStringField(value: self.username, fieldNumber: 2)
+    }
+    if !self.password.isEmpty {
+      try visitor.visitSingularStringField(value: self.password, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Gryonixnexusd_V1_MailEngineAdmin, rhs: Gryonixnexusd_V1_MailEngineAdmin) -> Bool {
+    if lhs.serviceID != rhs.serviceID {return false}
+    if lhs.username != rhs.username {return false}
+    if lhs.password != rhs.password {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

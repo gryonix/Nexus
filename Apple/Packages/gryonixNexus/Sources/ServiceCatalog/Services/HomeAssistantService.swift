@@ -8,6 +8,9 @@ public struct HomeAssistantService: ManagedService {
 
     public let id = ServiceID.homeAssistant
     public let displayName = "Home Assistant"
+    public let adminPath: String? = "/config"
+    public let companionApps = [CompanionApp(name: "Home Assistant", appStoreID: "1099568401",
+        iosURLScheme: "homeassistant", androidPackage: "io.homeassistant.companion.android")]
     public let systemImage = "house"
     public let category = ServiceCategory.smartHome
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)

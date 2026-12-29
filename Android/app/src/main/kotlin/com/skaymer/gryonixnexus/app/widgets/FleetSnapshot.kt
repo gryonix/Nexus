@@ -26,6 +26,17 @@ data class FleetSnapshot(
         val hasAnyReading: Boolean
             get() = metrics != null || services != null || security != null ||
                 backups != null || updates != null || protocols.isNotEmpty()
+
+        val newestReadingAt: Long?
+            get() = listOfNotNull(metrics?.takenAt, services?.takenAt, security?.takenAt,
+                backups?.takenAt, updates?.takenAt).maxOrNull()
+
+        /** Nothing heard for longer than a push round */
+        fun isSilent(now: Long = System.currentTimeMillis()): Boolean =
+            newestReadingAt?.let { now - it > SILENT_AFTER_MS } ?: false
+
+        /** The metrics, unless the server went quiet */
+        val freshMetrics: Reading? get() = metrics?.takeUnless { isSilent() }
     }
 
     @Serializable
@@ -76,20 +87,26 @@ data class FleetSnapshot(
 
     val deviceCount: Int get() = servers.sumOf { it.deviceCount }
 
-    val serversWithServiceReadings: List<Server> get() = servers.filter { it.services != null }
+    val serversWithServiceReadings: List<Server> get() = servers.filter { it.services != null && !it.isSilent() }
 
     val totalServices: Int get() = serversWithServiceReadings.sumOf { it.services?.total ?: 0 }
 
     val servicesNeedingAttention: Int get() = serversWithServiceReadings.sumOf { it.services?.needingAttention ?: 0 }
 
-    val unreachableServerCount: Int get() = servers.count { it.failure != null }
+    val unreachableServerCount: Int get() = servers.count { it.failure != null || it.isSilent() }
 
-    /** The stalest server's newest reading time */
+    /** The stalest newest reading among servers still reporting */
     val oldestReadingAt: Long?
-        get() = servers.mapNotNull { server ->
-            listOfNotNull(server.metrics?.takenAt, server.services?.takenAt, server.security?.takenAt,
-                server.backups?.takenAt, server.updates?.takenAt).maxOrNull()
-        }.minOrNull()
+        get() {
+            val dates = servers.mapNotNull { it.newestReadingAt }
+            val now = System.currentTimeMillis()
+            return dates.filter { now - it <= SILENT_AFTER_MS }.minOrNull() ?: dates.maxOrNull()
+        }
+
+    companion object {
+        /** Longer than the slowest push round of six hours */
+        const val SILENT_AFTER_MS: Long = 7 * 3_600_000L
+    }
 }
 
 /** This device's tunnel, as the widgets show it */

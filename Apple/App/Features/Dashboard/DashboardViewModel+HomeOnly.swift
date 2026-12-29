@@ -7,11 +7,37 @@ import ServiceCatalog
 extension DashboardViewModel {
     /// Whether this service can be closed to the internet
     func offersHomeOnly(_ service: any ManagedService) -> Bool {
+        guard !Self.mustStayPublic(service) else { return false }
         let context = deployment.serviceContext
         if let ingress = service.webIngress(context) { return !ingress.homeOnly }
         guard deployment.closesServicesAtHome else { return false }
         return !ForwardedPorts.tcp(services: [service], context: context).filter { $0 != 80 }.isEmpty
             || !ForwardedPorts.udp(services: [service], context: context).isEmpty
+    }
+
+    /// Mail, VPN and mesh work only open to the internet
+    static func mustStayPublic(_ service: any ManagedService) -> Bool {
+        [.mail, .vpn, .mesh].contains(service.category)
+    }
+
+    /// Reopens services a closed choice breaks; the new deployment
+    func reopenServicesThatMustBePublic() async -> Deployment? {
+        let stuck = services.filter { Self.mustStayPublic($0) && accessMode($0.id).isClosedToInternet }
+        var latest: Deployment?
+        for service in stuck { latest = await setAccess(service, .internet) }
+        return latest
+    }
+
+    /// The home name the agent reports for a site
+    func homeName(of site: WebSite) -> String? {
+        accessReports[ServiceID(rawValue: site.id)]?.localNames[site.host]
+    }
+
+    /// Every home name the agent reports, by public host
+    var reportedHomeNames: [String: String] {
+        accessReports.values.reduce(into: [:]) { names, report in
+            names.merge(report.localNames) { first, _ in first }
+        }
     }
 
     func isHomeOnly(_ id: ServiceID) -> Bool {
@@ -24,6 +50,82 @@ extension DashboardViewModel {
 
     func isDNSRemoved(_ id: ServiceID) -> Bool {
         deployment.homeOnlyDNSRemoved.contains(id)
+    }
+
+    func accessMode(_ id: ServiceID) -> AccessMode {
+        AccessMode(id, in: deployment)
+    }
+
+    /// Reads what the agent keeps for each service, once
+    func loadAccessReports() async {
+        guard #available(macOS 15.0, *), !accessReportsRequested else { return }
+        accessReportsRequested = true
+        do {
+            let runner = try await session()
+            let client = try await AgentConnection.client(deployment: deployment, runner: runner)
+            let reports = try await agentGate.withSlot { try await client.getAccess() }
+            for report in reports {
+                accessReports[ServiceID(rawValue: report.service)] = report
+            }
+        } catch {
+            accessReportsRequested = false
+        }
+    }
+
+    func setAccess(_ service: any ManagedService, _ mode: AccessMode) async -> Deployment {
+        let before = deployment
+        let changed = mode.applied(to: service.id, in: before)
+        replaceDeployment(changed)
+        let outcome = await applyAccess(service, mode, in: changed)
+        if case .agentTooOld = outcome {
+            replaceDeployment(before)
+            return await setAccessWithoutAgentSupport(service, mode)
+        }
+        var failures: [String] = []
+        if case .failed(let why) = outcome { failures.append(why) }
+        if Self.forwardedPorts(of: before) != Self.forwardedPorts(of: changed), changed.hasRelayIngress,
+           #available(macOS 15.0, *) {
+            do { _ = try await reprovisionRelay() } catch { failures.append(Self.message(for: error)) }
+        }
+        homeOnlyFailures[service.id] = failures.isEmpty ? nil : failures.joined(separator: "\n")
+        if mode.isClosedToInternet { await probePublicPorts(of: service) } else { publicPortVerdicts[service.id] = nil }
+        if service.webIngress(changed.serviceContext) != nil { await refreshAdminLockdown() }
+        return changed
+    }
+
+    enum AccessOutcome: Equatable {
+        case applied
+        case agentTooOld
+        case failed(String)
+    }
+
+    private func applyAccess(_ service: any ManagedService, _ mode: AccessMode,
+                             in changed: Deployment) async -> AccessOutcome {
+        guard #available(macOS 15.0, *) else { return .applied }
+        let context = changed.serviceContext
+        let hosts = (service.webIngress(context)?.hostname).map { [$0] + context.mirroredHostnames(of: $0) } ?? []
+        let ports = HomeOnlyPorts.of([service], context: context).map { (proto: $0.proto.rawValue, port: $0.port) }
+        do {
+            let runner = try await session()
+            let client = try await AgentConnection.client(deployment: changed, runner: runner)
+            let reports = try await agentGate.withSlot {
+                try await client.setAccess(service: service.id.rawValue, mode: mode.wire, hosts: hosts, ports: ports)
+            }
+            accessReports[service.id] = reports.first { $0.service == service.id.rawValue }
+            return .applied
+        } catch where "\(error)".contains("unknown method") {
+            return .agentTooOld
+        } catch {
+            return .failed(Self.message(for: error))
+        }
+    }
+
+    private func setAccessWithoutAgentSupport(_ service: any ManagedService, _ mode: AccessMode) async -> Deployment {
+        var current = await setHomeOnly(service, mode.isClosedToInternet)
+        guard mode.isClosedToInternet, let host = service.webIngress(current.serviceContext)?.hostname else { return current }
+        current = await setNoVPN(service, mode == .homeOnly)
+        _ = try? await localAliases(setting: host, on: true)
+        return current
     }
 
     /// Toggles a service's relay ports and re-syncs
@@ -139,5 +241,43 @@ extension DashboardViewModel {
             throw ServerControlError.notConfigured(UIL10n.string("This server has no certificate of its own yet."))
         }
         return pem
+    }
+
+    /// The shared root, or the server's own on older agents
+    func homeSitesRootCA() async throws -> String {
+        guard #available(macOS 15.0, *) else { return try await fetchLocalRootCA() }
+        let runner = try await session()
+        let client = try await AgentConnection.client(deployment: deployment, runner: runner)
+        let gate = agentGate
+        let state: Gryonixnexusd_V1_SharedCAState
+        do {
+            state = try await gate.withSlot { try await client.getSharedCA() }
+        } catch AgentError.rpc(let code, _) where code == "not_found" || code == "unimplemented" {
+            return try await fetchLocalRootCA()
+        }
+        let mine = HomeSitesAuthority.existingRoot()
+        if !state.rootPem.isEmpty, state.rootPem != mine?.certificatePEM { return state.rootPem }
+        let root = try HomeSitesAuthority.root()
+        let domains = [deployment.domain] + deployment.additionalDomains
+        if state.rootPem == root.certificatePEM, HomeSitesAuthority.isCurrent(state.intermediatePem, domains: domains) {
+            return root.certificatePEM
+        }
+        let issued = try HomeSitesAuthority.intermediate(for: deployment.name, domains: domains, root: root)
+        _ = try await gate.withSlot {
+            try await client.setSharedCA(rootPEM: root.certificatePEM, intermediatePEM: issued.certificatePEM,
+                                         intermediateKeyPEM: issued.keyPEM)
+        }
+        return root.certificatePEM
+    }
+}
+
+extension AccessMode {
+    /// The mode as the agent names it
+    var wire: Gryonixnexusd_V1_AccessMode {
+        switch self {
+        case .homeOnly: .homeOnly
+        case .homeAndVPN: .homeAndVpn
+        case .internet: .internet
+        }
     }
 }

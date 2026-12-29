@@ -8,6 +8,7 @@ public struct CraftyControllerService: ManagedService {
 
     public let id = ServiceID.craftyController
     public let displayName = "Crafty Controller"
+    public let adminPath: String? = "/panel/dashboard"
     public let systemImage = "slider.horizontal.3"
     public let category = ServiceCategory.implicit
     /// The games shelf brought it — see `ManagedService.displayCategory`
@@ -34,7 +35,7 @@ public struct CraftyControllerService: ManagedService {
                 container_name: \(Self.container)
                 restart: unless-stopped
                 environment:
-                  TZ: "Etc/UTC"
+                  TZ: "\(context.settings.value(forKey: "crafty_timezone"))"
                 volumes:
                   - \(path)/backups:/crafty/backups
                   - \(path)/logs:/crafty/logs

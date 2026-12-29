@@ -64,6 +64,14 @@ enum ServiceDNSPublisher {
                              provider: credential.kind.makeProvider(token: token)) + notes
     }
 
+    /// Whether this device keeps a DNS token
+    @MainActor
+    static func hasSavedToken() async -> Bool {
+        guard let credential = DNSCredentials.shared.selected ?? DNSCredentials.shared.all.first,
+              let token = await DNSCredentialTokenStore.load(credential) else { return false }
+        return !token.isEmpty
+    }
+
     static func resolvedIPv4(_ name: String) async -> [String] {
         await Task.detached(priority: .utility) {
             var hints = addrinfo()
@@ -172,6 +180,12 @@ enum ServiceDNSPublisher {
         let after: Deployment
         let add: [String]
         let remove: [String]
+        /// The records as lines, `name A address`
+        var records: [String] = []
+        /// The server's IPv4 address the names point at
+        var address = ""
+        /// No saved token: the user changes these at the provider
+        var byHand = false
 
         var summary: String {
             var lines: [String] = []
@@ -180,9 +194,30 @@ enum ServiceDNSPublisher {
             return lines.joined(separator: "\n")
         }
 
+        /// What to change at the provider, and why by hand
+        var manualText: String {
+            let step = add.isEmpty
+                ? UIL10n.string("Remove these records at your DNS provider, then tap Done.")
+                : UIL10n.string("Add these records at your DNS provider, then tap Done.")
+            return records.joined(separator: "\n") + "\n\n"
+                + UIL10n.string("This device has no saved DNS token, so the app cannot change these records itself.")
+                + " " + step
+        }
+
         /// Writes the change with the token kept on this device
         @MainActor
         func apply() async -> [String] {
+            let server = DashboardViewModel(deployment: after)
+            if let lines = await server.publishThroughServer(self) {
+                if !add.isEmpty { await server.refreshCertificates() }
+                return lines
+            }
+            return await applyHere()
+        }
+
+        /// Writes the change with this device's own token
+        @MainActor
+        func applyHere() async -> [String] {
             if add.isEmpty {
                 return await ServiceDNSPublisher.unpublish(service, from: before, keeping: after)
             }
@@ -194,7 +229,8 @@ enum ServiceDNSPublisher {
 
     /// What adding a service leaves DNS to catch up with
     static func pending(adding service: any ManagedService, to deployment: Deployment,
-                        lookup: (String) async -> [String] = resolvedIPv4) async -> (Update?, [String]) {
+                        lookup: (String) async -> [String] = resolvedIPv4,
+                        hasToken: () async -> Bool = hasSavedToken) async -> (Update?, [String]) {
         guard deployment.scope.publishesAddressRecords, !deployment.services.contains(.cloudflared),
               !deployment.homeOnlyDNSRemoved.contains(service.id) else { return (nil, []) }
         let names = hostnames(of: service, in: deployment)
@@ -207,12 +243,14 @@ enum ServiceDNSPublisher {
             missing.append(name)
         }
         guard !missing.isEmpty else { return (nil, []) }
-        return (Update(service: service, before: deployment, after: deployment, add: missing, remove: []), [])
+        return (Update(service: service, before: deployment, after: deployment, add: missing, remove: [],
+                       records: missing.map { "\($0) A \(ip)" }, address: ip, byHand: !(await hasToken())), [])
     }
 
     /// What removing a service leaves DNS to catch up with
     static func pending(removing service: any ManagedService, from before: Deployment, keeping after: Deployment,
-                        lookup: (String) async -> [String] = resolvedIPv4) async -> Update? {
+                        lookup: (String) async -> [String] = resolvedIPv4,
+                        hasToken: () async -> Bool = hasSavedToken) async -> Update? {
         guard before.scope.publishesAddressRecords, !before.services.contains(.cloudflared),
               let ip = await address(of: before, lookup: lookup) else { return nil }
         var stale: [String] = []
@@ -220,6 +258,7 @@ enum ServiceDNSPublisher {
             stale.append(name)
         }
         guard !stale.isEmpty else { return nil }
-        return Update(service: service, before: before, after: after, add: [], remove: stale)
+        return Update(service: service, before: before, after: after, add: [], remove: stale,
+                      records: stale.map { "\($0) A \(ip)" }, address: ip, byHand: !(await hasToken()))
     }
 }

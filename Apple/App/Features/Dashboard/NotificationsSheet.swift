@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 /// Where this server's health alerts go and what it checks
 @available(macOS 15.0, *)
 struct NotificationsSheet: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @ObservedObject private var push = PushRegistration.shared
-    @Environment(\.dismiss) private var dismissSheet
+    @PaneDismiss private var dismissSheet
     @Environment(\.sidePaneClose) private var paneClose
     @State private var settings: Gryonixnexusd_V1_NotifySettings?
     @State private var draft = Gryonixnexusd_V1_SetNotifySettingsRequest()
@@ -110,7 +110,7 @@ struct NotificationsSheet: View {
             if settings?.channel == .relay {
                 Button("Get notifications on this device") { run { try await registerThisDevice() } }
                 if let failure = push.failure {
-                    Text(verbatim: failure).font(.footnote).foregroundStyle(.orange)
+                    Text(verbatim: failure).font(.footnote).foregroundStyle(StatusColor.warning)
                 }
             }
             Button("Send a test notification") { run { try await sendTest() } }
@@ -230,12 +230,17 @@ struct NotificationsSheet: View {
 }
 
 enum NotifyDraft {
-    static let defaultRelayURL = "https://push.gryonix.com"
+    static let defaultRelayURL = "https://push.nexus.gryonix.com"
+    static let otherRelayHosts: Set = ["push.gryonix.com", "push.vpn.gryonix.com"]
+
+    static func currentRelay(_ url: String) -> String {
+        otherRelayHosts.contains(URL(string: url)?.host ?? "") ? defaultRelayURL : url
+    }
 
     static func request(from settings: Gryonixnexusd_V1_NotifySettings) -> Gryonixnexusd_V1_SetNotifySettingsRequest {
         var request = Gryonixnexusd_V1_SetNotifySettingsRequest()
         request.channel = settings.channel == .unspecified ? .off : settings.channel
-        request.relayURL = settings.relayURL.isEmpty ? defaultRelayURL : settings.relayURL
+        request.relayURL = settings.relayURL.isEmpty ? defaultRelayURL : currentRelay(settings.relayURL)
         request.ntfyURL = settings.ntfyURL.isEmpty ? "https://ntfy.sh" : settings.ntfyURL
         request.ntfyTopic = settings.ntfyTopic
         request.checks = settings.checks
@@ -306,15 +311,15 @@ struct NotifyStatusSection: View {
                 }
                 ForEach(settings.activeProblems, id: \.self) { problem in
                     Label { Text(verbatim: problem) } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
                     }
                 }
                 if !settings.relayMaintenance.isEmpty {
                     Text(verbatim: UIL10n.string("The relay is under maintenance: %@", settings.relayMaintenance))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                 }
                 if !settings.lastError.isEmpty {
-                    Text(verbatim: settings.lastError).font(.footnote).foregroundStyle(.red)
+                    Text(verbatim: settings.lastError).font(.footnote).foregroundStyle(StatusColor.critical)
                 }
             } header: {
                 Text("Status")

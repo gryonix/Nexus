@@ -20,6 +20,7 @@ data class HistorySeries(
 enum class HistoryMetric(val key: String, val titleRes: Int) {
     CPU("cpu", R.string.metric_cpu),
     MEMORY("memory", R.string.metric_memory),
+    SWAP("swap", R.string.metrics_swap),
     DISK("disk", R.string.metric_disk),
     NETWORK("network", R.string.metric_network),
     DISK_IO("diskIO", R.string.metric_disk_io),
@@ -27,7 +28,7 @@ enum class HistoryMetric(val key: String, val titleRes: Int) {
     TEMPERATURE("temperature", R.string.metric_temperature),
     POWER("power", R.string.metric_power);
 
-    val isPercent: Boolean get() = this == CPU || this == MEMORY || this == DISK
+    val isPercent: Boolean get() = this == CPU || this == MEMORY || this == SWAP || this == DISK
 
     val isTwoSeries: Boolean get() = this == NETWORK || this == DISK_IO
 
@@ -51,12 +52,8 @@ enum class HistoryMetric(val key: String, val titleRes: Int) {
             for (metric in entries.filter { it in metrics }) {
                 when (metric) {
                     CPU -> out += HistorySeries("cpu", R.string.metric_cpu, samples { it.cpuPercent })
-                    MEMORY -> {
-                        out += HistorySeries("mem", R.string.metric_memory, samples { it.memUsedFraction * 100 })
-                        if (points.any { (it.swapTotalBytes ?: 0) > 0 }) {
-                            out += HistorySeries("swap", R.string.storage_swap, samples { it.swapUsedFraction?.times(100) })
-                        }
-                    }
+                    MEMORY -> out += HistorySeries("mem", R.string.metric_memory, samples { it.memUsedFraction * 100 })
+                    SWAP -> out += HistorySeries("swap", R.string.metrics_swap, samples { it.swapUsedFraction?.times(100) })
                     DISK -> out += if (diskLines.isEmpty()) {
                         listOf(HistorySeries("disk", R.string.metric_disk, samples { it.diskUsedFraction * 100 }))
                     } else {

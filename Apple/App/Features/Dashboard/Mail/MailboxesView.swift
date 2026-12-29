@@ -2,15 +2,16 @@ import ServerControl
 import ServiceCatalog
 import SwiftUI
 
-/// Mailbox management for the docker-mailserver engine
+/// Mailbox management for the installed mail engine
 struct MailboxesView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var showAdd = false
     @State private var pendingAdd: PendingMailbox?
     @State private var passwordTarget: Mailbox?
     @State private var pendingPassword: PendingMailbox?
     @State private var pendingDeletion: Mailbox?
+    @State private var deviceNote: String?
 
     private struct PendingMailbox {
         let address: String
@@ -22,6 +23,10 @@ struct MailboxesView: View {
     }
 
     var body: some View {
+        dialogs(sheets(list))
+    }
+
+    private var list: some View {
         CardList {
             Section {
                 content
@@ -52,21 +57,27 @@ struct MailboxesView: View {
                 }
             }
         }
-        // Armed in the sheet, started once it has closed.
-        .sheet(isPresented: $showAdd, onDismiss: {
+    }
+
+    // Armed in the sheet, started once it has closed.
+    private func sheets(_ base: some View) -> some View {
+        base.paneSheet(isPresented: $showAdd, onDismiss: {
             guard let pending = pendingAdd else { return }
             pendingAdd = nil
             Task { await viewModel.addMailbox(address: pending.address, password: pending.password) }
         }) {
             MailboxEditorSheet(
                 mode: .create(domains: domains),
+                onSavePassword: { address, password in
+                    await viewModel.saveMailboxPasswordToVault(address: address, password: password)
+                },
                 onCancel: { showAdd = false },
                 onConfirm: { address, password in
                     pendingAdd = PendingMailbox(address: address, password: password)
                     showAdd = false
                 })
         }
-        .sheet(item: $passwordTarget, onDismiss: {
+        .paneSheet(item: $passwordTarget, onDismiss: {
             guard let pending = pendingPassword else { return }
             pendingPassword = nil
             Task {
@@ -76,11 +87,24 @@ struct MailboxesView: View {
         }) { mailbox in
             MailboxEditorSheet(
                 mode: .changePassword(address: mailbox.address),
+                onSavePassword: { address, password in
+                    await viewModel.saveMailboxPasswordToVault(address: address, password: password)
+                },
                 onCancel: { passwordTarget = nil },
                 onConfirm: { address, password in
                     pendingPassword = PendingMailbox(address: address, password: password)
                     passwordTarget = nil
                 })
+        }
+    }
+
+    private func dialogs(_ base: some View) -> some View {
+        base.alert("Add to this device",
+               isPresented: Binding(get: { deviceNote != nil }, set: { if !$0 { deviceNote = nil } }),
+               presenting: deviceNote) { _ in
+            Button("OK") { deviceNote = nil }
+        } message: { note in
+            Text(verbatim: note)
         }
         .confirmationDialog("Delete this mailbox?",
                             isPresented: Binding(get: { pendingDeletion != nil },
@@ -117,7 +141,7 @@ struct MailboxesView: View {
         case .failed(let message):
             Label(message, systemImage: HealthLevel.critical.systemImageName)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         }
     }
 
@@ -142,6 +166,9 @@ struct MailboxesView: View {
                 }
             }
             Spacer()
+            #if !os(tvOS) && !STORE_EDITION
+            MailboxDeviceMenu(address: mailbox.address, deployment: viewModel.deployment) { deviceNote = $0 }
+            #endif
             Button {
                 passwordTarget = mailbox
             } label: {
@@ -171,6 +198,7 @@ struct MailboxEditorSheet: View {
     }
 
     let mode: Mode
+    let onSavePassword: (String, String) async -> Bool
     let onCancel: () -> Void
     let onConfirm: (String, String) -> Void
 
@@ -201,7 +229,7 @@ struct MailboxEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 if isCreating {
                     Section {
@@ -219,13 +247,10 @@ struct MailboxEditorSheet: View {
 
                 Section {
                     passwordField
-                    Button {
-                        password = MailboxPassword.generate()
-                        isRevealed = true
-                    } label: {
-                        Label("Generate a password", systemImage: "wand.and.stars")
+                    PasswordGeneratorRows(password: $password, revealed: $isRevealed,
+                                          saveable: canSubmit ? password : "") {
+                        await onSavePassword(address, password)
                     }
-                    .rowActionButtonStyle()
                     if !password.isEmpty {
                         Button {
                             copy(password)
@@ -239,7 +264,7 @@ struct MailboxEditorSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 460, minHeight: 380)
             #endif
             .screenTitle(isCreating ? "New Mailbox" : "New Password")
@@ -322,16 +347,5 @@ struct MailboxEditorSheet: View {
 
     private func copy(_ value: String) {
         SecretPasteboard.copy(value)
-    }
-}
-
-/// Passwords offered for a new mailbox
-enum MailboxPassword {
-    static func generate(length: Int = 20) -> String {
-        let alphabet = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-        var generator = SystemRandomNumberGenerator()
-        return String((0..<length).map { _ in
-            alphabet[Int(generator.next(upperBound: UInt64(alphabet.count)))]
-        })
     }
 }

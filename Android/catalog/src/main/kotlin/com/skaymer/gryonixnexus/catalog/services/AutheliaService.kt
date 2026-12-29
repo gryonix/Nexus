@@ -310,7 +310,7 @@ class AutheliaService : ManagedService {
             ServiceID.NEXTCLOUD, ServiceID.SEAFILE, ServiceID.IMMICH,
             ServiceID.PHOTOPRISM, ServiceID.VAULTWARDEN, ServiceID.PSONO,
             ServiceID.PASSBOLT, ServiceID.JELLYFIN, ServiceID.MAILCOW,
-            ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER
+            ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.STALWART
         )
 
         /** The Caddy directive a protected site imports */

@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Everything the AirPlay speaker can be set to
 struct AirPlaySpeakerSettingsView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onUpdate: (Deployment) -> Void
     @State private var mode: String
     @State private var name: String
@@ -40,6 +40,7 @@ struct AirPlaySpeakerSettingsView: View {
             speakerSection
             outputSection
             if offersHDMIVolume { hdmiVolumeSection }
+            SpeakerPowerSection(values: $values, hdmi: output.contains("vc4hdmi"))
             settingsSection("Volume", note: "How the phone's volume slider maps to this speaker. Leave on Default unless the sound is too quiet or too loud.",
                             SpeakerSettingsCatalog.sound)
             settingsSection("Timing", note: "Sound delay moves the sound earlier (minus) or later (plus) to match a TV picture. A bigger buffer helps on a weak Wi‑Fi.",
@@ -55,6 +56,12 @@ struct AirPlaySpeakerSettingsView: View {
         #if DEBUG
         .task { if DemoSpeakerScreen.asked == "edit" { name += " 2" } }
         .task { if DemoSpeakerScreen.asked == "hdmi" { values["cec_volume"] = "yes" } }
+        .task {
+            guard DemoSpeakerScreen.asked?.hasPrefix("power") == true else { return }
+            values["power_on_connect"] = "yes"
+            values["power_off_disconnect"] = "yes"
+            values["power_off_delay"] = "300"
+        }
         #endif
     }
 
@@ -65,11 +72,20 @@ struct AirPlaySpeakerSettingsView: View {
                 Text(verbatim: "AirPlay 1").tag("airplay1")
             }
             .infoNote("AirPlay version", "AirPlay 2 joins HomePod and multi-room; AirPlay 1 works with every Apple device and allows track control. Switching restarts the speaker; music pauses for a few seconds.")
+            soundQualityRow
             TechnicalField(title: "Speaker name", prompt: "gryonix", text: $name, spokenName: true)
                 .infoNote("Speaker name", "The name this speaker shows in the AirPlay list on your devices.")
         } header: {
             InfoSectionHeader("Speaker", note: "AirPlay 2 joins HomePod and multi-room; AirPlay 1 works with every Apple device and allows track control. Switching restarts the speaker; music pauses for a few seconds.")
         }
+    }
+
+    /// What the phone sends in the chosen AirPlay version
+    private var soundQualityRow: some View {
+        LabeledContent("Sound quality") {
+            if mode == "airplay1" { Text("Lossless (ALAC)") } else { Text("Compressed (AAC)") }
+        }
+        .infoNote("Sound quality", "What your iPhone sends to this speaker. Apple Music over AirPlay 2 is compressed AAC; AirPlay 1 carries lossless ALAC at CD quality (16-bit, 44.1 kHz).")
     }
 
     private var outputSection: some View {
@@ -80,6 +96,11 @@ struct AirPlaySpeakerSettingsView: View {
         } header: {
             InfoSectionHeader("Output", note: "The sound card the music plays through, as this machine reports it. The volume control lets the phone move the card's own volume; without one, the volume is changed in software.")
         }
+    }
+
+    /// Raw cards play through plughw, which needs a longer buffer
+    private var bufferFloor: Double {
+        output.hasPrefix("hw:") && !output.contains("vc4hdmi") ? ShairportSyncService.plugMinimalBuffer : 0
     }
 
     private var offersHDMIVolume: Bool {
@@ -99,7 +120,7 @@ struct AirPlaySpeakerSettingsView: View {
     private func settingsSection(_ title: LocalizedStringKey, note: LocalizedStringKey,
                                  _ settings: [SpeakerSetting]) -> some View {
         Section {
-            ForEach(settings) { SpeakerSettingRow(setting: $0, values: $values) }
+            ForEach(settings) { SpeakerSettingRow(setting: $0, values: $values, bufferFloor: bufferFloor) }
         } header: {
             InfoSectionHeader(title, note: note)
         }

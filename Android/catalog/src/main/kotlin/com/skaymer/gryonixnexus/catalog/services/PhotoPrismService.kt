@@ -1,5 +1,7 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupDatabase
 import com.skaymer.gryonixnexus.catalog.BackupPart
@@ -30,6 +32,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class PhotoPrismService : ManagedService {
     override val id = ServiceID.PHOTOPRISM
     override val displayName = "PhotoPrism"
+    override val adminPath: String? = "/library/settings"
     override val systemImage = "photo.stack"
     override val category = ServiceCategory.PHOTOS
     override val usesSharedAdminLogin = true
@@ -100,13 +103,13 @@ class PhotoPrismService : ManagedService {
                   # from the originals alone, and the originals are what the
                   # backup carries.
                   PHOTOPRISM_SIDECAR_YAML: "true"
-                  PHOTOPRISM_BACKUP_ALBUMS: "true"
+                  PHOTOPRISM_BACKUP_ALBUMS: "true"@ENV@
                 volumes:
                   - $path/originals:/photoprism/originals
                   - $path/storage:/photoprism/storage
                 ports:
                   - "127.0.0.1:$WEB_UI_PORT:2342"
-            """.trimIndent(),
+            """.trimIndent().embedding("ENV" to AppSettingEnvLines.photoprism(context.settings)),
             envTemplate = """
             MYSQL_ROOT_PASSWORD=__RANDOM__
             MYSQL_PASSWORD=__RANDOM__

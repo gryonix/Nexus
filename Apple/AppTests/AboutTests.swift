@@ -25,6 +25,17 @@ final class AboutTests: XCTestCase {
         })
     }
 
+    /// Third-party packages vendored next to the package
+    private func vendoredPackageNames() throws -> Set<String> {
+        let url = appleRoot.appendingPathComponent("Packages/gryonixNexus/Package.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let marker = ".package(path: \"../"
+        return Set(text.components(separatedBy: .newlines).compactMap { line in
+            guard let start = line.range(of: marker) else { return nil }
+            return line[start.upperBound...].split(separator: "\"").first.map(String.init)
+        })
+    }
+
     private func projectFilePackageNames() throws -> Set<String> {
         let url = appleRoot.appendingPathComponent("project.yml")
         let text = try String(contentsOf: url, encoding: .utf8)
@@ -61,6 +72,7 @@ final class AboutTests: XCTestCase {
     func testEveryLinkedPackageHasALicenseInTheList() throws {
         let listed = Set(OpenSourceLicense.all.filter { $0.source == .package }.map(\.id))
         let resolved = try resolvedPackageNames().union(projectFilePackageNames())
+            .union(vendoredPackageNames())
         let linked = resolved.subtracting(OpenSourceLicense.notLinked)
 
         XCTAssertFalse(resolved.isEmpty, "neither dependency source was read")

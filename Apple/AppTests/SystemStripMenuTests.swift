@@ -49,7 +49,6 @@ final class SystemStripMenuTests: XCTestCase {
         _ = TabBarSettings(defaults: defaults)
         XCTAssertNil(defaults.string(forKey: "tabs.barStyle"),
                      "building the settings wrote a bar style nobody chose")
-        XCTAssertNil(defaults.string(forKey: "dashboard.stripStyle"))
         XCTAssertNil(defaults.string(forKey: "fleet.groupsStyle"))
     }
 }

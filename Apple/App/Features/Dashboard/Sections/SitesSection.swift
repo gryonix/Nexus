@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Quick links to the installed services' web UIs
 struct SitesSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @ObservedObject private var tabs = TabBarSettings.shared
     @Environment(\.openURL) private var openURL
 
@@ -15,9 +15,7 @@ struct SitesSection: View {
                       systemImage: "questionmark.circle")
                     .font(.callout)
             } header: {
-                Text("Sites")
-            } footer: {
-                Text("Set it in Connection Settings — the “…” menu at the top right. Every service address is the service's name plus that domain.")
+                InfoSectionHeader("Sites", note: "Set it in Connection Settings — the “…” menu at the top right. Every service address is the service's name plus that domain.")
             }
         } else if !sites.isEmpty {
             if tabs.sitesCollapsible {
@@ -28,6 +26,7 @@ struct SitesSection: View {
                     )) {
                         ForEach(sites) { site in
                             row(site).appTourTarget(.serverSites)
+                            homeNameRow(site)
                             homeDoorRow(site)
                         }
                     } label: {
@@ -45,6 +44,7 @@ struct SitesSection: View {
                 Section {
                     ForEach(sites) { site in
                         row(site).appTourTarget(.serverSites)
+                        homeNameRow(site)
                         homeDoorRow(site)
                     }
                 } header: {
@@ -61,6 +61,29 @@ struct SitesSection: View {
     private func homeNetworkNote(_ sites: [DashboardViewModel.WebSite]) -> some View {
         if sites.contains(where: { $0.host.lowercased().hasSuffix(".local") }) {
             Text("Opens only from your home network.")
+        }
+    }
+
+    /// The .local name a closed site answers to at home
+    @ViewBuilder
+    private func homeNameRow(_ site: DashboardViewModel.WebSite) -> some View {
+        if let name = viewModel.homeName(of: site) {
+            Button {
+                if let url = URL(string: "https://\(name)") { openURL(url) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "house.fill")
+                        .foregroundStyle(.secondary)
+                        .rowIconFrame(22)
+                    Text(UIL10n.string("Name at home: %@", name))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .task { await viewModel.loadAccessReports() }
         }
     }
 
@@ -161,6 +184,6 @@ private struct UnencryptedDoorNote: View {
             Image(systemName: "lock.open")
         }
         .font(.caption)
-        .foregroundStyle(.orange)
+        .foregroundStyle(StatusColor.warning)
     }
 }

@@ -12,11 +12,13 @@ public enum InstalledDeploymentRecord {
         record.iconSymbol = existing.iconSymbol
         record.tintName = existing.tintName
         record.cardSize = existing.cardSize
+        record.cardDensity = existing.cardDensity
         record.timeouts = existing.timeouts
         record.wgInterface = existing.wgInterface
         record.storedNodes = existing.storedNodes
         record.placement = existing.placement
         record.vpnOnRelay = existing.vpnOnRelay
+        record.postQuantumSSH = existing.postQuantumSSH
         record.wakeOnLANMAC = existing.wakeOnLANMAC
         record.wakeOnLANBroadcast = existing.wakeOnLANBroadcast
         return record

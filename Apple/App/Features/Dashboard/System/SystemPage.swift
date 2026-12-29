@@ -4,7 +4,7 @@ import SwiftUI
 
 /// One place for a machine's system-level settings
 struct SystemPage: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @ObservedObject private var modules = ModuleSettings.shared
     @State private var rebootTarget: SSHHostID?
     #if !os(tvOS)
@@ -24,13 +24,13 @@ struct SystemPage: View {
     var body: some View {
         CardList {
             Section {
-                NavigationLink {
+                PaneLink {
                     SystemUpdatePage(viewModel: viewModel)
                 } label: {
                     Label("System update", systemImage: "shippingbox")
                 }
                 #if !os(tvOS)
-                NavigationLink {
+                PaneLink {
                     SystemSwapPage(viewModel: viewModel)
                 } label: {
                     Label("Swap", systemImage: "memorychip")
@@ -40,7 +40,7 @@ struct SystemPage: View {
             #if !os(tvOS)
             if modules.isOn(.portForwarding, server: viewModel.deployment.id.uuidString) {
                 Section {
-                    NavigationLink {
+                    PaneLink {
                         PortForwardsView(deployment: viewModel.deployment)
                     } label: {
                         Label("Port forwarding", systemImage: "arrow.left.arrow.right")
@@ -98,7 +98,7 @@ struct SystemPage: View {
 #if !os(tvOS)
 /// The swap of each machine
 struct SystemSwapPage: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @StateObject private var model: SystemUpdateModel
     @StateObject private var edits = PendingRowEdits()
 
@@ -115,7 +115,7 @@ struct SystemSwapPage: View {
                 Section {
                     SwapControl(model: model, host: host, status: model.statuses[host], edits: edits)
                     if let error = model.errors[host] {
-                        Text(verbatim: error).font(.caption).foregroundStyle(.red)
+                        Text(verbatim: error).font(.caption).foregroundStyle(StatusColor.critical)
                     }
                 } header: {
                     if let label = viewModel.deployment.metricsMachineLabel(for: host) {

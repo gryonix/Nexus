@@ -28,12 +28,6 @@ public struct StatusOperations: Sendable {
         self.config = config
     }
 
-    public func macAddress(on host: SSHHostID) async throws -> String? {
-        let output = try await runSucceeding(CommandCatalog.defaultRouteMACAddress, on: host,
-                                             timeout: config.quickTimeout)
-        return WakeOnLAN.normalised(output.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
     /// The MAC and broadcast address Wake on LAN needs
     public func wakeInfo(on host: SSHHostID) async throws -> (mac: String, broadcast: String?)? {
         let output = try await runSucceeding(WakeOnLAN.readCommand, on: host, timeout: config.quickTimeout)
@@ -52,13 +46,6 @@ public struct StatusOperations: Sendable {
         let output = try await runSucceeding(CommandCatalog.ipForwardingCheck, on: host,
                                              timeout: config.quickTimeout)
         return try SysctlParser.parseIPForwarding(output)
-    }
-
-    /// Pings the VPS public address from the VPS itself
-    public func pingVPS() async throws -> PingResult {
-        let result = try await runner.run(CommandCatalog.pingSelf(vpsHost: config.vpsHost),
-                                          on: .vps, timeout: config.quickTimeout)
-        return try PingParser.parse(result.stdout)
     }
 
     /// The three VPS-side General probes in a single round-trip
@@ -172,12 +159,6 @@ public struct StatusOperations: Sendable {
             throw ServerControlError.commandFailure(command: CommandCatalog.powerOffHost,
                                                     exitCode: result.exitCode, stderr: result.stderr)
         }
-    }
-
-    /// Plain awaited WireGuard restart — only safe on the VPS
-    public func restartWireGuardVPS() async throws {
-        _ = try await runSucceeding(CommandCatalog.restartWireGuard(interface: config.wgInterface),
-                                    on: .vps, timeout: config.restartTimeout)
     }
 
     private func runSucceeding(_ command: String, on host: SSHHostID,

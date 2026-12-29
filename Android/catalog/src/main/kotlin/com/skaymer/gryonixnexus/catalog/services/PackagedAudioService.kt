@@ -12,6 +12,7 @@ import com.skaymer.gryonixnexus.catalog.ServiceContext
 import com.skaymer.gryonixnexus.catalog.ServiceID
 import com.skaymer.gryonixnexus.catalog.ServicePower
 import com.skaymer.gryonixnexus.catalog.ServiceResources
+import com.skaymer.gryonixnexus.catalog.ServiceSettings
 import com.skaymer.gryonixnexus.catalog.ServiceRuntime
 import com.skaymer.gryonixnexus.catalog.SH
 import com.skaymer.gryonixnexus.catalog.StatusProbe
@@ -51,6 +52,7 @@ class PackagedAudioService private constructor(
             "${Apt.QUIET} install -yq ${packages.joinToString(" ")}\n" +
             extraSetup +
             nameSetup(speakerName(context.settings.speakerName)) +
+            outputSetup(context.settings) +
             "systemctl daemon-reload\n" +
             "systemctl enable $unitList\n" +
             "systemctl restart $unitList\n" +
@@ -58,7 +60,22 @@ class PackagedAudioService private constructor(
             "touch $marker"
     )
 
-    /** Script lines that give the speaker its name */
+    private fun outputSetup(settings: ServiceSettings): String {
+        if (id != ServiceID.RASPOTIFY || settings.spotifyOutput.isEmpty()) return ""
+        val device = ShairportSyncService.deviceName(settings.spotifyOutput)
+        fun append(key: String, value: String) = "echo '$key=\"$value\"' >> $SPOTIFY_CONF\n"
+        val script = StringBuilder(SPOTIFY_OUTPUT_KEYS.joinToString("") { "sed -i '/^$it=/d' $SPOTIFY_CONF\n" })
+        if (device != ShairportSyncService.DEFAULT_OUTPUT) script.append(append("LIBRESPOT_DEVICE", device))
+        val card = ShairportSyncService.mixerCard(device)
+        if (card != null && ShairportSyncService.plainControl(settings.spotifyMixer)) {
+            script.append(append("LIBRESPOT_MIXER", "alsa")).append(append("LIBRESPOT_ALSA_MIXER_DEVICE", card))
+                .append(append("LIBRESPOT_ALSA_MIXER_CONTROL", settings.spotifyMixer))
+        } else {
+            script.append(append("LIBRESPOT_MIXER", "softvol"))
+        }
+        return script.toString()
+    }
+
     private fun nameSetup(name: String): String = when {
         name.isEmpty() -> ""
         id == ServiceID.RASPOTIFY ->
@@ -108,6 +125,9 @@ class PackagedAudioService private constructor(
     companion object {
         const val MARKER_DIRECTORY = "/var/lib/gryonixnexus/packaged"
         private const val BT_AGENT_UNIT = "gryonixnexus-bt-agent"
+        private const val SPOTIFY_CONF = "/etc/raspotify/conf"
+        private val SPOTIFY_OUTPUT_KEYS = listOf(
+            "LIBRESPOT_DEVICE", "LIBRESPOT_MIXER", "LIBRESPOT_ALSA_MIXER_DEVICE", "LIBRESPOT_ALSA_MIXER_CONTROL")
         private const val NAME_FORBIDDEN = "\"\\\$`%'/&|"
 
         /** Services whose name the phones see */

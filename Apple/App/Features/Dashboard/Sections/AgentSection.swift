@@ -70,7 +70,7 @@ struct AgentSection: View {
     var body: some View {
         Section {
             if usesAgent {
-                LabeledContent("Agent") {
+                LabeledContent("Version") {
                     if let version, !version.isEmpty {
                         Text(verbatim: version).foregroundStyle(.secondary)
                     } else {
@@ -169,21 +169,21 @@ struct AgentSection: View {
                 Label {
                     Text(verbatim: UIL10n.string("The server answers. Agent %@.", version))
                 } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(StatusColor.ok)
                 }
                 .font(.footnote)
             case .installedUnknownVersion:
                 Label {
                     Text("The server answers, but does not report a version.")
                 } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(StatusColor.ok)
                 }
                 .font(.footnote)
             case .unreachable(let reason):
                 Label {
                     Text(verbatim: reason)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
                 }
                 .font(.footnote)
             }

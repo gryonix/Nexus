@@ -262,11 +262,12 @@ final class SettingsAssemblyTests: XCTestCase {
         return model
     }
 
-    /// Every answer survives the trip, field for field
+    /// Every answer survives the trip; two are decided when installing, not in the draft
     func testTheExportedSettingsAreTheFormsSettings() {
         let model = answeredModel()
         var fromDraft = model.snapshot().serviceSettings
         fromDraft.eraseMailOnDomainChange = model.makeServiceSettings().eraseMailOnDomainChange
+        fromDraft.xrayRealityPostQuantum = model.makeServiceSettings().xrayRealityPostQuantum
         XCTAssertEqual(model.makeServiceSettings(), fromDraft)
     }
 

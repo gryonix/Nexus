@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The devices of one protocol, as plain list rows
 struct VPNDeviceRows: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     /// Which protocol's devices these are
     let selected: ServiceID
     let onShowConfiguration: (VPNClientDevice) -> Void
@@ -81,7 +81,7 @@ struct VPNShownConfiguration: Identifiable {
 }
 
 struct VPNPanelOnlySection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     var body: some View {
         Section {

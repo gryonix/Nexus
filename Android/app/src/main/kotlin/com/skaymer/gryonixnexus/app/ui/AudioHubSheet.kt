@@ -46,6 +46,7 @@ import com.skaymer.gryonixnexus.servercontrol.AudioHubParser
 import com.skaymer.gryonixnexus.servercontrol.AudioHubSources
 import com.skaymer.gryonixnexus.servercontrol.AudioHubState
 import com.skaymer.gryonixnexus.servercontrol.Deployment
+import gryonixnexusd.v1.AudioOutput
 import kotlinx.coroutines.launch
 
 /** Calls one odio-api path on a deployment */
@@ -53,10 +54,10 @@ private typealias OdioCall = suspend (Deployment, String, String, String) -> Str
 
 /** Opens the hub's remote control */
 @Composable
-fun AudioHubRow(deployment: Deployment, odio: OdioCall) {
+fun AudioHubRow(deployment: Deployment, odio: OdioCall, audioOutputs: (suspend (Deployment) -> List<AudioOutput>)? = null) {
     var open by remember { mutableStateOf(false) }
     ValueRow(stringResource(R.string.audio_hub_controls), null, { open = true })
-    if (open) AudioHubSheet(deployment, odio) { open = false }
+    if (open) AudioHubSheet(deployment, odio, audioOutputs) { open = false }
 }
 
 private suspend fun fetchHub(deployment: Deployment, odio: OdioCall): AudioHubState {
@@ -72,13 +73,24 @@ private suspend fun fetchHub(deployment: Deployment, odio: OdioCall): AudioHubSt
 
 /** Remote control for the odio audio hub */
 @Composable
-fun AudioHubSheet(deployment: Deployment, odio: OdioCall, onClose: () -> Unit) {
+fun AudioHubSheet(
+    deployment: Deployment,
+    odio: OdioCall,
+    audioOutputs: (suspend (Deployment) -> List<AudioOutput>)? = null,
+    onClose: () -> Unit,
+) {
     var state by remember { mutableStateOf<AudioHubState?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     var sources by remember { mutableStateOf(AudioHubSources()) }
     var sourcesDraft by remember { mutableStateOf(AudioHubSources()) }
+    var outputs by remember { mutableStateOf<List<AudioOutput>?>(null) }
+    var outputsFailed by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(deployment.id) {
+        runCatching { audioOutputs?.invoke(deployment).orEmpty() }
+            .onSuccess { outputs = it }.onFailure { outputsFailed = it.message ?: it.toString() }
+    }
     LaunchedEffect(deployment.id, tick) {
         runCatching { fetchHub(deployment, odio) }
             .onSuccess { state = it; error = null }.onFailure { error = it.message ?: it.toString() }
@@ -116,7 +128,7 @@ fun AudioHubSheet(deployment: Deployment, odio: OdioCall, onClose: () -> Unit) {
             AudioHubPlayers(current.players, run)
             AudioHubServices(current.services, draft) { draft = it }
             AudioHubBluetooth(current, draft, { draft = it }, run)
-            AudioHubSourcesSections(sources, sourcesDraft) { sourcesDraft = it }
+            AudioHubSourcesSections(sources, sourcesDraft, outputs, outputsFailed) { sourcesDraft = it }
             AudioHubPendingBar(draft.calls(current).isNotEmpty() || sourcesDraft.changes(sources) != null, apply) {
                 draft = AudioHubDraft()
                 sourcesDraft = sources

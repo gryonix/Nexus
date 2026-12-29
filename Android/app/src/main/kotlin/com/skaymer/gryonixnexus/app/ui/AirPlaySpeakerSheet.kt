@@ -46,6 +46,8 @@ fun AirPlaySpeakerSheet(
         runCatching { audioOutputs?.invoke(deployment).orEmpty() }
             .onSuccess { outputs = it }.onFailure { failed = it.message ?: it.toString() }
     }
+    val shownOutput = ShairportSyncService.playable(draft.shairportOutput)
+    val bufferFloor = if (shownOutput.startsWith("hw:")) ShairportSyncOptions.PLUG_MINIMAL_BUFFER else 0.0
     val result = draft.copy(shairportOptions = ShairportSyncOptions.text(values))
     IOSSheet(
         title = stringResource(R.string.airplay_settings),
@@ -69,6 +71,7 @@ fun AirPlaySpeakerSheet(
     ) {
         GroupedSection(header = stringResource(R.string.speaker_section_speaker), note = stringResource(R.string.airplay_version_note)) {
             AirPlayVersionRow(draft.shairportMode, stringResource(R.string.airplay_version_note)) { mode -> draft = draft.copy(shairportMode = mode) }
+            SoundQualityRow(draft.shairportMode)
             FieldRow(
                 label = stringResource(R.string.airplay_name), value = draft.shairportName,
                 onValueChange = { draft = draft.copy(shairportName = it) },
@@ -85,8 +88,9 @@ fun AirPlaySpeakerSheet(
             val shown = SpeakerSettingsCatalog.hdmiVolume.take(if (values["cec_volume"] == "yes") 8 else 1)
             SettingsSection(R.string.speaker_section_hdmi, R.string.speaker_hdmi_note, shown, values) { values = it }
         }
+        SpeakerPowerSection(shownOutput.contains("vc4hdmi"), values) { values = it }
         SettingsSection(R.string.speaker_section_volume, R.string.speaker_volume_note, SpeakerSettingsCatalog.sound, values) { values = it }
-        SettingsSection(R.string.speaker_section_timing, R.string.speaker_timing_note, SpeakerSettingsCatalog.timing, values) { values = it }
+        SettingsSection(R.string.speaker_section_timing, R.string.speaker_timing_note, SpeakerSettingsCatalog.timing, values, bufferFloor) { values = it }
         SettingsSection(R.string.speaker_section_format, R.string.speaker_format_note, SpeakerSettingsCatalog.format, values) { values = it }
         SettingsSection(R.string.speaker_section_sessions, R.string.speaker_sessions_note, SpeakerSettingsCatalog.sessions, values) { values = it }
         GroupedSection {
@@ -96,17 +100,29 @@ fun AirPlaySpeakerSheet(
     }
 }
 
+/** What the phone sends in the chosen AirPlay version */
+@Composable
+private fun SoundQualityRow(mode: String) {
+    ValueRow(
+        title = stringResource(R.string.speaker_quality),
+        value = stringResource(if (mode == "airplay1") R.string.speaker_quality_lossless else R.string.speaker_quality_aac),
+        onClick = null,
+        infoNote = stringResource(R.string.speaker_quality_note),
+    )
+}
+
 @Composable
 private fun SettingsSection(
     header: Int,
     note: Int,
     settings: List<SpeakerSetting>,
     values: Map<String, String>,
+    bufferFloor: Double = 0.0,
     onChange: (Map<String, String>) -> Unit,
 ) {
     GroupedSection(header = stringResource(header), note = stringResource(note)) {
         settings.forEachIndexed { index, setting ->
-            SettingRow(setting, values, index < settings.lastIndex, onChange)
+            SettingRow(setting, values, index < settings.lastIndex, bufferFloor, onChange)
         }
     }
 }
@@ -116,6 +132,7 @@ internal fun ColumnScope.SettingRow(
     setting: SpeakerSetting,
     values: Map<String, String>,
     divider: Boolean,
+    bufferFloor: Double = 0.0,
     onChange: (Map<String, String>) -> Unit,
 ) {
     val title = stringResource(setting.title)
@@ -129,7 +146,7 @@ internal fun ColumnScope.SettingRow(
         }
         is SpeakerSetting.Control.Number -> NumberRow(setting, control.standard, setting.range.start, control.step,
             control.unit, stringResource(R.string.speaker_default), values, divider, onChange)
-        is SpeakerSetting.Control.Buffer -> NumberRow(setting, control.standard, control.minimal, control.step,
+        is SpeakerSetting.Control.Buffer -> NumberRow(setting, control.standard, maxOf(control.minimal, bufferFloor), control.step,
             control.unit, stringResource(R.string.speaker_choice_auto), values, divider, onChange)
     }
 }

@@ -18,6 +18,8 @@ public struct OdioService: ManagedService {
 
     public let id = ServiceID.odio
     public let displayName = "Audio hub (odio)"
+    public let companionApps = [CompanionApp(name: "Spotify", appStoreID: "324684580",
+        iosURLScheme: "spotify", androidPackage: "com.spotify.music")]
     public let systemImage = "hifispeaker.2"
     public let category = ServiceCategory.audio
     public let runtime = ServiceRuntime.systemd(unit: "odio-api")

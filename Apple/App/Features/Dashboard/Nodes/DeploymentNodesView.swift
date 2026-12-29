@@ -75,18 +75,16 @@ struct DeploymentNodesView: View {
                 Section {
                     ForEach(unroutable, id: \.rawValue) { service in
                         Label(displayName(of: service), systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(StatusColor.warning)
                     }
                 } header: {
-                    Text("Cannot be reached")
-                } footer: {
-                    Text("These services run on a server that does not answer on the public address itself. Install a mesh so the entry server can reach it.")
+                    InfoSectionHeader("Cannot be reached", note: "These services run on a server that does not answer on the public address itself. Install a mesh so the entry server can reach it.")
                 }
             }
         }
         .screenTitle(Text("Servers"))
         .raisedNavigationTitle()
-        .sheet(isPresented: $addingMachine) {
+        .paneSheet(isPresented: $addingMachine) {
             AddMachineSheet(deployment: deployment) { updated in
                 deployment = updated
                 onUpdate?(updated)

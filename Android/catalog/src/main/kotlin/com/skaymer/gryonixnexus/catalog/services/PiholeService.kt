@@ -1,6 +1,9 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.ServiceSettings
 import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.isOnForKey
+import com.skaymer.gryonixnexus.catalog.valueForKey
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
@@ -29,6 +32,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class PiholeService : ManagedService {
     override val id = ServiceID.PIHOLE
     override val displayName = "Pi-hole"
+    override val adminPath: String? = "/admin"
     override val systemImage = "shield.lefthalf.filled"
     override val category = ServiceCategory.NETWORK
 
@@ -54,6 +58,16 @@ class PiholeService : ManagedService {
             servers.joinToString("") { "\n      - $it" }
     }
 
+    /** FTL env lines for the non-default app settings */
+    private fun settingLines(settings: ServiceSettings): String {
+        var lines = ""
+        if (settings.isOnForKey("pihole_dnssec")) lines += "\n      FTLCONF_dns_dnssec: \"true\""
+        val level = settings.valueForKey("pihole_privacy_level")
+        if (level != "0") lines += "\n      FTLCONF_misc_privacylevel: \"$level\""
+        if (!settings.isOnForKey("pihole_query_logging")) lines += "\n      FTLCONF_dns_queryLogging: \"false\""
+        return lines
+    }
+
     override fun composeFile(context: ServiceContext): ComposeFile {
         val path = context.settings.piholePath
         val dnsBind = if (context.settings.piholeServesNetwork) "" else "127.0.0.1:"
@@ -77,7 +91,7 @@ class PiholeService : ManagedService {
                   # setting. What is actually reachable is decided by the
                   # published address below.
                   FTLCONF_dns_listeningMode: all
-                  FTLCONF_dns_upstreams: ${context.settings.piholeUpstreams}
+                  FTLCONF_dns_upstreams: ${context.settings.piholeUpstreams}@SETTINGS@
                 volumes:
                   - $path/etc-pihole:/etc/pihole
                 ports:
@@ -87,7 +101,10 @@ class PiholeService : ManagedService {
                   # prevented by the bind address or nowhere.
                   - "${dnsBind}53:53/tcp"
                   - "${dnsBind}53:53/udp"
-            """.trimIndent().embedding("DNS" to containerDNS(context.settings.piholeUpstreams)),
+            """.trimIndent().embedding(
+                "DNS" to containerDNS(context.settings.piholeUpstreams),
+                "SETTINGS" to settingLines(context.settings)
+            ),
             envTemplate = """
             PIHOLE_ADMIN_PASSWORD=__RANDOM__
             """.trimIndent()

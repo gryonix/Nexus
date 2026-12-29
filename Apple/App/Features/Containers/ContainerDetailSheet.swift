@@ -6,13 +6,13 @@ struct ContainerDetailSheet: View {
     let container: ContainerSummary
     let load: @Sendable (String) async throws -> ContainerDetail
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var detail: ContainerDetail?
     @State private var failure: String?
     @State private var revealed: Set<String> = []
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 if let failure {
                     Section {
@@ -35,7 +35,7 @@ struct ContainerDetailSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle(Text(verbatim: container.name))
             #if os(iOS) || os(tvOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -5,7 +5,7 @@ import SwiftUI
 /// SMART for every disk, read as root
 struct DiskHealthView: View {
     @ObservedObject var model: StorageViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var results: [DiskHealth]?
 
     private var disks: [ServerDisk] { model.hardware?.disks ?? [] }
@@ -20,7 +20,7 @@ struct DiskHealthView: View {
                 if let running = model.runningStep {
                     Label(running, systemImage: "hourglass")
                 } else if let failure = model.stepFailure {
-                    Text(verbatim: failure).foregroundStyle(.red)
+                    Text(verbatim: failure).foregroundStyle(StatusColor.critical)
                 } else {
                     Text("Reads what each disk reports about itself (SMART). smartmontools is installed on the server if it is missing.")
                 }

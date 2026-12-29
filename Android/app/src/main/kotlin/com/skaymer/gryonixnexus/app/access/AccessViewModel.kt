@@ -70,13 +70,14 @@ class AccessViewModel(
             }
             val stored = reports(deployment).load()
             val overrides = credentials(deployment).load()
-            val cards = stored.flatMap { report ->
+            val reported = stored.flatMap { report ->
                 AccessAccount.cards(
                     host = report.host,
                     sections = InstallReportParser.sections(report.text),
                     overrides = overrides,
                 )
             }
+            val cards = reported + AccessAccount.orphans(overrides, reported.map { it.id }.toSet())
             _state.value = AccessState(
                 accounts = cards.map { it.markingLoaded() },
                 isLoading = false,

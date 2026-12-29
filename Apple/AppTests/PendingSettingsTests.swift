@@ -9,17 +9,16 @@ import XCTest
 /// What waits in the bar, and what a refusal advises
 @MainActor
 final class PendingSettingsTests: XCTestCase {
-    func testHomeOnlySwitchesWaitOnlyWhenTheyDiffer() {
+    func testTheAccessChoiceWaitsOnlyWhenItDiffers() {
         var draft = HomeOnlyDraft()
-        XCTAssertFalse(draft.waits(homeOnly: false, noVPN: false))
-        draft.homeOnly = false
-        XCTAssertFalse(draft.waits(homeOnly: false, noVPN: false), "the same value is no change")
-        draft.homeOnly = true
-        XCTAssertTrue(draft.waits(homeOnly: false, noVPN: false))
-        XCTAssertFalse(draft.waits(homeOnly: true, noVPN: false), "the server already has it")
-        draft = HomeOnlyDraft(homeOnly: nil, noVPN: true)
-        XCTAssertTrue(draft.waits(homeOnly: true, noVPN: false))
-        XCTAssertFalse(draft.waits(homeOnly: true, noVPN: true))
+        XCTAssertFalse(draft.waits(saved: .internet), "nothing chosen is no change")
+        draft.mode = .internet
+        XCTAssertFalse(draft.waits(saved: .internet), "the same value is no change")
+        draft.mode = .homeAndVPN
+        XCTAssertTrue(draft.waits(saved: .internet))
+        XCTAssertFalse(draft.waits(saved: .homeAndVPN), "the server already has it")
+        draft.mode = .homeOnly
+        XCTAssertTrue(draft.waits(saved: .homeAndVPN))
     }
 
     func testOpenAPISwitchesWaitOnlyWhenTheyDiffer() throws {

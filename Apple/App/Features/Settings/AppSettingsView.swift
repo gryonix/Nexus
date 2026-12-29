@@ -8,91 +8,143 @@ import UIKit
 /// "Settings" tab root
 struct AppSettingsView: View {
     @State private var path = NavigationPath()
-    @ObservedObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     @Environment(\.openURL) private var openURL
     @ObservedObject private var modules = ModuleSettings.shared
+    @State private var searchText = ""
 
     var body: some View {
         NavigationStack(path: $path) {
             navigation(form)
+                .searchable(text: $searchText, prompt: Text("Search settings"))
         }
-        .popToRootOnReselect(.settings) { path = NavigationPath() }
     }
 
     private var form: some View {
         Form {
-            LicenseSettingsSection()
-            generalSection
-            networkSection
-            platformSections
-            aboutSections
+            if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                LicenseSettingsSection()
+                generalSection
+                networkSection
+                platformSections
+                aboutSections
+            } else {
+                SettingsSearchResults(query: searchText)
+            }
         }
     }
 
+    @ViewBuilder
     private var generalSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 AppearanceSettingsView()
             } label: {
                 Label("Appearance", systemImage: "paintbrush")
             }
-            NavigationLink {
-                SecuritySettingsView()
+            PaneLink {
+                SoundsAndHapticsView()
             } label: {
-                Label("Security", systemImage: "lock.shield")
+                Label("Sounds and haptics", systemImage: "speaker.wave.2")
             }
-            NavigationLink {
-                ModulesSettingsView()
+            #if !os(tvOS)
+            PaneLink {
+                WidgetSettingsView()
             } label: {
-                Label("Modules", systemImage: "puzzlepiece.extension")
-            }
-            if modules.isOn(.scripts) {
-                NavigationLink {
-                    ScriptsView()
-                } label: {
-                    Label("Scripts", systemImage: "terminal")
-                }
-            }
-            NavigationLink {
-                CloudSyncSettingsView()
-            } label: {
-                Label("iCloud sync", systemImage: "icloud")
-            }
-            NavigationLink {
-                NotificationSettingsView()
-            } label: {
-                Label("Push notifications", systemImage: "bell.badge")
-            }
-            #if os(iOS)
-            NavigationLink {
-                AppleTVSettingsView()
-            } label: {
-                Label("Apple TV", systemImage: "appletv")
+                Label("Widgets", systemImage: "square.grid.2x2")
             }
             #endif
             #if os(iOS)
-            NavigationLink {
+            PaneLink {
                 LiveActivitySettingsView()
             } label: {
                 Label(DynamicIsland.settingsTitle,
                       systemImage: DynamicIsland.isOnThisDevice ? "platter.filled.top.iphone" : "ipad")
             }
             #endif
+            PaneLink {
+                NotificationSettingsView()
+            } label: {
+                Label("Push notifications", systemImage: "bell.badge")
+            }
+            systemSettingsRow
+        } header: {
+            Text("General")
         }
+        Section {
+            PaneLink {
+                SecuritySettingsView()
+            } label: {
+                Label("Security", systemImage: "lock.shield")
+            }
+            PaneLink {
+                HomeSitesCertificateView()
+            } label: {
+                Label("Home sites certificate", systemImage: "checkmark.seal")
+            }
+            PaneLink {
+                CloudSyncSettingsView()
+            } label: {
+                Label("iCloud sync", systemImage: "icloud")
+            }
+        } header: {
+            Text("Security and sync")
+        }
+        Section {
+            PaneLink {
+                ModulesSettingsView()
+            } label: {
+                Label("Modules", systemImage: "puzzlepiece.extension")
+            }
+            if modules.isOn(.scripts) {
+                PaneLink {
+                    ScriptsView()
+                } label: {
+                    Label("Scripts", systemImage: "terminal")
+                }
+            }
+            #if os(iOS)
+            PaneLink {
+                AppleTVSettingsView()
+            } label: {
+                Label("Apple TV", systemImage: "appletv")
+            }
+            #endif
+        } header: {
+            Text("Features")
+        }
+    }
+
+    /// The phone's own settings for this app
+    @ViewBuilder
+    private var systemSettingsRow: some View {
+        #if os(iOS) || os(tvOS)
+        Button {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                openURL(url)
+            }
+        } label: {
+            Label("App System Settings", systemImage: "gear")
+        }
+        .rowActionButtonStyle()
+        .infoNote("App System Settings", "Language, notifications, Face ID and local network access for this app — the settings the phone owns rather than the app.")
+        #endif
     }
 
     private var networkSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 DNSAPISettingsView().licenseLocked()
             } label: {
                 Label("DNS API", systemImage: "cloud")
             }
-            NavigationLink {
+            PaneLink {
                 ProxySettingsView().licenseLocked()
             } label: {
                 Label("Proxies", systemImage: "arrow.triangle.swap")
             }
+        } header: {
+            Text("Network")
         }
     }
 
@@ -116,27 +168,12 @@ struct AppSettingsView: View {
             Text(verbatim: "Debug builds only.")
         }
         #endif
-
-        #if os(iOS) || os(tvOS)
-        Section {
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    openURL(url)
-                }
-            } label: {
-                Label("App System Settings", systemImage: "gear")
-            }
-            .rowActionButtonStyle()
-        } footer: {
-            Text("Language, notifications, Face ID and local network access for this app — the settings the phone owns rather than the app.")
-        }
-        #endif
     }
 
     @ViewBuilder
     private var aboutSections: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 AboutView()
             } label: {
                 Label("About", systemImage: "info.circle")
@@ -163,7 +200,7 @@ struct AppSettingsView: View {
     private func navigation(_ base: some View) -> some View {
         base
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .formRowButtons()
             .frame(minWidth: 420, minHeight: 300)
             #endif
@@ -175,6 +212,11 @@ struct AppSettingsView: View {
                 case .appearance: AppearanceSettingsView()
                 case .proxies: ProxySettingsView().licenseLocked()
                 case .sections: TabBarSettingsView()
+                #if os(tvOS)
+                case .widgets: EmptyView()
+                #else
+                case .widgets: WidgetSettingsView()
+                #endif
                 #if DEBUG
                 case .cards: AppearanceCardsView()
                 #if os(tvOS)
@@ -205,6 +247,9 @@ struct AppSettingsView: View {
                 if ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_WIDGETS"] != nil {
                     path.append(SettingsPage.widgetGallery)
                 }
+                if ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_WIDGET_SETTINGS"] != nil {
+                    path.append(SettingsPage.widgets)
+                }
             }
             #endif
     }
@@ -218,6 +263,7 @@ struct AppSettingsView: View {
         case appearance
         case proxies
         case sections
+        case widgets
         #if DEBUG
         case cards
         /// Every widget, drawn from this device's own snapshot
@@ -231,7 +277,7 @@ struct AppearanceSettingsView: View {
     private var accentRaw = AppAccentSettings.storedChoice().rawValue
     @AppStorage(MetricsDisplaySettings.cardColumnsKey)
     private var cardColumnsRaw = ServerCardColumns.one.rawValue
-    @AppStorage(ServerProblemCards.shownKey) private var problemSummary = true
+    @AppStorage(ProblemSummaryMode.key) private var problemSummaryRaw = ""
     @AppStorage(ServerProblemCards.hiddenKey) private var hiddenTiles = ""
     @ObservedObject private var tabs = TabBarSettings.shared
     @ObservedObject private var metrics = MetricsPreferences.shared
@@ -241,51 +287,53 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink {
+                PaneLink {
                     AppearanceAppView()
                 } label: {
                     pageRow("App", systemImage: "app.badge", value: Text(accent.title))
                 }
             }
             Section {
-                NavigationLink {
+                PaneLink {
                     TabBarSettingsView()
                 } label: {
                     pageRow("Sections", systemImage: "square.grid.2x2",
                             value: Text(verbatim: "\(tabs.order.filter { !tabs.hidden.contains($0) }.count)/\(tabs.order.count)"))
                 }
                 #if os(iOS) || os(tvOS)
-                NavigationLink {
-                    AppearanceBarsView()
-                } label: {
-                    pageRow("Bars", systemImage: "rectangle.bottomthird.inset.filled",
-                            value: Text(tabs.barStyle.title))
+                if AppearanceBarsView.isOffered {
+                    PaneLink {
+                        AppearanceBarsView()
+                    } label: {
+                        Label("Bars", systemImage: "rectangle.bottomthird.inset.filled")
+                    }
                 }
                 #endif
             }
             Section {
-                NavigationLink {
+                PaneLink {
                     AppearanceProblemSummaryView()
                 } label: {
                     pageRow("Problem summary", systemImage: "square.grid.4x3.fill",
                             value: Text(verbatim: AppearanceProblemSummaryView.summary(
-                                shown: problemSummary, hiddenRaw: hiddenTiles)))
+                                mode: ProblemSummaryMode.stored(problemSummaryRaw),
+                                hiddenRaw: hiddenTiles)))
                 }
-                NavigationLink {
+                PaneLink {
                     AppearanceCardsView()
                 } label: {
                     pageRow("Server cards", systemImage: "rectangle.grid.1x2",
                             value: Text(MetricsDisplaySettings
                                 .cardColumns(from: cardColumnsRaw).cardSize.localizedName))
                 }
-                NavigationLink {
+                PaneLink {
                     AppearanceServerScreenView()
                 } label: {
                     pageRow("Server screen", systemImage: "square.stack.3d.up",
                             value: Text(ServiceGroupingChoice(
                                 override: tabs.groupServicesByCategoryOverride).title))
                 }
-                NavigationLink {
+                PaneLink {
                     AppearanceChartsView()
                 } label: {
                     pageRow("Metrics and charts", systemImage: "chart.xyaxis.line",
@@ -294,7 +342,7 @@ struct AppearanceSettingsView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -314,28 +362,13 @@ struct AppearanceSettingsView: View {
 }
 
 struct AppearanceAppView: View {
-    @AppStorage(Haptics.settingKey) private var hapticsEnabled = true
-
     var body: some View {
         Form {
             AppIconPicker()
-
             AppAccentPicker()
-
-            Section {
-                Toggle("Haptic feedback", isOn: $hapticsEnabled)
-            } header: {
-                InfoSectionHeader("Haptic feedback") {
-                    #if os(macOS)
-                    Text("Buttons answer a press with a short tap. Only trackpads that support it can play one.")
-                    #else
-                    Text("Buttons answer a press with a short tap.")
-                    #endif
-                }
-            }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -346,26 +379,17 @@ struct AppearanceAppView: View {
 
 #if os(iOS) || os(tvOS)
 struct AppearanceBarsView: View {
+    /// From iOS 26 the strips are Apple's glass bar
+    static var isOffered: Bool {
+        if #available(iOS 26.0, tvOS 26.0, *) { return false }
+        return true
+    }
+
     @ObservedObject private var tabs = TabBarSettings.shared
 
     var body: some View {
         Form {
             Section {
-                WrappingPicker("Bottom tab bar", selection: $tabs.barStyle) {
-                    ForEach(BarStyle.allCases) { style in
-                        Text(style.title).tag(style)
-                    }
-                }
-                WrappingPicker("Server section strip", selection: $tabs.sectionStripStyle) {
-                    ForEach(BarStyle.allCases) { style in
-                        Text(style.title).tag(style)
-                    }
-                }
-                WrappingPicker("Server section labels", selection: $tabs.sectionLabels) {
-                    ForEach(SectionLabels.allCases) { labels in
-                        Text(labels.title).tag(labels)
-                    }
-                }
                 WrappingPicker("Server groups", selection: $tabs.groupStripStyle) {
                     ForEach(BarStyle.allCases) { style in
                         Text(style.title).tag(style)
@@ -377,7 +401,7 @@ struct AppearanceBarsView: View {
                     }
                 }
             } header: {
-                InfoSectionHeader("Bars", note: "This app's own bar scrolls and shows every section; Apple's divides the width evenly. The bar at the bottom of the app, the section strip at the top of a server and the strip of server groups are set separately. Holding a group for its own menu — rename, delete, which servers are in it — works on either strip.")
+                InfoSectionHeader("Bars", note: "This app's own bar scrolls and shows every section; Apple's divides the width evenly. Holding a group for its own menu — rename, delete, which servers are in it — works on either strip.")
             }
         }
         .bottomBarClearance()
@@ -392,6 +416,8 @@ struct AppearanceCardsView: View {
     private var indicatorStyleRaw = MetricsIndicatorStyle.bars.rawValue
     @AppStorage(MetricsDisplaySettings.cardColumnsKey)
     private var cardColumnsRaw = ServerCardColumns.one.rawValue
+    @AppStorage(MetricsDisplaySettings.cardDensityKey)
+    private var densityRaw = CardDensity.large.rawValue
     @AppStorage(WakeButtonSettings.delayKey) private var wakeDelay = WakeButtonSettings.defaultDelay
 
     var body: some View {
@@ -409,7 +435,7 @@ struct AppearanceCardsView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -432,6 +458,14 @@ struct AppearanceCardsView: View {
                 Text("Line").tag(MetricsIndicatorStyle.track.rawValue)
                 Text("Rings").tag(MetricsIndicatorStyle.rings.rawValue)
                 Text("Minimal").tag(MetricsIndicatorStyle.minimal.rawValue)
+            }
+            WrappingPicker("Card style", selection: Binding(
+                get: { MetricsDisplaySettings.cardDensity(from: densityRaw) },
+                set: { densityRaw = $0.rawValue }
+            )) {
+                ForEach(CardDensity.allCases) { density in
+                    Text(density.title).tag(density)
+                }
             }
         } header: {
             InfoSectionHeader("Server metric cards", note: "Half-width cards carry fewer numbers and share a row with each other. This is the starting size for every server; a single card can be resized from its own menu, and the load indicator can be overridden per server too.")
@@ -469,7 +503,7 @@ struct AppearanceChartsView: View {
             }
 
             Section {
-                NavigationLink {
+                PaneLink {
                     OfferedRangesView()
                 } label: {
                     LabeledContent("Periods") {
@@ -477,7 +511,7 @@ struct AppearanceChartsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                NavigationLink {
+                PaneLink {
                     OfferedMetricsView()
                 } label: {
                     LabeledContent("Metrics") {
@@ -490,7 +524,7 @@ struct AppearanceChartsView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -500,28 +534,44 @@ struct AppearanceChartsView: View {
 }
 
 struct AppearanceServerScreenView: View {
+    var body: some View {
+        ServerScreenSettingsForm(server: nil)
+            #if os(macOS)
+            .formRowButtons()
+            #endif
+            .screenTitle("Server screen")
+            .raisedNavigationTitle()
+    }
+}
+
+/// How the strip of server sections looks
+struct ServerSectionStripRows: View {
     @ObservedObject private var tabs = TabBarSettings.shared
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Collapsible sites list", isOn: $tabs.sitesCollapsible)
-                WrappingPicker("Group services by category", selection: groupingChoice) {
-                    ForEach(ServiceGroupingChoice.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-            } header: {
-                InfoSectionHeader("Server screen", note: "The server screen lists every installed service's web address. With a full catalog that is a dozen links pushing the rest of the screen down — the first switch lets that section be folded away. Grouping files installed services under their category (Files, Media, VPN, …) instead of listing them one by one; on Automatic it turns itself on for a server that runs two or more services of the same kind, which is when a category header actually shortens the list.")
+        WrappingPicker("Server section labels", selection: $tabs.sectionLabels) {
+            ForEach(SectionLabels.allCases) { labels in
+                Text(labels.title).tag(labels)
             }
         }
-        #if os(macOS)
-        .formStyle(.grouped)
-        .formRowButtons()
-        #endif
-        .bottomBarClearance()
-        .screenTitle("Server screen")
-        .raisedNavigationTitle()
+    }
+}
+
+/// How the server screen lists sites and services
+struct ServerScreenListSection: View {
+    @ObservedObject private var tabs = TabBarSettings.shared
+
+    var body: some View {
+        Section {
+            Toggle("Collapsible sites list", isOn: $tabs.sitesCollapsible)
+            WrappingPicker("Group services by category", selection: groupingChoice) {
+                ForEach(ServiceGroupingChoice.allCases) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+        } header: {
+            InfoSectionHeader("Sites and services", note: "The server screen lists every installed service's web address. With a full catalog that is a dozen links pushing the rest of the screen down — the first switch lets that section be folded away. Grouping files installed services under their category (Files, Media, VPN, …) instead of listing them one by one; on Automatic it turns itself on for a server that runs two or more services of the same kind, which is when a category header actually shortens the list.")
+        }
     }
 }
 
@@ -556,7 +606,7 @@ enum ServiceGroupingChoice: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-extension AppearanceServerScreenView {
+extension ServerScreenListSection {
     /// The stored override (`nil` = automatic) as a picker selection
     var groupingChoice: Binding<ServiceGroupingChoice> {
         Binding {

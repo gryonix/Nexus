@@ -53,7 +53,7 @@ struct WorldMapView: View {
                 Label("Whole world", systemImage: "arrow.down.right.and.arrow.up.left")
                     .labelStyle(.iconOnly)
                     .padding(8)
-                    .background(.thinMaterial, in: Circle())
+                    .glassPanel(in: Circle(), fallback: .thinMaterial)
             }
             .buttonStyle(.plain)
             .padding(6)
@@ -68,7 +68,7 @@ struct WorldMapView: View {
                       systemImage: "arrow.up.left.and.arrow.down.right")
                     .labelStyle(.iconOnly)
                     .padding(8)
-                    .background(.thinMaterial, in: Circle())
+                    .glassPanel(in: Circle(), fallback: .thinMaterial)
             }
             .buttonStyle(.plain)
             .padding(6)

@@ -33,6 +33,8 @@ public struct Deployment: Identifiable, Codable, Sendable, Hashable {
     public var tintName: String?
     /// How big this server's card is drawn
     public var cardSize: ServerCardSize?
+    /// Large or small card; `nil` follows the app setting
+    public var cardDensity: ServerCardDensity?
     /// Public-internet (default) or local-network-only — see `DeploymentScope`
     public var scope: DeploymentScope
     /// Machines beyond what `entry`/`homeWGAddress` can describe
@@ -46,6 +48,8 @@ public struct Deployment: Identifiable, Codable, Sendable, Hashable {
     public var wakeOnLANBroadcast: String?
     /// Runs the VPN on the relay instead of at home
     public var vpnOnRelay: Bool?
+    /// Quantum-safe SSH key exchange on this device; `nil` is on
+    public var postQuantumSSH: Bool?
     /// Login on the home machine; `nil` reuses the entry user
     public var homeUser: String?
     /// Services closed on the relay
@@ -132,12 +136,14 @@ public struct Deployment: Identifiable, Codable, Sendable, Hashable {
         iconSymbol = try container.decodeIfPresent(String.self, forKey: .iconSymbol)
         tintName = try container.decodeIfPresent(String.self, forKey: .tintName)
         cardSize = try container.decodeIfPresent(ServerCardSize.self, forKey: .cardSize)
+        cardDensity = try container.decodeIfPresent(ServerCardDensity.self, forKey: .cardDensity)
         scope = try container.decodeIfPresent(DeploymentScope.self, forKey: .scope) ?? .publicInternet
         storedNodes = try container.decodeIfPresent([DeploymentNode].self, forKey: .storedNodes)
         placement = try container.decodeIfPresent(ServicePlacement.self, forKey: .placement)
         wakeOnLANMAC = try container.decodeIfPresent(String.self, forKey: .wakeOnLANMAC)
         wakeOnLANBroadcast = try container.decodeIfPresent(String.self, forKey: .wakeOnLANBroadcast)
         vpnOnRelay = try container.decodeIfPresent(Bool.self, forKey: .vpnOnRelay)
+        postQuantumSSH = try container.decodeIfPresent(Bool.self, forKey: .postQuantumSSH)
         homeUser = try container.decodeIfPresent(String.self, forKey: .homeUser)
         homeOnlyServices = try container.decodeIfPresent(Set<ServiceID>.self, forKey: .homeOnlyServices) ?? []
         homeOnlyNoVPN = try container.decodeIfPresent(Set<ServiceID>.self, forKey: .homeOnlyNoVPN) ?? []
@@ -164,12 +170,14 @@ public struct Deployment: Identifiable, Codable, Sendable, Hashable {
         try container.encodeIfPresent(iconSymbol, forKey: .iconSymbol)
         try container.encodeIfPresent(tintName, forKey: .tintName)
         try container.encodeIfPresent(cardSize, forKey: .cardSize)
+        try container.encodeIfPresent(cardDensity, forKey: .cardDensity)
         try container.encode(scope, forKey: .scope)
         try container.encodeIfPresent(storedNodes, forKey: .storedNodes)
         try container.encodeIfPresent(placement, forKey: .placement)
         try container.encodeIfPresent(wakeOnLANMAC, forKey: .wakeOnLANMAC)
         try container.encodeIfPresent(wakeOnLANBroadcast, forKey: .wakeOnLANBroadcast)
         try container.encodeIfPresent(vpnOnRelay, forKey: .vpnOnRelay)
+        try container.encodeIfPresent(postQuantumSSH, forKey: .postQuantumSSH)
         try container.encodeIfPresent(homeUser, forKey: .homeUser)
         if !homeOnlyServices.isEmpty {
             try container.encode(homeOnlyServices, forKey: .homeOnlyServices)
@@ -185,8 +193,8 @@ public struct Deployment: Identifiable, Codable, Sendable, Hashable {
     private enum CodingKeys: String, CodingKey {
         case id, name, topology, domain, additionalDomains, entry, homeWGAddress, wgInterface
         case services, serviceSettings, timeouts, tags, metricsIndicatorStyle, usesPasswordAuth
-        case usesAgent, iconSymbol, tintName, cardSize, scope, storedNodes, placement
-        case wakeOnLANMAC, wakeOnLANBroadcast, vpnOnRelay, homeUser, homeOnlyServices
+        case usesAgent, iconSymbol, tintName, cardSize, cardDensity, scope, storedNodes, placement
+        case wakeOnLANMAC, wakeOnLANBroadcast, vpnOnRelay, postQuantumSSH, homeUser, homeOnlyServices
         case homeOnlyNoVPN, homeOnlyDNSRemoved
     }
 

@@ -4,7 +4,7 @@ import ServiceCatalog
 import SwiftUI
 
 struct VPNClientsView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     /// Which protocol is shown
     @State private var selection: ServiceID?

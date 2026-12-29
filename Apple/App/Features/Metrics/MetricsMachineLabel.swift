@@ -16,4 +16,9 @@ extension Deployment {
         case nil: return node.endpoint.host
         }
     }
+
+    /// Every machine's label, for the widgets' rows
+    var widgetMachineLabels: [String] {
+        nodes.compactMap { metricsMachineLabel(for: $0.sshHost) }
+    }
 }

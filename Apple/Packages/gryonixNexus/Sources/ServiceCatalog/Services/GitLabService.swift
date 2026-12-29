@@ -9,6 +9,7 @@ public struct GitLabService: ManagedService {
 
     public let id = ServiceID.gitlab
     public let displayName = "GitLab"
+    public let adminPath: String? = "/admin"
     public let systemImage = "chevron.left.forwardslash.chevron.right"
     /// Empty ON PURPOSE, even though Forgejo covers the same need
     public let category = ServiceCategory.code

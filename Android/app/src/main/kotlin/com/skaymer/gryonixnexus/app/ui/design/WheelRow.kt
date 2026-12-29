@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.skaymer.gryonixnexus.app.shell.Haptics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -72,6 +73,8 @@ private fun Wheel(choices: List<String>, selected: Int, onSelect: (Int) -> Unit)
     val middle by remember { derivedStateOf { state.middle(linePx) } }
     val wanted by rememberUpdatedState(selected)
     val report by rememberUpdatedState(onSelect)
+    val haptics = LocalHaptics.current
+    LaunchedEffect(middle) { if (state.isScrollInProgress) haptics(Haptics.Feel.SELECTION) }
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }.filter { !it }.collect {
             val rested = state.middle(linePx)

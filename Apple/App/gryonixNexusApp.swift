@@ -1,4 +1,5 @@
 import AgentClient
+import ServerControl
 import SwiftUI
 import VPNTunnel
 
@@ -43,18 +44,29 @@ struct gryonixNexusApp: App {
                     .permissionsOnboarding()
             }
             .appAccentTint()
-            .buttonStyle(HapticButtonStyle())
             #if os(macOS)
-            .formStyle(.grouped)
+            .formStyle(DesktopFormStyle())
+            #else
+            .buttonStyle(HapticButtonStyle())
             #endif
             .onChange(of: scenePhase) { _, phase in handle(phase) }
             .task { OperationActivities.shared.endOrphans() }
             .task { PurchaseStore.shared.start() }
             .licensePromptHost()
             #if DEBUG
+            #if !STORE_EDITION
             .task { if DemoVPNSession.isAsked { await DemoVPNSession.start() } }
+            #endif
             .task { await LiveActivityProbe.runBurst() }
             .task { await probeOperationCard() }
+            #if !STORE_EDITION
+            .task { await probeProfileInstall() }
+            #endif
+            #endif
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+                Haptics.play(.selection)
+            }
             #endif
             .onOpenURL { url in
                 if url.isFileURL, url.pathExtension == DeploymentTransferService.fileExtension {
@@ -83,6 +95,15 @@ struct gryonixNexusApp: App {
         #endif
 
         #if os(macOS)
+        WindowGroup(for: UUID.self) { $deploymentID in
+            if let deploymentID {
+                ServerWindow(deploymentID: deploymentID)
+                    .appAccentTint()
+                    .formStyle(DesktopFormStyle())
+            }
+        }
+        .defaultSize(width: 760, height: 720)
+
         MenuBarExtra(isInserted: $menuBarItemShown) {
             MenuBarVPNView(tunnel: TunnelController.shared)
         } label: {
@@ -103,6 +124,7 @@ struct gryonixNexusApp: App {
         if phase == .active { Task { await NotifyFleetSync.shared.refreshTokenIfAllowed() } }
         if phase == .active { Task { await LicenseStore.shared.refreshIfDue() } }
         if phase == .active { CloudSync.shared.scheduleSync(after: 0) }
+        if phase == .active { Task { await FleetEventLog.shared.importDelivered() } }
         #if os(iOS)
         if phase == .active { Task { await AppleTVLink.shared.vouchAll() } }
         #endif
@@ -116,6 +138,17 @@ struct gryonixNexusApp: App {
         guard let reason = parts.first else { return }
         AgentRefusals.shared.remember(AgentRefusal(reason: reason, args: Array(parts.dropFirst()), message: message))
     }
+
+    #if !STORE_EDITION
+    /// Installs a sample DNS profile, to watch the Safari hand-off
+    private func probeProfileInstall() async {
+        guard ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_INSTALL_PROFILE"] != nil,
+              let profile = DohProfile.mobileconfig(url: "https://dns.example.net/dns-query/demo", serverName: "orion")
+        else { return }
+        try? await Task.sleep(for: .seconds(2))
+        _ = try? await ProfileInstaller.install(profile, fileName: "orion-dns.mobileconfig")
+    }
+    #endif
 
     private func probeOperationCard() async {
         guard LiveActivityProbe.isEnabled else { return }

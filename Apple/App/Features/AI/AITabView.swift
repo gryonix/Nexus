@@ -37,7 +37,7 @@ struct AITabView: View {
     private var list: some View {
         CardList {
             Section {
-                NavigationLink { AIProviderSettingsView() } label: {
+                PaneLink { AIProviderSettingsView() } label: {
                     if settings.isConfigured {
                         Label(title: { Text(verbatim: "\(settings.providerID) · \(settings.model)") },
                               icon: { Image(systemName: "slider.horizontal.3") })

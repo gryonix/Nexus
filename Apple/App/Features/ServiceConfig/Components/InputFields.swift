@@ -47,18 +47,11 @@ struct TechnicalField: View {
 
     @ViewBuilder private func field(alignment: TextAlignment = .trailing) -> some View {
         #if os(macOS)
-        TextField(title, text: $text)
+        TextField(text: $text, prompt: Text(verbatim: prompt)) { Text(title) }
             .labelsHidden()
             .multilineTextAlignment(.trailing)
             .foregroundStyle(.primary)
             .autocorrectionDisabled()
-            .overlay(alignment: .trailing) {
-                if text.isEmpty {
-                    Text(verbatim: prompt)
-                        .foregroundStyle(.secondary)
-                        .allowsHitTesting(false)
-                }
-            }
         #else
         TextField(title, text: $text, prompt: Text(verbatim: prompt).foregroundStyle(.secondary))
             .labelsHidden()

@@ -17,7 +17,7 @@ struct ServiceLogsSheet: View {
     let source: Source
 
     @StateObject private var model = ServiceLogsModel()
-    @Environment(\.dismiss) private var dismissSheet
+    @PaneDismiss private var dismissSheet
     @Environment(\.sidePaneClose) private var paneClose
 
     var body: some View {
@@ -118,14 +118,14 @@ struct ServiceLogsSheet: View {
             }
         case .streaming:
             Label("Live", systemImage: "dot.radiowaves.left.and.right")
-                .font(.caption).foregroundStyle(.green)
+                .font(.caption).foregroundStyle(StatusColor.ok)
         case .ended:
             Label(model.isLive ? "Stream ended" : "Snapshot",
                   systemImage: model.isLive ? "stop.circle" : "clock")
                 .font(.caption).foregroundStyle(.secondary)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.red)
+                .font(.caption).foregroundStyle(StatusColor.critical)
                 .lineLimit(2)
         }
     }

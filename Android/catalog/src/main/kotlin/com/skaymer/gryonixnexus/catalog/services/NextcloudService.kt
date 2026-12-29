@@ -6,6 +6,7 @@ import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -27,11 +28,15 @@ import com.skaymer.gryonixnexus.catalog.UninstallSpec
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
 import com.skaymer.gryonixnexus.catalog.WebIngress
 import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.isChanged
+import com.skaymer.gryonixnexus.catalog.valueForKey
 
 /** Nextcloud (files/calendar/contacts): nextcloud + mariadb + redis behind the shared Caddy ingress */
 class NextcloudService : ManagedService {
     override val id = ServiceID.NEXTCLOUD
     override val displayName = "Nextcloud"
+    override val adminPath: String? = "/settings/admin"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Nextcloud", "1125420102", "nc", "com.nextcloud.client"))
     override val systemImage = "icloud"
     override val category = ServiceCategory.FILES
     override val usesSharedAdminLogin = true
@@ -84,7 +89,7 @@ class NextcloudService : ManagedService {
                   NEXTCLOUD_ADMIN_USER: ${context.settings.adminUsername}
                   NEXTCLOUD_ADMIN_PASSWORD: ${SH}{NEXTCLOUD_ADMIN_PASSWORD}
                   NEXTCLOUD_TRUSTED_DOMAINS: $trusted
-                  @PROXY@
+                  @PROXY@@LIMITS@
                 volumes:
                   - $path/data:/var/www/html
                 ports:
@@ -97,7 +102,7 @@ class NextcloudService : ManagedService {
                   - app
                 volumes:
                   - $path/data:/var/www/html
-            """.trimIndent().embedding("PROXY" to proxyEnvironment(context)),
+            """.trimIndent().embedding("PROXY" to proxyEnvironment(context), "LIMITS" to phpLimits(context)),
             envTemplate = """
             MYSQL_ROOT_PASSWORD=__RANDOM__
             MYSQL_PASSWORD=__RANDOM__
@@ -105,6 +110,15 @@ class NextcloudService : ManagedService {
             """.trimIndent()
         )
     }
+
+    /** PHP limits, written only when changed */
+    private fun phpLimits(context: ServiceContext): String =
+        listOf(
+            "PHP_UPLOAD_LIMIT" to "nextcloud_upload_limit", "PHP_MEMORY_LIMIT" to "nextcloud_memory_limit",
+            "APACHE_BODY_LIMIT" to "nextcloud_body_limit",
+        )
+            .filter { (_, key) -> context.settings.isChanged(key) }
+            .joinToString("") { (variable, key) -> "\n      $variable: \"${context.settings.valueForKey(key)}\"" }
 
     /** Caddy's headers, and HTTPS links on a public server */
     private fun proxyEnvironment(context: ServiceContext): String =

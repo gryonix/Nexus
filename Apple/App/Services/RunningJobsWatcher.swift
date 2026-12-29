@@ -32,12 +32,31 @@ final class RunningJobsWatcher {
         guard #available(macOS 15.0, *) else { return }
         await resumeWaiting()
         let fleet = (try? FileDeploymentStore().load()) ?? []
-        for deployment in fleet where !DemoServer.isDemo(deployment) {
-            if InstallSessionRegistry.shared.existingSession(for: deployment.id)?.isInstalling == true { continue }
-            await adoptJobs(of: deployment)
-            await adoptDetachedJobs(of: deployment)
+        await withTaskGroup(of: Void.self) { group in
+            for deployment in fleet where !DemoServer.isDemo(deployment) {
+                group.addTask { await self.adoptAll(of: deployment) }
+            }
         }
         OperationActivities.shared.endUnclaimed()
+    }
+
+    /// Picks up what runs on the server just opened
+    func sweep(_ deployment: Deployment) async {
+        guard #available(macOS 15.0, *), !DemoServer.isDemo(deployment) else { return }
+        await adoptAll(of: deployment)
+    }
+
+    /// Servers being read right now
+    private var adopting: Set<UUID> = []
+
+    @available(macOS 15.0, *)
+    private func adoptAll(of deployment: Deployment) async {
+        guard !adopting.contains(deployment.id) else { return }
+        if InstallSessionRegistry.shared.existingSession(for: deployment.id)?.isInstalling == true { return }
+        adopting.insert(deployment.id)
+        defer { adopting.remove(deployment.id) }
+        await adoptJobs(of: deployment)
+        await adoptDetachedJobs(of: deployment)
     }
 
     /// Opens the run a push named

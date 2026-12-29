@@ -28,6 +28,7 @@ struct PreRestoreCopiesList: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             Spacer()
             ConfirmedRemoveButton(

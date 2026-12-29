@@ -9,7 +9,8 @@ struct MetricsDashboardView: View {
     @State private var editing: MetricPanel?
     @State private var path = NavigationPath()
     @State private var arranging = false
-    @ObservedObject private var navigator = AppNavigator.shared
+    @State private var editingCharts = false
+    private let navigator = AppNavigator.shared
 
     private func openHistory(for deploymentID: UUID) {
         navigator.clearSectionServer(for: .metrics)
@@ -45,7 +46,15 @@ struct MetricsDashboardView: View {
                     Label("Arrange panels", systemImage: "arrow.up.arrow.down")
                 }
                 .disabled(store.panels.count < 2)
+                Button {
+                    editingCharts = true
+                } label: {
+                    Label("Metrics and charts", systemImage: "slider.horizontal.3")
+                }
             })
+            .paneSheet(isPresented: $editingCharts) {
+                MenuPageSheet { AppearanceChartsView() }
+            }
             .onReceive(navigator.$sectionServer.compactMap {
                 $0?.tab == .metrics ? $0?.deploymentID : nil
             }) { openHistory(for: $0) }
@@ -67,17 +76,17 @@ struct MetricsDashboardView: View {
             .navigationDestination(for: TopProcessesTarget.self) { target in
                 TopProcessesView(target: target)
             }
-            .sheet(isPresented: $adding) {
+            .paneSheet(isPresented: $adding) {
                 MetricPanelEditor(deployments: servers.deployments, panel: nil) { panel in
                     store.add(panel)
                 }
             }
-            .sheet(item: $editing) { panel in
+            .paneSheet(item: $editing) { panel in
                 MetricPanelEditor(deployments: servers.deployments, panel: panel) { updated in
                     store.replace(updated)
                 }
             }
-            .sheet(isPresented: $arranging) {
+            .paneSheet(isPresented: $arranging) {
                 MetricPanelReorderView(deployments: servers.deployments)
             }
             .task {
@@ -86,7 +95,6 @@ struct MetricsDashboardView: View {
                 MetricsCache.shared.prune(keeping: Set(servers.deployments.map(\.id)))
             }
         }
-        .popToRootOnReselect(.metrics) { path = NavigationPath() }
     }
 
     private var emptyState: some View {
@@ -290,7 +298,7 @@ struct MetricPanelCard: View, Equatable {
         if let errorMessage, points.isEmpty {
             Label(errorMessage, systemImage: "wifi.exclamationmark")
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
                 .lineLimit(2)
         } else if points.isEmpty {
             Text("Collecting…")
@@ -303,6 +311,7 @@ struct MetricPanelCard: View, Equatable {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .contentTransition(.numericText())
         }
     }
 
@@ -377,7 +386,7 @@ private struct PanelActionsButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $showing) {
+        .paneSheet(isPresented: $showing) {
             MetricPanelActionsSheet(title: title, subtitle: subtitle,
                                     onEdit: { onEdit?() },
                                     onDelete: { onDelete?() })
@@ -440,7 +449,7 @@ private struct MetricBadge: View, Equatable {
             }
             #endif
         }
-        .sheet(isPresented: $choosing) {
+        .paneSheet(isPresented: $choosing) {
             MetricChoiceSheet(offered: offeredMetrics, selected: metrics) { chosen in
                 onMetrics?(chosen)
             }
@@ -469,6 +478,7 @@ private struct MetricBadge: View, Equatable {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             if let chevron {
                 Image(systemName: chevron)

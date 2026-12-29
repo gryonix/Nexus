@@ -20,6 +20,26 @@ class HapticsTests {
     }
 
     @Test
+    fun `an old switch becomes a level and the level keeps the switch in step`() {
+        val store = InMemorySettingsStore()
+        store.setBoolean(Haptics.KEY, false)
+        assertEquals(Haptics.Level.OFF, store.hapticsLevel())
+        store.setHapticsLevel(Haptics.Level.IMPORTANT)
+        assertEquals(Haptics.Level.IMPORTANT, store.hapticsLevel())
+        assertTrue(store.hapticsEnabled())
+        assertEquals(true, store.boolean(Haptics.KEY))
+    }
+
+    @Test
+    fun `important only keeps outcomes and drops taps`() {
+        assertTrue(Haptics.allows(Haptics.Level.IMPORTANT, Haptics.Feel.FAILURE))
+        assertTrue(Haptics.allows(Haptics.Level.IMPORTANT, Haptics.Feel.WEIGHTY))
+        assertFalse(Haptics.allows(Haptics.Level.IMPORTANT, Haptics.Feel.TAP))
+        assertFalse(Haptics.allows(Haptics.Level.IMPORTANT, Haptics.Feel.SELECTION))
+        assertFalse(Haptics.allows(Haptics.Level.OFF, Haptics.Feel.SUCCESS))
+    }
+
+    @Test
     fun `the key is the one the other app writes`() {
         assertEquals("haptics.enabled", Haptics.KEY)
     }
@@ -54,7 +74,7 @@ class HapticsTests {
 
     @Test
     fun `every feel maps to a constant on the oldest device supported`() {
-        assertEquals(4, Haptics.Feel.entries.size)
+        assertEquals(5, Haptics.Feel.entries.size)
         for (feel in Haptics.Feel.entries) {
             Haptics.constant(feel, sdk = Build.VERSION_CODES.O)
         }

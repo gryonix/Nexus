@@ -40,10 +40,9 @@ struct SplashGate<Content: View>: View {
     @State private var colour = AppIconChoice.default.colour
     @State private var opacity: Double = 1
 
-    private static var fade: Duration { .milliseconds(500) }
+    private static var fade: Duration { .milliseconds(300) }
     private static var settle: Duration { .milliseconds(160) }
-    private static var beforeContent: Duration { .milliseconds(500) }
-    private static var floor: Duration { .milliseconds(200) }
+    private static var recolourTime: Duration { .milliseconds(450) }
     private static var ceiling: Duration { .seconds(4) }
 
     var body: some View {
@@ -62,22 +61,26 @@ struct SplashGate<Content: View>: View {
             #else
             AppIconSettings.applyDockIcon()
             #endif
-            let chosen = AppIconSettings.storedChoice().colour
-            if !reduceMotion, chosen != AppIconChoice.default.colour {
-                withAnimation(.easeInOut(duration: 0.45)) { colour = chosen }
-                try? await Task.sleep(for: Self.beforeContent)
-            } else {
-                colour = chosen
-            }
+            let started = ContinuousClock.now
+            let recolours = recolour(to: AppIconSettings.storedChoice().colour)
             isContentMounted = true
-
-            try? await Task.sleep(for: Self.floor)
             await waitForContent()
+            if recolours { try? await Task.sleep(until: started + Self.recolourTime) }
             try? await Task.sleep(for: Self.settle)
-            withAnimation(.easeInOut(duration: 0.5)) { opacity = 0 }
+            withAnimation(.easeInOut(duration: 0.3)) { opacity = 0 }
             try? await Task.sleep(for: Self.fade)
             isVisible = false
         }
+    }
+
+    /// Tints the splash like the icon; true if animated
+    private func recolour(to chosen: Color) -> Bool {
+        guard !reduceMotion, chosen != AppIconChoice.default.colour else {
+            colour = chosen
+            return false
+        }
+        withAnimation(.easeInOut(duration: 0.45)) { colour = chosen }
+        return true
     }
 
     private func waitForContent() async {

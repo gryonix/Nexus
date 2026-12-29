@@ -9,6 +9,7 @@ public struct OpenWebUIService: ManagedService {
 
     public let id = ServiceID.openWebUI
     public let displayName = "Open WebUI"
+    public let adminPath: String? = "/admin"
     public let systemImage = "bubble.left.and.text.bubble.right"
     public let category = ServiceCategory.ai
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -70,6 +71,8 @@ public struct OpenWebUIService: ManagedService {
     public func composeFile(_ context: ServiceContext) -> ComposeFile? {
         let path = context.settings.openWebUIPath
         let signups = context.settings.openWebUIAllowSignups ? "true" : "false"
+        let role = context.settings.value(forKey: "open_webui_default_role")
+        let roleLine = role == "pending" ? "" : "\n      DEFAULT_USER_ROLE: \"\(role)\""
         let engine = engineURL(context).map { "\n      OLLAMA_BASE_URL: \"\($0)\"" } ?? ""
         let gateway = gatewayURL(context).map {
             """
@@ -99,7 +102,7 @@ public struct OpenWebUIService: ManagedService {
                   # Session signing key. Generated on the server — regenerating
                   # it on every start would sign every existing session out.
                   WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
-                  ENABLE_SIGNUP: "\(signups)"\(engine)\(gateway)\(search)
+                  ENABLE_SIGNUP: "\(signups)"\(roleLine)\(engine)\(gateway)\(search)
                 volumes:
                   - \(path)/data:/app/backend/data
                 ports:

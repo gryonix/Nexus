@@ -20,7 +20,7 @@ struct OfferedRangesView: View {
                 InfoSectionHeader("Periods", note: "The periods offered under a chart. Each one reads the collector's own data — this only decides which are on the slider.")
             }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .bottomBarClearance()
         .screenTitle("Periods")
         .raisedNavigationTitle()
@@ -47,7 +47,7 @@ struct OfferedMetricsView: View {
                 InfoSectionHeader("Metrics", note: "Temperature only appears for servers that report one, whether or not it is offered here.")
             }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .bottomBarClearance()
         .screenTitle("Metrics")
         .raisedNavigationTitle()

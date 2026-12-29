@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.app.session
 
+import com.skaymer.gryonixnexus.app.licensing.LicenseGate
 import com.skaymer.gryonixnexus.app.secrets.DeploymentSecrets
 import com.skaymer.gryonixnexus.app.secrets.InMemorySecretStore
 import com.skaymer.gryonixnexus.app.servers.ProxyStore
@@ -17,7 +18,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /** The dial itself, against real SSH daemons */
@@ -53,6 +56,16 @@ class ServerSessionsLiveTests {
     }
 
     private fun requireLab() = assumeTrue(!seed.isNullOrEmpty(), "the live lab is not up")
+
+    @BeforeEach
+    fun licensed() {
+        LicenseGate.unlocked = true
+    }
+
+    @AfterEach
+    fun locked() {
+        LicenseGate.unlocked = false
+    }
 
     @Test
     fun `a server is reached at its own address`() = runBlocking {

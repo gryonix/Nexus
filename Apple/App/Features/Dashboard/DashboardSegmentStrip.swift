@@ -14,8 +14,8 @@ struct DashboardSegmentStrip: View {
             items: tabs.map {
                 StripItem(id: $0.rawValue, title: $0.localizedTitle,
                           identifier: "dashboard.section.\($0.rawValue)",
-                          iconName: labels == .icons ? $0.iconName(tunnelActive: tunnelActive) : nil,
-                          showsTitle: labels == .text)
+                          iconName: !labels.showsTitle ? $0.iconName(tunnelActive: tunnelActive) : nil,
+                          showsTitle: labels.showsTitle)
             },
             selection: Binding(get: { selection.rawValue },
                                set: { id in

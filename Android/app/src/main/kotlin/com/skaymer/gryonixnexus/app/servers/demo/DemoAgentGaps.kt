@@ -22,6 +22,10 @@ import gryonixnexusd.v1.PortProbe
 import gryonixnexusd.v1.ProbePublicPortsRequest
 import gryonixnexusd.v1.ProbePublicPortsResponse
 import gryonixnexusd.v1.RemoveNetworkRequest
+import gryonixnexusd.v1.AccessMode
+import gryonixnexusd.v1.AccessState
+import gryonixnexusd.v1.ServiceAccess
+import gryonixnexusd.v1.SetAccessRequest
 import gryonixnexusd.v1.SetHomeOnlyPortsRequest
 import gryonixnexusd.v1.SetHomeOnlyPortsResponse
 import gryonixnexusd.v1.SetLocalAliasRequest
@@ -35,6 +39,7 @@ import gryonixnexusd.v1.VpnSpeedFacts
 object DemoAgentGaps {
     fun answer(path: String, request: ByteArray, machine: DemoAgentMachine): ByteArray? =
         exposure(path, request, machine)
+            ?: sharedCA(path, request, machine)
             ?: networks(path, request, machine)
             ?: audio(path, request)
             ?: vpnOrAPI(path, request, machine)
@@ -70,6 +75,12 @@ object DemoAgentGaps {
                     stored.homeOnlyPorts = SetHomeOnlyPortsRequest.ADAPTER.decode(request).ports
                     SetHomeOnlyPortsResponse(ports = stored.homeOnlyPorts).demoPayload()
                 }
+                "/gryonixnexusd.v1.Exposure/SetAccess" -> {
+                    setAccess(SetAccessRequest.ADAPTER.decode(request), stored)
+                    AccessState(services = stored.access.values.sortedBy { it.service }).demoPayload()
+                }
+                "/gryonixnexusd.v1.Exposure/GetAccess" ->
+                    AccessState(services = stored.access.values.sortedBy { it.service }).demoPayload()
                 "/gryonixnexusd.v1.Exposure/ProbePublicPorts" -> {
                     val closed = stored.homeOnlyPorts.map { it.port }.toSet()
                     ProbePublicPortsResponse(
@@ -77,10 +88,57 @@ object DemoAgentGaps {
                             .map { PortProbe(port = it, open_ = it !in closed) },
                     ).demoPayload()
                 }
-                "/gryonixnexusd.v1.Exposure/GetLocalRootCA" -> GetLocalRootCAResponse(pem = DEMO_ROOT_PEM).demoPayload()
+                "/gryonixnexusd.v1.Exposure/GetLocalRootCA" ->
+                    GetLocalRootCAResponse(pem = stored.sharedCA.root_pem.ifEmpty { DEMO_ROOT_PEM }).demoPayload()
                 else -> null
             }
         }
+
+    /** Shared authority and quantum-safe switches; profiles stay unsigned */
+    private fun sharedCA(path: String, request: ByteArray, machine: DemoAgentMachine): ByteArray? =
+        DemoAgentState.memory(machine) { stored ->
+            when (path) {
+                "/gryonixnexusd.v1.Exposure/GetSharedCA" -> stored.sharedCA.demoPayload()
+                "/gryonixnexusd.v1.Exposure/SetSharedCA" -> {
+                    val asked = gryonixnexusd.v1.SetSharedCARequest.ADAPTER.decode(request)
+                    stored.sharedCA = if (asked.root_pem.isEmpty()) gryonixnexusd.v1.SharedCAState()
+                    else gryonixnexusd.v1.SharedCAState(root_pem = asked.root_pem, intermediate_pem = asked.intermediate_pem)
+                    stored.sharedCA.demoPayload()
+                }
+                "/gryonixnexusd.v1.Exposure/SignProfile" -> gryonixnexusd.v1.SignProfileResponse().demoPayload()
+                "/gryonixnexusd.v1.Exposure/GetPostQuantum" -> stored.postQuantum.demoPayload()
+                "/gryonixnexusd.v1.Exposure/SetPostQuantum" -> {
+                    val asked = gryonixnexusd.v1.SetPostQuantumRequest.ADAPTER.decode(request)
+                    stored.postQuantum = when (asked.channel) {
+                        "https" -> stored.postQuantum.copy(https = asked.on)
+                        "openvpn" -> stored.postQuantum.copy(openvpn = asked.on)
+                        else -> stored.postQuantum
+                    }
+                    stored.postQuantum.demoPayload()
+                }
+                else -> null
+            }
+        }
+
+    private fun setAccess(asked: SetAccessRequest, stored: DemoAgentState.Memory) {
+        val old = stored.access[asked.service]?.ports.orEmpty()
+        stored.homeOnlyPorts = stored.homeOnlyPorts.filter { port -> old.none { it.port == port.port && it.proto == port.proto } }
+        stored.localAliases.removeAll(asked.hosts.toSet())
+        if (asked.mode == AccessMode.ACCESS_MODE_INTERNET) {
+            stored.access.remove(asked.service)
+            return
+        }
+        stored.homeOnlyPorts = stored.homeOnlyPorts + asked.ports
+        stored.localAliases.addAll(asked.hosts)
+        stored.access[asked.service] = ServiceAccess(
+            service = asked.service,
+            mode = asked.mode,
+            hosts = asked.hosts,
+            ports = asked.ports,
+            in_sync = true,
+            local_names = aliases(asked.hosts).aliases,
+        )
+    }
 
     private fun mcp(on: Boolean) = McpAccessState(
         enabled = on,

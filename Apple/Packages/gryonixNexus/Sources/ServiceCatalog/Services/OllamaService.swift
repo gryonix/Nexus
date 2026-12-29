@@ -54,7 +54,7 @@ public struct OllamaService: ManagedService {
                   # Answer requests from the other containers on this host, not
                   # only from inside its own. The port is still bound to
                   # loopback below, so this widens nothing the outside can see.
-                  OLLAMA_HOST: "0.0.0.0:\(Self.apiPort)"
+                  OLLAMA_HOST: "0.0.0.0:\(Self.apiPort)"\(AppSettingEnvLines.ollama(context.settings))
                 volumes:
                   # Models. The one bind mount in this catalog that is expected
                   # to reach tens of gigabytes.

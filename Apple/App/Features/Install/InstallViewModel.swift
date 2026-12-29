@@ -529,7 +529,7 @@ final class InstallViewModel: ObservableObject {
             }
             jobs.forget(deployment: deployment.id, service: service.id)
             if service.id == ServiceID.mailcow || service.id == ServiceID.mailu
-                || service.id == ServiceID.dockerMailserver {
+                || service.id == ServiceID.dockerMailserver || service.id == ServiceID.stalwart {
                 dkimRecordsFromStream.append(
                     contentsOf: (try? await AgentDkimOperations(client: client, gate: gate)
                         .fetchRecords()) ?? [])

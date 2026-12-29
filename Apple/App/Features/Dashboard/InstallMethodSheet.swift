@@ -34,7 +34,7 @@ struct InstallMethodSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     Button(action: installHere) {
@@ -56,16 +56,14 @@ struct InstallMethodSheet: View {
                 if !scripts.isEmpty {
                     Section {
                         ForEach(scripts) { artifact in
-                            NavigationLink {
+                            PaneLink {
                                 ArtifactDetailView(artifact: artifact)
                             } label: {
                                 SimpleArtifactRow(artifact: artifact)
                             }
                         }
                     } header: {
-                        Text("Or run the scripts yourself")
-                    } footer: {
-                        Text("Or run the script yourself on the server — open it to copy or share the file.")
+                        InfoSectionHeader("Or run the scripts yourself", note: "Or run the script yourself on the server — open it to copy or share the file.")
                     }
                 }
             }

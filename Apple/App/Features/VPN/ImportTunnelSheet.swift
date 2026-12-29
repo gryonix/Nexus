@@ -11,8 +11,8 @@ import UIKit
 
 /// Adds a tunnel from a configuration of another server
 struct ImportTunnelSheet: View {
-    @ObservedObject var tunnel: TunnelController
-    @Environment(\.dismiss) private var dismiss
+    var tunnel: TunnelController
+    @PaneDismiss private var dismiss
     @State private var text = ""
     @State private var name = ""
     /// The name stops following the suggestion once typed
@@ -22,13 +22,13 @@ struct ImportTunnelSheet: View {
     @State private var saveError: String?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 configurationSection
                 if scanning { scannerSection }
                 nameSection
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle("Add a configuration")
             .toolbar { toolbar }
             .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.data, .text]) { read($0) }

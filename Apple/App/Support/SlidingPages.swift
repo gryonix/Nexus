@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pages side by side; the chosen one slides into view
+/// Pages side by side; the chosen one slides in
 struct SlidingPages<Page: Hashable, Content: View>: View {
     let pages: [Page]
     let selection: Page
@@ -17,10 +17,19 @@ struct SlidingPages<Page: Hashable, Content: View>: View {
     static var motion: Animation { .smooth(duration: 0.38 * SlideSpeed.factor) }
 
     var body: some View {
+        #if os(macOS)
+        content(selection).id(selection)
+        #else
+        sliding
+        #endif
+    }
+
+    private var sliding: some View {
         let resting = shown ?? selection
-        ZStack {
+        return ZStack {
             ForEach(pages.filter { kept.contains($0) || $0 == selection }, id: \.self) { page in
-                content(page)
+                KeptPage(live: page == selection || page == leaving || page == resting) { content(page) }
+                    .equatable()
                     .offset(x: offset(of: page, resting: resting))
                     .opacity(page == resting || page == leaving || page == selection ? 1 : 0)
                     .allowsHitTesting(page == selection)
@@ -67,6 +76,15 @@ struct SlidingPages<Page: Hashable, Content: View>: View {
             if shown == page { leaving = nil }
         }
     }
+}
+
+private struct KeptPage<Content: View>: View, Equatable {
+    let live: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+
+    nonisolated static func == (old: Self, new: Self) -> Bool { !old.live && !new.live }
 }
 
 /// Stretches slides for frame-by-frame checks

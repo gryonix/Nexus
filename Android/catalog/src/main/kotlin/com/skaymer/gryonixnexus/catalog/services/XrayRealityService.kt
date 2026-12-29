@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -19,6 +20,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class XrayRealityService : ManagedService {
     override val id = ServiceID.XRAY_REALITY
     override val displayName = "VLESS / Reality"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp.GRYONIX_VPN)
     override val systemImage = "eye.slash"
     override val category = ServiceCategory.VPN
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)

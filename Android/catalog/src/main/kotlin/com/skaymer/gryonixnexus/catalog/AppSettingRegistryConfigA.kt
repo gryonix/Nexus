@@ -1,0 +1,147 @@
+package com.skaymer.gryonixnexus.catalog
+
+/** Settings written into service configuration files, and Qdrant env. */
+internal object AppSettingRegistryConfigA {
+    val all: List<AppSetting> = listOf(
+        AppSetting(
+            key = "mosquitto_max_connections", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("-1", "Unlimited"), AppSetting.Choice("50", "50"), AppSetting.Choice("100", "100"), AppSetting.Choice("500", "500"), AppSetting.Choice("1000", "1000"))),
+            defaultValue = "-1", title = "Connection limit",
+            note = "The most clients the broker accepts at once. Unlimited by default.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "mosquitto_message_size_limit", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("0", "No limit"), AppSetting.Choice("65536", "64 KB"), AppSetting.Choice("1048576", "1 MB"), AppSetting.Choice("10485760", "10 MB"), AppSetting.Choice("104857600", "100 MB"))),
+            defaultValue = "0", title = "Message size limit",
+            note = "The largest message the broker accepts. Larger ones are dropped.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "mosquitto_persistence", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Toggle,
+            defaultValue = "true", title = "Keep data across restarts",
+            note = "When off, queued messages and retained messages are lost when the broker restarts.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "mosquitto_connection_messages", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Toggle,
+            defaultValue = "true", title = "Log connections",
+            note = "When off, client connects and disconnects are not written to the log.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "mosquitto_log_level", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("default", "Normal"), AppSetting.Choice("quiet", "Errors and warnings"), AppSetting.Choice("debug", "Everything"))),
+            defaultValue = "default", title = "Log detail",
+            note = "How much the broker writes to its log.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "mosquitto_client_expiration", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("never", "Never"), AppSetting.Choice("1d", "After 1 day"), AppSetting.Choice("1w", "After 1 week"), AppSetting.Choice("1m", "After 1 month"))),
+            defaultValue = "never", title = "Forget absent clients",
+            note = "Remove a client's saved session after it has been away this long.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "mosquitto_max_queued", service = ServiceID.MOSQUITTO,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("100", "100"), AppSetting.Choice("1000", "1000"), AppSetting.Choice("10000", "10000"))),
+            defaultValue = "1000", title = "Queued messages per client",
+            note = "How many messages wait for a client that is offline.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "zigbee2mqtt_log_level", service = ServiceID.ZIGBEE2MQTT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("debug", "Debug"), AppSetting.Choice("info", "Info"), AppSetting.Choice("warning", "Warnings"), AppSetting.Choice("error", "Errors"))),
+            defaultValue = "info", title = "Log level",
+            note = "How much Zigbee2MQTT writes to its log.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "zigbee2mqtt_last_seen", service = ServiceID.ZIGBEE2MQTT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("disable", "Off"), AppSetting.Choice("ISO_8601", "ISO 8601 (UTC)"), AppSetting.Choice("ISO_8601_local", "ISO 8601 (local time)"), AppSetting.Choice("epoch", "Unix time"))),
+            defaultValue = "disable", title = "Last seen",
+            note = "Adds the time of a device's last message to what it publishes.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "zigbee2mqtt_homeassistant", service = ServiceID.ZIGBEE2MQTT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Toggle,
+            defaultValue = "false", title = "Home Assistant discovery",
+            note = "When on, devices appear in Home Assistant by themselves through the broker.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "zigbee2mqtt_availability", service = ServiceID.ZIGBEE2MQTT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Toggle,
+            defaultValue = "false", title = "Device availability",
+            note = "When on, Zigbee2MQTT checks devices and reports which are offline.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "zigbee2mqtt_channel", service = ServiceID.ZIGBEE2MQTT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("11", "11"), AppSetting.Choice("15", "15"), AppSetting.Choice("20", "20"), AppSetting.Choice("25", "25"))),
+            defaultValue = "11", title = "Zigbee channel",
+            note = "Changing it may force some devices to be paired again. Change it only to avoid Wi-Fi interference.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "home_assistant_keep_days", service = ServiceID.HOME_ASSISTANT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("3", "3 days"), AppSetting.Choice("5", "5 days"), AppSetting.Choice("10", "10 days"), AppSetting.Choice("30", "30 days"), AppSetting.Choice("90", "90 days"))),
+            defaultValue = "10", title = "History kept",
+            note = "How long the recorder keeps states and events before purging them.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "home_assistant_commit_interval", service = ServiceID.HOME_ASSISTANT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("1", "1 second"), AppSetting.Choice("5", "5 seconds"), AppSetting.Choice("15", "15 seconds"), AppSetting.Choice("30", "30 seconds"))),
+            defaultValue = "5", title = "History write interval",
+            note = "How often the recorder writes to its database. Longer spares the disk.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "home_assistant_log_level", service = ServiceID.HOME_ASSISTANT,
+            group = AppSetting.Group.CONFIG_FILE, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("critical", "Critical"), AppSetting.Choice("error", "Errors"), AppSetting.Choice("warning", "Warnings"), AppSetting.Choice("info", "Info"), AppSetting.Choice("debug", "Debug"))),
+            defaultValue = "warning", title = "Log level",
+            note = "The default log level of every integration.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "qdrant_log_level", service = ServiceID.QDRANT,
+            group = AppSetting.Group.PARAMETERS, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("ERROR", "ERROR"), AppSetting.Choice("WARN", "WARN"), AppSetting.Choice("INFO", "INFO"), AppSetting.Choice("DEBUG", "DEBUG"), AppSetting.Choice("TRACE", "TRACE"))),
+            defaultValue = "INFO", title = "Log level",
+            note = "How much Qdrant writes to its log.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "qdrant_telemetry_disabled", service = ServiceID.QDRANT,
+            group = AppSetting.Group.PARAMETERS, kind = AppSetting.Kind.Toggle,
+            defaultValue = "false", title = "Disable usage statistics",
+            note = "When on, Qdrant does not send anonymous usage statistics to its developers.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "qdrant_max_request_mb", service = ServiceID.QDRANT,
+            group = AppSetting.Group.PARAMETERS, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("32", "32 MB"), AppSetting.Choice("64", "64 MB"), AppSetting.Choice("128", "128 MB"), AppSetting.Choice("256", "256 MB"), AppSetting.Choice("512", "512 MB"))),
+            defaultValue = "32", title = "Request size limit",
+            note = "The largest single request the API accepts. Raise it for big batches of vectors.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "qdrant_enable_cors", service = ServiceID.QDRANT,
+            group = AppSetting.Group.PARAMETERS, kind = AppSetting.Kind.Toggle,
+            defaultValue = "true", title = "Allow browser access (CORS)",
+            note = "When off, web pages on other sites cannot call the API from a browser.",
+            needsRestart = true,
+        ),
+        AppSetting(
+            key = "qdrant_max_search_threads", service = ServiceID.QDRANT,
+            group = AppSetting.Group.PARAMETERS, kind = AppSetting.Kind.Choices(listOf(AppSetting.Choice("0", "Automatic"), AppSetting.Choice("1", "1"), AppSetting.Choice("2", "2"), AppSetting.Choice("4", "4"), AppSetting.Choice("8", "8"))),
+            defaultValue = "0", title = "Search threads",
+            note = "How many threads one search may use. Automatic follows the processor count.",
+            needsRestart = true,
+        )
+    )
+}

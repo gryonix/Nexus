@@ -47,8 +47,30 @@ class FleetSnapshotStoreTest {
     }
 
     @Test
+    fun `servers gone from the app leave the widgets`() {
+        val store = store()
+        store.updateServer("a", "orion") { it }
+        store.updateServer("b", "draco") { it }
+        assertTrue(store.keepServers(setOf("b")))
+        assertEquals(listOf("b"), store.read()!!.servers.map { it.id })
+    }
+
+    @Test
+    fun `a server quiet for hours counts as unreachable`() {
+        val old = System.currentTimeMillis() - 2 * 86_400_000L
+        val quiet = FleetSnapshot.Server("a", "attic", services = FleetSnapshot.ServicesSummary(5, 0, old),
+            metrics = FleetSnapshot.Reading(cpuPercent = 43.0, takenAt = old))
+        val snapshot = FleetSnapshot(servers = listOf(quiet))
+        assertEquals(1, snapshot.unreachableServerCount)
+        assertEquals(0, snapshot.totalServices)
+        assertEquals(null, quiet.freshMetrics)
+        assertEquals(WidgetPresentation.Verdict.UNKNOWN, WidgetPresentation.server(quiet))
+    }
+
+    @Test
     fun `verdicts follow the readings`() {
-        val well = FleetSnapshot(servers = listOf(FleetSnapshot.Server("a", "orion", services = FleetSnapshot.ServicesSummary(3, 0, 1))))
+        val now = System.currentTimeMillis()
+        val well = FleetSnapshot(servers = listOf(FleetSnapshot.Server("a", "orion", services = FleetSnapshot.ServicesSummary(3, 0, now))))
         assertEquals(WidgetPresentation.Verdict.WELL, WidgetPresentation.fleet(well))
         assertEquals(WidgetPresentation.Verdict.UNKNOWN, WidgetPresentation.fleet(FleetSnapshot()))
         assertEquals(WidgetPresentation.Verdict.ATTENTION, WidgetPresentation.updates(FleetSnapshot.UpdatesSummary(1, 3, null, 1)))

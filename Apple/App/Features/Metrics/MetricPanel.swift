@@ -149,7 +149,8 @@ final class MetricPanelStore: ObservableObject {
     }
 
     private func persist() {
-        guard let data = try? JSONEncoder().encode(panels) else { return }
+        let stored = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([MetricPanel].self, from: $0) }
+        guard stored != panels, let data = try? JSONEncoder().encode(panels) else { return }
         defaults.set(data, forKey: Self.key)
     }
 }

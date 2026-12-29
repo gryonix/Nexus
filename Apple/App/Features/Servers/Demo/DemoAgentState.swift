@@ -25,6 +25,12 @@ actor DemoAgentState {
         var devices: [Gryonixnexusd_V1_Device] = []
         var jobs: [Gryonixnexusd_V1_Job] = []
         var vault: [String: String] = [:]
+        var sharedCA = Gryonixnexusd_V1_SharedCAState()
+        var postQuantum = Gryonixnexusd_V1_PostQuantumState.with {
+            $0.https = true
+            $0.openvpn = true
+            $0.openvpnInstalled = true
+        }
         var models: [String] = ["llama3.2:3b", "qwen2.5:7b"]
         var modFiles: [String: [String]] = [:]
         /// Per VPN protocol id
@@ -46,6 +52,7 @@ actor DemoAgentState {
         var mcpOn = false
         var localAliases: [String] = []
         var homeOnlyPorts: [Gryonixnexusd_V1_HomeOnlyPort] = []
+        var access: [String: Gryonixnexusd_V1_ServiceAccess] = [:]
         var agentAutoUpdate = true
         var preRestoreCopies: [String] = []
     }

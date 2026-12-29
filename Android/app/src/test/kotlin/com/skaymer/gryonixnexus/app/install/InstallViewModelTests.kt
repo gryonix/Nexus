@@ -135,6 +135,7 @@ class InstallViewModelTests {
             { _, _ -> InstallViewModel.Installing { _, _, _, _ -> emptyFlow() } },
         saveReport: (String, String) -> Unit = { _, _ -> },
         appPublicKey: String? = "ssh-ed25519 AAAAC3Nz test",
+        removeContainer: suspend (Deployment, String) -> Unit = { _, _ -> },
     ) = InstallViewModel(
         scope = scope,
         deployment = deployment,
@@ -145,6 +146,7 @@ class InstallViewModelTests {
         browsers = { it as? RemoteFileBrowser },
         sleeper = {},
         saveReport = saveReport,
+        removeContainer = removeContainer,
     )
 
     // -------------------------------------------------------------- Targets
@@ -317,6 +319,7 @@ class InstallViewModelTests {
         bundle: GeneratedBundle,
         deployment: Deployment,
         saveReport: (String, String) -> Unit = { _, _ -> },
+        removeContainer: suspend (Deployment, String) -> Unit = { _, _ -> },
         installing: (SSHCommandRunner, InstallTarget) -> InstallViewModel.Installing,
     ): InstallViewModel {
         val model = model(
@@ -325,6 +328,7 @@ class InstallViewModelTests {
             deployment = deployment,
             installing = installing,
             saveReport = saveReport,
+            removeContainer = removeContainer,
         )
         for (target in model.state.value.targets) {
             model.edit(target.slot) { it.copy(address = "203.0.113.20") }
@@ -343,6 +347,59 @@ class InstallViewModelTests {
 
         assertIs<InstallState.Phase.Finished>(model.state.value.phase)
         assertEquals("Firewall", model.state.value.stage)
+    }
+
+    @Test
+    fun `removing the blocking container resumes the install`() = runTest {
+        val removed = mutableListOf<String>()
+        var runs = 0
+        val model = readyModel(
+            this, singleHostBundle(), server(),
+            removeContainer = { _, name -> removed += name },
+        ) { _, _ ->
+            InstallViewModel.Installing { _, _, _, _ ->
+                runs += 1
+                flow {
+                    if (runs == 1) throw IllegalStateException("blocked")
+                    emit(SetupEvent.Done)
+                }
+            }
+        }
+        runCurrent()
+        model.start()
+        runCurrent()
+        assertIs<InstallState.Phase.Failed>(model.state.value.phase)
+
+        model.removeContainerAndRetry("nextcloud") {}
+        runCurrent()
+
+        assertEquals(listOf("nextcloud"), removed)
+        assertIs<InstallState.Phase.Finished>(model.state.value.phase)
+    }
+
+    @Test
+    fun `a failed removal does not resume the install`() = runTest {
+        var failures = 0
+        var runs = 0
+        val model = readyModel(
+            this, singleHostBundle(), server(),
+            removeContainer = { _, _ -> throw IllegalStateException("denied") },
+        ) { _, _ ->
+            InstallViewModel.Installing { _, _, _, _ ->
+                runs += 1
+                flow { throw IllegalStateException("blocked") }
+            }
+        }
+        runCurrent()
+        model.start()
+        runCurrent()
+
+        model.removeContainerAndRetry("nextcloud") { failures += 1 }
+        runCurrent()
+
+        assertEquals(1, failures)
+        assertEquals(1, runs)
+        assertIs<InstallState.Phase.Failed>(model.state.value.phase)
     }
 
     @Test

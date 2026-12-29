@@ -9,6 +9,7 @@ public struct ForgejoService: ManagedService {
 
     public let id = ServiceID.forgejo
     public let displayName = "Forgejo"
+    public let adminPath: String? = "/-/admin"
     public let systemImage = "arrow.triangle.branch"
     public let category = ServiceCategory.code
     public let usesSharedAdminLogin = true
@@ -38,6 +39,12 @@ public struct ForgejoService: ManagedService {
             ? "\(shared)-gryonix" : shared
     }
 
+    static let smtpNames = SMTPNames(
+        service: "forgejo", fixed: [("FORGEJO__mailer__ENABLED", "true")], host: "FORGEJO__mailer__SMTP_ADDR",
+        port: "FORGEJO__mailer__SMTP_PORT", security: "FORGEJO__mailer__PROTOCOL",
+        securityValues: ["smtp+starttls", "smtps", "smtp"], username: "FORGEJO__mailer__USER",
+        password: "FORGEJO__mailer__PASSWD", from: "FORGEJO__mailer__FROM")
+
     public func sshPort(_ context: ServiceContext) -> Int? {
         let port = context.settings.forgejoSSHPort
         return port > 0 ? port : nil
@@ -45,6 +52,10 @@ public struct ForgejoService: ManagedService {
 
     public func composeFile(_ context: ServiceContext) -> ComposeFile? {
         let path = context.settings.forgejoPath
+        let registrationClosed = context.settings.isOn(key: "forgejo_open_registration") ? "false" : "true"
+        let signInLine = (context.settings.isOn(key: "forgejo_require_signin")
+            ? "\n      FORGEJO__service__REQUIRE_SIGNIN_VIEW: \"true\"" : "")
+            + AppSettingEnv.leading(context, AppSettingEnv.forgejo)
         let host = hostname(context)
         let ssh = sshPort(context)
         let sshSettings = ssh.map { port in
@@ -101,7 +112,7 @@ public struct ForgejoService: ManagedService {
                   FORGEJO__security__INSTALL_LOCK: "true"
                   # Closed by default — this is a personal forge on a public
                   # URL. Further users are invited from Site Administration.
-                  FORGEJO__service__DISABLE_REGISTRATION: "true"
+                  FORGEJO__service__DISABLE_REGISTRATION: "\(registrationClosed)"\(signInLine)\(SMTPEnvironment.lines(context, Self.smtpNames))
                 volumes:
                   - \(path)/data:/var/lib/gitea
                   - /etc/localtime:/etc/localtime:ro

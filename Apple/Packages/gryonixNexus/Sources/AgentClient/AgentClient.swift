@@ -218,12 +218,107 @@ public struct AgentClient: Sendable {
         return response.mailboxes
     }
 
+    // MARK: Service users
+
+    private static let usersPath = "/gryonixnexusd.v1.ServiceUsers/"
+
+    public func userCapabilities(serviceID: String) async throws -> Gryonixnexusd_V1_UserCapabilities {
+        var req = Gryonixnexusd_V1_ServiceUsersRequest()
+        req.serviceID = serviceID
+        return try await unary(Self.usersPath + "GetUserCapabilities", req)
+    }
+
+    public func listServiceUsers(serviceID: String) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_ServiceUsersRequest()
+        req.serviceID = serviceID
+        return try await unary(Self.usersPath + "ListServiceUsers", req)
+    }
+
+    public func createServiceUser(_ req: Gryonixnexusd_V1_CreateServiceUserRequest) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        try await unary(Self.usersPath + "CreateServiceUser", req)
+    }
+
+    public func deleteServiceUser(serviceID: String, userID: String) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_ServiceUserTarget()
+        req.serviceID = serviceID
+        req.userID = userID
+        return try await unary(Self.usersPath + "DeleteServiceUser", req)
+    }
+
+    public func setServiceUserPassword(serviceID: String, userID: String, password: String) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_SetServiceUserPasswordRequest()
+        req.serviceID = serviceID
+        req.userID = userID
+        req.password = password
+        return try await unary(Self.usersPath + "SetServiceUserPassword", req)
+    }
+
+    public func setServiceUserRole(serviceID: String, userID: String, role: String) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_SetServiceUserRoleRequest()
+        req.serviceID = serviceID
+        req.userID = userID
+        req.role = role
+        return try await unary(Self.usersPath + "SetServiceUserRole", req)
+    }
+
+    public func setServiceUserEnabled(serviceID: String, userID: String, enabled: Bool) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_SetServiceUserEnabledRequest()
+        req.serviceID = serviceID
+        req.userID = userID
+        req.enabled = enabled
+        return try await unary(Self.usersPath + "SetServiceUserEnabled", req)
+    }
+
+    public func setServiceUserQuota(serviceID: String, userID: String, quotaBytes: Int64) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_SetServiceUserQuotaRequest()
+        req.serviceID = serviceID
+        req.userID = userID
+        req.quotaBytes = quotaBytes
+        return try await unary(Self.usersPath + "SetServiceUserQuota", req)
+    }
+
+    public func setServiceAdminToken(serviceID: String, token: String) async throws -> Gryonixnexusd_V1_ServiceUserList {
+        var req = Gryonixnexusd_V1_SetServiceAdminTokenRequest()
+        req.serviceID = serviceID
+        req.token = token
+        return try await unary(Self.usersPath + "SetServiceAdminToken", req)
+    }
+
     // MARK: DKIM
 
-    public func getDkimRecords() async throws -> [Gryonixnexusd_V1_DkimRecord] {
-        let response: Gryonixnexusd_V1_DkimRecordList = try await unary(
-            "/gryonixnexusd.v1.Dkim/GetDkimRecords", Gryonixnexusd_V1_GetDkimRecordsRequest())
+    public func getDkimRecords(serviceID: String = "") async throws -> [Gryonixnexusd_V1_DkimRecord] {
+        var req = Gryonixnexusd_V1_GetDkimRecordsRequest()
+        req.serviceID = serviceID
+        let response: Gryonixnexusd_V1_DkimRecordList = try await unary("/gryonixnexusd.v1.Dkim/GetDkimRecords", req)
         return response.records
+    }
+
+    // MARK: Mail migration
+
+    public func mailMigration() async throws -> Gryonixnexusd_V1_MailMigrationState {
+        try await unary("/gryonixnexusd.v1.MailMigration/GetMailMigration", Gryonixnexusd_V1_GetMailMigrationRequest())
+    }
+
+    public func runMailMigration(step: Gryonixnexusd_V1_MailMigrationStep, from: String = "",
+                                 to: String = "") -> AsyncThrowingStream<Gryonixnexusd_V1_MailMigrationEvent, Error> {
+        var req = Gryonixnexusd_V1_RunMailMigrationRequest()
+        req.step = step
+        req.fromServiceID = from
+        req.toServiceID = to
+        return stream("/gryonixnexusd.v1.MailMigration/RunMailMigration", req)
+    }
+
+    public func takeMailMigrationPasswords() async throws -> [Gryonixnexusd_V1_MailMigrationPassword] {
+        let response: Gryonixnexusd_V1_MailMigrationPasswords = try await unary(
+            "/gryonixnexusd.v1.MailMigration/TakeMailMigrationPasswords",
+            Gryonixnexusd_V1_TakeMailMigrationPasswordsRequest())
+        return response.passwords
+    }
+
+    public func mailEngineAdmin(serviceID: String) async throws -> Gryonixnexusd_V1_MailEngineAdmin {
+        var req = Gryonixnexusd_V1_GetMailEngineAdminRequest()
+        req.serviceID = serviceID
+        return try await unary("/gryonixnexusd.v1.MailMigration/GetMailEngineAdmin", req)
     }
 
     // MARK: Management
@@ -249,6 +344,12 @@ public struct AgentClient: Sendable {
     public func listContainers() async throws -> Gryonixnexusd_V1_ContainerInventory {
         try await unary("/gryonixnexusd.v1.Containers/ListContainers",
                         Gryonixnexusd_V1_ListContainersRequest())
+    }
+
+    public func removeForeignContainer(name: String) async throws -> Gryonixnexusd_V1_RemoveForeignContainerResult {
+        var req = Gryonixnexusd_V1_RemoveForeignContainerRequest()
+        req.name = name
+        return try await unary("/gryonixnexusd.v1.Containers/RemoveForeignContainer", req)
     }
 
     public func setContainerGroupName(key: String, displayName: String)
@@ -472,6 +573,50 @@ public struct AgentClient: Sendable {
         return reply.pem
     }
 
+    /// The shared home-sites authority Caddy uses, if any
+    public func getSharedCA() async throws -> Gryonixnexusd_V1_SharedCAState {
+        try await unary("/gryonixnexusd.v1.Exposure/GetSharedCA", Gryonixnexusd_V1_GetSharedCARequest())
+    }
+
+    /// Points Caddy at a shared intermediate; empty root undoes it
+    public func setSharedCA(rootPEM: String, intermediatePEM: String,
+                            intermediateKeyPEM: String) async throws -> Gryonixnexusd_V1_SharedCAState {
+        var req = Gryonixnexusd_V1_SetSharedCARequest()
+        req.rootPem = rootPEM
+        req.intermediatePem = intermediatePEM
+        req.intermediateKeyPem = intermediateKeyPEM
+        return try await unary("/gryonixnexusd.v1.Exposure/SetSharedCA", req)
+    }
+
+    /// The profile signed by the server's public certificate
+    public func signProfile(_ profile: Data) async throws -> Gryonixnexusd_V1_SignProfileResponse {
+        var req = Gryonixnexusd_V1_SignProfileRequest()
+        req.profile = profile
+        return try await unary("/gryonixnexusd.v1.Exposure/SignProfile", req)
+    }
+
+    /// Which of the server's channels offer a quantum-safe exchange
+    public func getPostQuantum() async throws -> Gryonixnexusd_V1_PostQuantumState {
+        try await unary("/gryonixnexusd.v1.Exposure/GetPostQuantum", Gryonixnexusd_V1_GetPostQuantumRequest())
+    }
+
+    /// Turns one channel's quantum-safe exchange on or off
+    public func setPostQuantum(channel: String, on: Bool) async throws -> Gryonixnexusd_V1_PostQuantumState {
+        var req = Gryonixnexusd_V1_SetPostQuantumRequest()
+        req.channel = channel
+        req.on = on
+        return try await unary("/gryonixnexusd.v1.Exposure/SetPostQuantum", req)
+    }
+
+    /// A DNS filter's secret DoH address; empty while off
+    public func getDohAddress(service: String) async throws -> String {
+        var req = Gryonixnexusd_V1_GetDohAddressRequest()
+        req.service = service
+        let reply: Gryonixnexusd_V1_GetDohAddressResponse =
+            try await unary("/gryonixnexusd.v1.Exposure/GetDohAddress", req)
+        return reply.url
+    }
+
     /// Module ids this server keeps on
     public func getAppModules() async throws -> [String] {
         let reply: Gryonixnexusd_V1_AppModuleSet =
@@ -484,6 +629,13 @@ public struct AgentClient: Sendable {
         req.on = on
         let reply: Gryonixnexusd_V1_AppModuleSet = try await unary("/gryonixnexusd.v1.AppModules/SetAppModules", req)
         return reply.on
+    }
+
+    /// App settings the server applied, by key
+    public func getAppSettings() async throws -> [String: String] {
+        let reply: Gryonixnexusd_V1_AppSettingValues =
+            try await unary("/gryonixnexusd.v1.AppSettings/GetAppSettings", Gryonixnexusd_V1_GetAppSettingsRequest())
+        return reply.values
     }
 
     /// Names given to services, by service id
@@ -536,6 +688,28 @@ public struct AgentClient: Sendable {
             return port
         }
         let _: Gryonixnexusd_V1_SetHomeOnlyPortsResponse = try await unary("/gryonixnexusd.v1.Exposure/SetHomeOnlyPorts", req)
+    }
+
+    public func setAccess(service: String, mode: Gryonixnexusd_V1_AccessMode, hosts: [String],
+                          ports: [(proto: String, port: Int)]) async throws -> [ServiceAccessReport] {
+        var req = Gryonixnexusd_V1_SetAccessRequest()
+        req.service = service
+        req.mode = mode
+        req.hosts = hosts
+        req.ports = ports.map { entry in
+            var port = Gryonixnexusd_V1_HomeOnlyPort()
+            port.proto = entry.proto
+            port.port = UInt32(entry.port)
+            return port
+        }
+        let reply: Gryonixnexusd_V1_AccessState = try await unary("/gryonixnexusd.v1.Exposure/SetAccess", req)
+        return reply.services.map(ServiceAccessReport.init)
+    }
+
+    public func getAccess() async throws -> [ServiceAccessReport] {
+        let reply: Gryonixnexusd_V1_AccessState =
+            try await unary("/gryonixnexusd.v1.Exposure/GetAccess", Gryonixnexusd_V1_GetAccessRequest())
+        return reply.services.map(ServiceAccessReport.init)
     }
 
     /// The read-only MCP door's state
@@ -683,6 +857,15 @@ public struct AgentClient: Sendable {
         return try await unary("/gryonixnexusd.v1.Dns/SetDynamicDNS", req)
     }
 
+    public func publishServiceRecords(_ request: Gryonixnexusd_V1_PublishServiceRecordsRequest) async throws
+        -> Gryonixnexusd_V1_PublishServiceRecordsResult {
+        try await unary("/gryonixnexusd.v1.Dns/PublishServiceRecords", request)
+    }
+
+    public func clearResolverCache() async throws -> Gryonixnexusd_V1_ClearResolverCacheResult {
+        try await unary("/gryonixnexusd.v1.Dns/ClearResolverCache", Gryonixnexusd_V1_ClearResolverCacheRequest())
+    }
+
     // MARK: Storage
 
     public func runStorageTask(_ request: Gryonixnexusd_V1_StorageTaskRequest) async throws -> Gryonixnexusd_V1_StorageTaskResult {
@@ -738,12 +921,6 @@ public struct AgentClient: Sendable {
         req.token = token
         req.title = title
         return try await unary("/gryonixnexusd.v1.Notify/TestLiveActivity", req)
-    }
-
-    /// Hands the VPN session's activity token to the server
-    public func watchTunnelActivity(_ req: Gryonixnexusd_V1_WatchTunnelActivityRequest) async throws
-        -> Gryonixnexusd_V1_NotifyTestResult {
-        try await unary("/gryonixnexusd.v1.Notify/WatchTunnelActivity", req)
     }
 
     // MARK: Mods
@@ -855,10 +1032,12 @@ public struct AgentClient: Sendable {
                                additionalDomains: [String] = [], localOnly: Bool = false,
                                adminUsername: String = "", language: String = "",
                                settings: [String: String] = [:],
-                               host: AgentHostSurface = AgentHostSurface()) -> AsyncThrowingStream<Gryonixnexusd_V1_InstallServiceEvent, Error> {
-        let req = Self.installRequest(serviceID: serviceID, domain: domain, additionalDomains: additionalDomains,
+                               host: AgentHostSurface = AgentHostSurface(),
+                               staging: Bool = false) -> AsyncThrowingStream<Gryonixnexusd_V1_InstallServiceEvent, Error> {
+        var req = Self.installRequest(serviceID: serviceID, domain: domain, additionalDomains: additionalDomains,
                                       localOnly: localOnly, adminUsername: adminUsername, language: language,
                                       settings: settings, host: host)
+        req.staging = staging
         return stream("/gryonixnexusd.v1.Install/InstallService", req)
     }
 

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 @available(macOS 15.0, *)
 struct ModsView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onUpdate: (Deployment) -> Void
 
     @State private var query = ""
@@ -149,7 +149,7 @@ struct ModsView: View {
             if let failure = results.failure {
                 Text(failure)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
             ForEach(results.projects, id: \.projectID) { project in
                 projectRow(project)
@@ -217,7 +217,7 @@ struct ModsView: View {
                     Text("Reading the server's files…").font(.caption).foregroundStyle(.secondary)
                 }
             } else if let failure = files.failure {
-                Text(failure).font(.caption).foregroundStyle(.red)
+                Text(failure).font(.caption).foregroundStyle(StatusColor.critical)
             } else if files.files.isEmpty {
                 Text("Nothing uploaded.").font(.callout).foregroundStyle(.secondary)
             } else {
@@ -249,7 +249,7 @@ struct ModsView: View {
             }
             .disabled(uploading || !viewModel.deployment.usesAgent)
             if let failure {
-                Text(failure).font(.caption).foregroundStyle(.red)
+                Text(failure).font(.caption).foregroundStyle(StatusColor.critical)
             }
         } header: {
             Text("Uploaded files")

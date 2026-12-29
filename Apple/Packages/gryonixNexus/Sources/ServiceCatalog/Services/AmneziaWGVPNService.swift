@@ -6,6 +6,8 @@ public struct AmneziaWGVPNService: ManagedService {
 
     public let id = ServiceID.amneziaWG
     public let displayName = "AmneziaWG"
+    public let companionApps = [CompanionApp(name: "AmneziaVPN", appStoreID: "1600529900",
+        iosURLScheme: nil, androidPackage: "org.amnezia.vpn")]
     public let systemImage = "shield.lefthalf.filled.badge.checkmark"
     public let category = ServiceCategory.vpn
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)

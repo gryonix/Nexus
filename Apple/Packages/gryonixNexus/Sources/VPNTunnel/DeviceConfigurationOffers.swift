@@ -15,10 +15,10 @@ public enum DeviceConfigurationOffers {
     public static func offers(protocolID: ServiceID,
                               text: String,
                               platform: VPNConfigurationProfile.Platform) -> Offers {
-        Offers(keepsHere: TunnelProfileBuilder.canCarry(text: text, protocolID: protocolID),
-               handoff: VPNConfigurationHandoff.route(protocolID: protocolID,
-                                                      text: text,
-                                                      platform: platform))
+        let keepsHere = TunnelProfileBuilder.canCarry(text: text, protocolID: protocolID)
+        let handoff = VPNConfigurationHandoff.route(protocolID: protocolID, text: text, platform: platform)
+        let ownTunnelSuffices = platform == .macOS && keepsHere && handoff == .configurationProfile
+        return Offers(keepsHere: keepsHere, handoff: ownTunnelSuffices ? .fileOnly : handoff)
     }
 
     /// What the `.mobileconfig` written for the system is called

@@ -16,10 +16,13 @@ public struct ServerHealthFacts: Equatable, Sendable {
     public var diskFraction: Double?
     public var servicesDown: Int?
     public var updatesPending: Int?
+    /// Ids of the services that are down, when known
+    public var downServices: [String]
 
     public init(id: UUID, unreachable: Bool = false, diskFraction: Double? = nil,
-                servicesDown: Int? = nil, updatesPending: Int? = nil) {
+                servicesDown: Int? = nil, updatesPending: Int? = nil, downServices: [String] = []) {
         self.id = id
+        self.downServices = downServices
         self.unreachable = unreachable
         self.diskFraction = diskFraction
         self.servicesDown = servicesDown

@@ -1,6 +1,16 @@
 import Foundation
 
 public enum AgentVersion {
+    /// Agents before this date ignore the post-quantum Reality setting
+    public static let firstWithRealityPostQuantum = "26.12.5"
+
+    /// Does this agent version apply the post-quantum Reality setting?
+    public static func appliesRealityPostQuantum(_ version: String?) -> Bool {
+        guard let version, !version.isEmpty else { return false }
+        return version == firstWithRealityPostQuantum
+            || isNewer(version, than: firstWithRealityPostQuantum)
+    }
+
     /// Numeric components, ignoring anything that is not a number
     static func components(_ version: String) -> [Int]? {
         let trimmed = version.trimmingCharacters(in: .whitespacesAndNewlines)

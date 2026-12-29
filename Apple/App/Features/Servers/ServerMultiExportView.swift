@@ -7,12 +7,12 @@ struct ServerMultiExportView: View {
     var title: LocalizedStringKey = "Export servers"
     var actionTitle: LocalizedStringKey = "Export"
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var selected: Set<UUID> = []
 
     var body: some View {
-        NavigationStack {
-            List {
+        PaneStack {
+            GroupedList {
                 Section {
                     ForEach(deployments) { deployment in
                         Button {

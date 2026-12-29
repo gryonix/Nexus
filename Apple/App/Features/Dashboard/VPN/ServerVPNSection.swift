@@ -4,7 +4,7 @@ import ServiceCatalog
 import SwiftUI
 
 struct ServerVPNSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     /// Which protocol is being shown
     @Binding var selection: ServiceID?
@@ -37,7 +37,9 @@ struct ServerVPNSection: View {
     @ViewBuilder private var devices: some View {
         protocolPickerSection
 
+        #if !STORE_EDITION
         ServerThisDeviceSection(deployment: viewModel.deployment, protocolID: selected)
+        #endif
 
         dnsSection
 
@@ -55,7 +57,7 @@ struct ServerVPNSection: View {
     @ViewBuilder private var tunnelSpeedSection: some View {
         if viewModel.deployment.usesAgent {
             Section {
-                NavigationLink {
+                PaneLink {
                     VPNSpeedView(viewModel: viewModel)
                 } label: {
                     Label("Tunnel speed", systemImage: "speedometer")
@@ -123,7 +125,7 @@ struct ServerVPNSection: View {
             }
         }
         #endif
-        .sheet(isPresented: $showAdd, onDismiss: {
+        .paneSheet(isPresented: $showAdd, onDismiss: {
             guard let name = pendingName else { return }
             let site = pendingSite
             let dns = pendingDNS
@@ -147,10 +149,10 @@ struct ServerVPNSection: View {
                                    showAdd = false
                                })
         }
-        .sheet(item: $shownInfo) { info in
+        .paneSheet(item: $shownInfo) { info in
             VPNProtocolInfoView(info: info)
         }
-        .sheet(item: $configuration) { shown in
+        .paneSheet(item: $configuration) { shown in
             VPNClientConfigSheet(device: shown.device,
                                  configuration: shown.value,
                                  serverID: viewModel.deployment.id,
@@ -210,7 +212,7 @@ struct ServerVPNSection: View {
             await viewModel.loadVPNDefaultDNS()
             await viewModel.loadVPNDNSPriority()
         }
-        .sheet(isPresented: $comparingDNS) {
+        .paneSheet(isPresented: $comparingDNS) {
             PublicDNSInfoView(highlighted: PublicDNS.matching(viewModel.vpnDefaultDNS))
         }
     }

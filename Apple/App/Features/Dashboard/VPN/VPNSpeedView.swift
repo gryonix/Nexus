@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What decides the tunnels' speed on this server
 struct VPNSpeedView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var facts: Loadable<Gryonixnexusd_V1_VpnSpeedFacts> = .idle
     /// UDP drops when the screen opened, to count from
     @State private var firstDrops: UInt64?
@@ -22,7 +22,7 @@ struct VPNSpeedView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle("Tunnel speed")
         .refreshableWithShortcut { await load() }
@@ -103,9 +103,7 @@ struct VPNSpeedView: View {
                 Text(verbatim: "+\(Self.drops(facts) - min(firstDrops ?? Self.drops(facts), Self.drops(facts)))")
             }
         } header: {
-            Text("Server")
-        } footer: {
-            Text("Run a speed test, then pull to read again: drops that grow during the test cost speed.")
+            InfoSectionHeader("Server", note: "Run a speed test, then pull to read again: drops that grow during the test cost speed.")
         }
     }
 }

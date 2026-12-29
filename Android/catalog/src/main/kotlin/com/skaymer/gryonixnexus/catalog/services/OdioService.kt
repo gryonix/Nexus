@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -25,6 +26,7 @@ import com.skaymer.gryonixnexus.catalog.helper
 class OdioService : ManagedService {
     override val id = ServiceID.ODIO
     override val displayName = "Audio hub (odio)"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Spotify", "324684580", "spotify", "com.spotify.music"))
     override val systemImage = "hifispeaker.2"
     override val category = ServiceCategory.AUDIO
     override val runtime = ServiceRuntime.Systemd("odio-api")

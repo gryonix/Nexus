@@ -10,12 +10,33 @@ struct ServiceAdvancedFields: View {
     static func hasFields(for id: ServiceID) -> Bool {
         if ServiceSettings.asksHostname(id) { return true }
         switch id {
-        case .mailcow, .mailu, .dockerMailserver, .vaultwarden, .forgejo,
+        case .mailcow, .mailu, .dockerMailserver, .stalwart, .vaultwarden, .forgejo,
              .authelia, .pihole, .minecraftJava, .minecraftBedrock, .gitlab,
              .homeAssistant, .shairportSync, .uxplay:
             return true
         default:
             return false
+        }
+    }
+
+    /// What to know about this service's settings
+    static func notes(for id: ServiceID) -> [LocalizedStringKey] {
+        switch id {
+        case .pihole:
+            return ["DNS answers on this machine only. Devices on your network cannot use the filter until you turn this on."]
+        case .minecraftBedrock:
+            return ["Mojang ships this server for x86 only. On an ARM machine it runs under emulation and is noticeably slower."]
+        case .homeAssistant:
+            return ["The path survives a reboot only under /dev/serial/by-id — a plain /dev/ttyUSB0 can point at a different stick after the next start."]
+        case .shairportSync:
+            return ["AirPlay 2 joins HomePod and multi-room; AirPlay 1 works with every Apple device and allows track control. Switching restarts the speaker; music pauses for a few seconds.",
+                    "The sound output, volume and timing are chosen after installing, in the speaker's settings."]
+        case .uxplay:
+            return ["DRM-protected video (Netflix and similar) cannot be shown — that is an Apple restriction."]
+        case .minecraftJava:
+            return ["With no whitelist, anyone who knows the address can join."]
+        default:
+            return []
         }
     }
 
@@ -26,7 +47,7 @@ struct ServiceAdvancedFields: View {
                            text: viewModel.hostnameBinding(id), ownAddress: true)
         }
         switch id {
-        case .mailcow, .mailu, .dockerMailserver:
+        case .mailcow, .mailu, .dockerMailserver, .stalwart:
             LabeledContent("Mail domain", value: viewModel.hostnamePlaceholder)
                 .foregroundStyle(.secondary)
         case .vaultwarden:
@@ -39,12 +60,12 @@ struct ServiceAdvancedFields: View {
             autheliaFields
         case .pihole:
             Toggle("Serve DNS to the local network", isOn: $viewModel.piholeServesNetwork)
-            Label(viewModel.piholeServesNetwork
-                  ? "Port 53 is published on every interface. Only do this where it cannot be reached from the internet — an open resolver is abused for amplification attacks within days."
-                  : "DNS answers on this machine only. Devices on your network cannot use the filter until you turn this on.",
-                  systemImage: viewModel.piholeServesNetwork ? "exclamationmark.triangle" : "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if viewModel.piholeServesNetwork {
+                Label("Port 53 is published on every interface. Only do this where it cannot be reached from the internet — an open resolver is abused for amplification attacks within days.",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         case .homeAssistant:
             homeAssistantFields
         case .shairportSync:
@@ -60,10 +81,6 @@ struct ServiceAdvancedFields: View {
             TechnicalField(title: "Port (UDP)",
                            prompt: "19132",
                            text: $viewModel.minecraftBedrockPort)
-            Label("Mojang ships this server for x86 only. On an ARM machine it runs under emulation and is noticeably slower.",
-                  systemImage: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         case .gitlab:
             TechnicalField(title: "Git SSH port (0 — off)",
                            prompt: "2223",
@@ -79,10 +96,6 @@ struct ServiceAdvancedFields: View {
                        prompt: "/dev/serial/by-id/usb-...",
                        text: $viewModel.homeAssistantUSBDevice)
         if viewModel.canListSerialDevices { serialPicker }
-        Label("The path survives a reboot only under /dev/serial/by-id — a plain /dev/ttyUSB0 can point at a different stick after the next start.",
-              systemImage: "info.circle")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 
     /// The sticks the server itself reports
@@ -153,14 +166,12 @@ struct ServiceAdvancedFields: View {
         }
         ForEach(viewModel.autheliaCandidates, id: \.self) { candidate in
             Toggle(isOn: viewModel.autheliaProtectionBinding(candidate)) {
-                VStack(alignment: .leading, spacing: 2) {
+                if AutheliaService.breaksAppClients.contains(candidate) {
                     Text(viewModel.serviceDisplayName(candidate))
-                    if AutheliaService.breaksAppClients.contains(candidate) {
-                        Text("Its phone app signs in with its own account and cannot pass this login — the app stops connecting, the website keeps working.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                        .infoNote(LocalizedStringKey(viewModel.serviceDisplayName(candidate)),
+                                  "Its phone app signs in with its own account and cannot pass this login — the app stops connecting, the website keeps working.")
+                } else {
+                    Text(viewModel.serviceDisplayName(candidate))
                 }
             }
         }
@@ -195,12 +206,6 @@ struct ServiceAdvancedFields: View {
         TechnicalField(title: "Operators (names, comma separated)",
                        prompt: "dana",
                        text: $viewModel.minecraftJavaOperators)
-        if viewModel.minecraftJavaWhitelist.trimmingCharacters(in: .whitespaces).isEmpty {
-            Label("With no whitelist, anyone who knows the address can join.",
-                  systemImage: "info.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
     }
 }
 
@@ -237,5 +242,27 @@ struct VPNProtocolAdvancedFields: View {
         default:
             EmptyView()
         }
+    }
+}
+
+/// A service's name, with an "i" for its notes
+struct ServiceFieldsHeader: View {
+    let name: String
+    let systemImage: String
+    let id: ServiceID
+
+    var body: some View {
+        let notes = ServiceAdvancedFields.notes(for: id)
+        if notes.isEmpty {
+            label
+        } else {
+            label.infoNote(LocalizedStringKey(name)) {
+                ForEach(notes.indices, id: \.self) { Text(notes[$0]) }
+            }
+        }
+    }
+
+    private var label: some View {
+        Label(name, systemImage: systemImage)
     }
 }

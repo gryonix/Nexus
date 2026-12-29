@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Changes the name a packaged speaker shows on phones
 struct SpeakerNameRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
     let onUpdate: (Deployment) -> Void
     @State private var name: String

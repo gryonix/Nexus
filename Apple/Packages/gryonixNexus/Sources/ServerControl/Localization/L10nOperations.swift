@@ -100,20 +100,6 @@ public enum L10nOperations {
         ])
     }
 
-    public static func updateNotSupported(_ l: AppLanguage, service: String) -> String {
-        l.pick([
-            .en: "service \(service) does not support update",
-            .de: "Dienst \(service) unterstützt keine Aktualisierung",
-            .fr: "le service \(service) ne prend pas en charge la mise à jour",
-            .es: "el servicio \(service) no admite la actualización",
-            .ru: "сервис \(service) не поддерживает обновление",
-            .uk: "сервіс \(service) не підтримує оновлення",
-            .it: "il servizio \(service) non supporta l'aggiornamento",
-            .ja: "サービス \(service) は更新をサポートしていません",
-            .zh: "服务 \(service) 不支持更新"
-        ])
-    }
-
     public static func backupKindNotSupported(_ l: AppLanguage, service: String) -> String {
         l.pick([
             .en: "service \(service) does not support this kind of backup",

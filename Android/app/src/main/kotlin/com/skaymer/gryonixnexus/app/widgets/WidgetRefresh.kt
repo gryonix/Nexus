@@ -22,6 +22,7 @@ object WidgetRefresh {
                 ServerLoadWidget().updateAll(app)
                 VPNStatusWidget().updateAll(app)
                 DevicesWidget().updateAll(app)
+                QuickActionsWidget().updateAll(app)
             }
         }
     }

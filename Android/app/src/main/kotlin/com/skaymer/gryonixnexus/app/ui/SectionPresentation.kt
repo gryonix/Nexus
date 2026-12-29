@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,6 +28,7 @@ val AppTab.titleRes: Int
         AppTab.TERMINAL -> R.string.tab_terminal
         AppTab.AI -> R.string.tab_ai
         AppTab.CONFIGURATOR -> R.string.tab_configurator
+        AppTab.EVENTS -> R.string.events_title
         AppTab.SETTINGS -> R.string.tab_settings
     }
 
@@ -39,6 +41,7 @@ val AppTab.icon: ImageVector
         AppTab.TERMINAL -> Icons.Filled.Terminal
         AppTab.AI -> Icons.Filled.AutoAwesome
         AppTab.CONFIGURATOR -> Icons.Filled.Tune
+        AppTab.EVENTS -> Icons.Filled.Notifications
         AppTab.SETTINGS -> Icons.Filled.Settings
     }
 

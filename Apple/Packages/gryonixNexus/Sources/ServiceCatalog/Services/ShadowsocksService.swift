@@ -7,6 +7,7 @@ public struct ShadowsocksService: ManagedService {
 
     public let id = ServiceID.shadowsocks
     public let displayName = "Shadowsocks"
+    public let companionApps = [CompanionApp.gryonixVPN]
     public let systemImage = "bolt.horizontal.circle"
     public let category = ServiceCategory.vpn
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)

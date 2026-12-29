@@ -96,7 +96,7 @@ private fun PairedTvsSection(
     onForget: (TvPairedTv) -> Unit,
     onConfirm: () -> Unit,
 ) {
-    GroupedSection(header = stringResource(R.string.appletv_paired), footer = stringResource(R.string.appletv_paired_note)) {
+    GroupedSection(header = stringResource(R.string.appletv_paired), note = stringResource(R.string.appletv_paired_note),) {
         tvs.forEach { tv ->
             val confirmed = tv.vouchedAt?.let {
                 stringResource(R.string.appletv_confirmed, DateUtils.getRelativeTimeSpanString(it * 1000).toString())
@@ -126,7 +126,7 @@ private fun LookingRow() {
 
 @Composable
 private fun NearbyTvsSection(nearby: List<TvNearby>, onPick: (TvNearby) -> Unit) {
-    GroupedSection(header = stringResource(R.string.appletv_nearby), footer = stringResource(R.string.appletv_nearby_note)) {
+    GroupedSection(header = stringResource(R.string.appletv_nearby), note = stringResource(R.string.appletv_nearby_note),) {
         if (nearby.isEmpty()) {
             LookingRow()
         }

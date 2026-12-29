@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.skaymer.gryonixnexus.app.ui.design.ActionRow
+import com.skaymer.gryonixnexus.app.ui.design.InfoNoteButton
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSection
 import androidx.compose.ui.text.style.TextAlign
 import com.skaymer.gryonixnexus.app.ui.design.AlertAction
@@ -48,12 +49,18 @@ import com.skaymer.gryonixnexus.servercontrol.SSHHostID
 
 @Composable
 fun EraseCard(onOpen: () -> Unit) {
-    GroupedSection(footer = stringResource(R.string.erase_card_footer)) {
+    GroupedSection {
         ActionRow(
             text = stringResource(R.string.erase_server),
             onClick = onOpen,
             danger = true,
             showDivider = false,
+            trailing = {
+                InfoNoteButton(
+                    title = stringResource(R.string.erase_server),
+                    note = stringResource(R.string.erase_card_footer),
+                )
+            },
             leading = {
                 Icon(Icons.Outlined.Delete, contentDescription = null, tint = Gryonix.colors.danger,
                     modifier = Modifier.size(22.dp))

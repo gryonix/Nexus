@@ -33,25 +33,45 @@ final class ServiceDNSPublisherTests: XCTestCase {
 
     func testAnAddedServiceWithoutItsRecordAsksToAddIt() async throws {
         let vault = try XCTUnwrap(ServiceRegistry.service(.vaultwarden))
-        let (update, notes) = await ServiceDNSPublisher.pending(adding: vault, to: vaultServer()) { _ in [] }
+        let (update, notes) = await ServiceDNSPublisher.pending(adding: vault, to: vaultServer(),
+                                                                        lookup: { _ in [] }, hasToken: { true })
         XCTAssertEqual(update?.add, ["vault.example.test"])
         XCTAssertEqual(update?.remove, [])
+        XCTAssertEqual(update?.byHand, false)
         XCTAssertTrue(notes.isEmpty)
     }
 
     func testAnAddedServiceWhoseRecordIsInPlaceAsksNothing() async throws {
         let vault = try XCTUnwrap(ServiceRegistry.service(.vaultwarden))
-        let (update, _) = await ServiceDNSPublisher.pending(adding: vault, to: vaultServer()) { _ in ["203.0.113.40"] }
+        let (update, _) = await ServiceDNSPublisher.pending(adding: vault, to: vaultServer(),
+                                                               lookup: { _ in ["203.0.113.40"] }, hasToken: { true })
         XCTAssertNil(update)
     }
 
     func testARemovedServiceAsksToRemoveTheRecordStillPointingHere() async throws {
         let vault = try XCTUnwrap(ServiceRegistry.service(.vaultwarden))
-        let update = await ServiceDNSPublisher.pending(removing: vault, from: vaultServer(), keeping: vaultServer([])) { _ in
-            ["203.0.113.40"]
-        }
+        let update = await ServiceDNSPublisher.pending(removing: vault, from: vaultServer(), keeping: vaultServer([]),
+                                                              lookup: { _ in ["203.0.113.40"] }, hasToken: { true })
         XCTAssertEqual(update?.remove, ["vault.example.test"])
-        let gone = await ServiceDNSPublisher.pending(removing: vault, from: vaultServer(), keeping: vaultServer([])) { _ in [] }
+        let gone = await ServiceDNSPublisher.pending(removing: vault, from: vaultServer(), keeping: vaultServer([]),
+                                                            lookup: { _ in [] }, hasToken: { true })
         XCTAssertNil(gone, "nothing to remove when the name points nowhere")
+    }
+
+    func testWithoutASavedTokenTheRecordsAreListedToAddByHand() async throws {
+        let vault = try XCTUnwrap(ServiceRegistry.service(.vaultwarden))
+        let (update, _) = await ServiceDNSPublisher.pending(adding: vault, to: vaultServer(),
+                                                            lookup: { _ in [] }, hasToken: { false })
+        XCTAssertEqual(update?.byHand, true)
+        XCTAssertEqual(update?.records, ["vault.example.test A 203.0.113.40"])
+        XCTAssertTrue(update?.manualText.hasPrefix("vault.example.test A 203.0.113.40\n\n") == true)
+    }
+
+    func testWithoutASavedTokenARemovalIsListedToDoByHand() async throws {
+        let vault = try XCTUnwrap(ServiceRegistry.service(.vaultwarden))
+        let update = await ServiceDNSPublisher.pending(removing: vault, from: vaultServer(), keeping: vaultServer([]),
+                                                       lookup: { _ in ["203.0.113.40"] }, hasToken: { false })
+        XCTAssertEqual(update?.byHand, true)
+        XCTAssertEqual(update?.records, ["vault.example.test A 203.0.113.40"])
     }
 }

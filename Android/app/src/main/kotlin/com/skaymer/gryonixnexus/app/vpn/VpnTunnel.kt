@@ -33,8 +33,8 @@ class VpnTunnel(private val context: Context) {
         /** Bringing up, or taking down, the named device's tunnel */
         data class Working(val device: String) : State
 
-        /** Up, carrying the named device */
-        data class Up(val device: String) : State
+        /** Up, carrying the named device; answering while handshakes are fresh */
+        data class Up(val device: String, val answering: Boolean = true) : State
 
         data class Failed(val message: String) : State
     }
@@ -70,8 +70,14 @@ class VpnTunnel(private val context: Context) {
 
     private val scope = CoroutineScope(Dispatchers.Main)
 
+    /** The WireGuard tunnel the backend holds, for its statistics */
+    @Volatile
+    private var wireTunnel: DeviceTunnel? = null
+
+    private var answerWatch: kotlinx.coroutines.Job? = null
+
     /** The tunnel object the backend keys its state by */
-    private inner class DeviceTunnel(private val label: String) : Tunnel {
+    private inner class DeviceTunnel(val label: String) : Tunnel {
         override fun getName(): String = "gryonix"
 
         override fun onStateChange(newState: Tunnel.State) {
@@ -117,6 +123,7 @@ class VpnTunnel(private val context: Context) {
         val pinned = endpointPins?.address(profile)
         val previous = runningDevice()
         pending = Session(server, protocol, 0L)
+        wireTunnel = null
         _session.value = null
         _state.value = State.Working(device)
         scope.launch {
@@ -142,8 +149,10 @@ class VpnTunnel(private val context: Context) {
             val config = withContext(Dispatchers.IO) {
                 Config.parse(ByteArrayInputStream(configuration.toByteArray()))
             }
+            val tunnel = DeviceTunnel(device)
+            wireTunnel = tunnel
             withContext(Dispatchers.IO) {
-                backend.setState(DeviceTunnel(device), Tunnel.State.UP, config)
+                backend.setState(tunnel, Tunnel.State.UP, config)
             }
         }
         outcome.exceptionOrNull()?.let { failure ->
@@ -191,12 +200,36 @@ class VpnTunnel(private val context: Context) {
         if (_session.value == null) {
             _session.value = pending?.copy(startedAt = System.currentTimeMillis())
         }
+        watchAnswers(device)
     }
 
     private fun markDown() {
+        answerWatch?.cancel()
         _state.value = State.Down
         _session.value = null
     }
+
+    /** Marks a WireGuard tunnel silent once its handshakes go stale */
+    private fun watchAnswers(device: String) {
+        answerWatch?.cancel()
+        val tunnel = wireTunnel?.takeIf { it.label == device } ?: return
+        val upAt = System.currentTimeMillis()
+        answerWatch = scope.launch {
+            while (true) {
+                delay(TunnelLiveness.CHECK_MILLIS)
+                val current = _state.value as? State.Up ?: return@launch
+                if (current.device != device) return@launch
+                val handshake = withContext(Dispatchers.IO) { latestHandshake(tunnel) } ?: continue
+                val answering = TunnelLiveness.answering(handshake, upAt, System.currentTimeMillis())
+                if (answering != current.answering) _state.value = current.copy(answering = answering)
+            }
+        }
+    }
+
+    private fun latestHandshake(tunnel: DeviceTunnel): Long? = runCatching {
+        val stats = backend.getStatistics(tunnel)
+        stats.peers().maxOfOrNull { stats.peer(it)?.latestHandshakeEpochMillis ?: 0L } ?: 0L
+    }.getOrNull()
 
     private suspend fun tearDown(device: String) {
         XrayVpnService.stop(context)
@@ -210,4 +243,15 @@ class VpnTunnel(private val context: Context) {
             delay(50)
         }
     }
+}
+
+/** Whether a WireGuard peer still answers, by its last handshake */
+object TunnelLiveness {
+    const val CHECK_MILLIS = 10_000L
+    /** Keepalive renews the handshake about every two minutes */
+    const val STALE_MILLIS = 180_000L
+    const val FIRST_ANSWER_MILLIS = 20_000L
+
+    fun answering(handshake: Long, upAt: Long, now: Long): Boolean =
+        if (handshake <= 0L) now - upAt < FIRST_ANSWER_MILLIS else now - handshake < STALE_MILLIS
 }

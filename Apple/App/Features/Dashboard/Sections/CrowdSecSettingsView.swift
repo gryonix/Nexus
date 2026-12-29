@@ -3,7 +3,7 @@ import ServerControl
 import SwiftUI
 
 struct CrowdSecSettingsView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var showAttempts = false
     @State private var confirmingSecurity: AgentSecurityOperations.Action?
     #if DEBUG
@@ -108,12 +108,12 @@ struct CrowdSecSettingsView: View {
         Section {
             headerRow(status)
             statsGrid(status)
-            NavigationLink {
+            PaneLink {
                 SecurityBlocklistView(viewModel: viewModel)
             } label: {
                 Label("Blocked addresses", systemImage: "hand.raised")
             }
-            NavigationLink {
+            PaneLink {
                 SecurityAutoRulesView(viewModel: viewModel)
             } label: {
                 LabeledContent {
@@ -128,7 +128,7 @@ struct CrowdSecSettingsView: View {
                 }
             }
             #if DEBUG
-            .navigationDestination(isPresented: $showingAutoRules) {
+            .paneDestination(isPresented: $showingAutoRules) {
                 SecurityAutoRulesView(viewModel: viewModel)
             }
             .task {
@@ -200,6 +200,7 @@ struct CrowdSecSettingsView: View {
             Text(verbatim: value)
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
+                .contentTransition(.numericText())
             Text(title)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -224,6 +225,7 @@ struct CrowdSecSettingsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: [Self.flag(ban.country), ban.ip].filter { !$0.isEmpty }.joined(separator: " "))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                 Text(verbatim: HostSecurityStatus.Scenario(name: ban.scenario, count: 0).readableName)
                     .font(.caption2)
                     .foregroundStyle(.secondary)

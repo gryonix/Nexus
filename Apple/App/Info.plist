@@ -39,6 +39,14 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>nc</string>
+		<string>bitwarden</string>
+		<string>homeassistant</string>
+		<string>spotify</string>
+		<string>gryonixvpn</string>
+	</array>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>

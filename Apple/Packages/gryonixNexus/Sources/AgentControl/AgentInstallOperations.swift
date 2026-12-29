@@ -48,7 +48,8 @@ public struct AgentInstallOperations: Sendable {
                                                           adminUsername: context.adminUsername,
                                                           language: context.language.rawValue,
                                                           settings: context.settings,
-                                                          host: context.host) {
+                                                          host: context.host,
+                                                          staging: context.staging) {
                 if !announcedJob, !event.jobID.isEmpty {
                     announcedJob = true
                     onJobID?(event.jobID)
@@ -168,10 +169,14 @@ public struct AgentInstallContext: Sendable {
 
     public var host: AgentHostSurface
 
+    /// Install beside the engine it replaces, with no public ports
+    public var staging: Bool
+
     public init(domain: String, additionalDomains: [String] = [], localOnly: Bool = false,
                adminUsername: String = "", language: AppLanguage = .en,
                settings: [String: String] = [:],
-               host: AgentHostSurface = AgentHostSurface()) {
+               host: AgentHostSurface = AgentHostSurface(), staging: Bool = false) {
+        self.staging = staging
         self.domain = domain
         self.additionalDomains = additionalDomains
         self.localOnly = localOnly

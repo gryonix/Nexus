@@ -69,6 +69,7 @@ public actor SystemTunnelEngine: TunnelEngine {
         }
 
         let bundleID = providers.bundleID(for: datapath)
+        await removeForeignConfigurations()
         for other in try await loadAll() where Self.bundleID(of: other) != bundleID {
             await stopRunning(other.connection)
         }
@@ -207,6 +208,16 @@ public actor SystemTunnelEngine: TunnelEngine {
         return all.filter { Self.bundleID(of: $0).map(providers.all.contains) ?? false }
     }
 
+    /// Removes configurations naming tunnels this build lacks
+    private func removeForeignConfigurations() async {
+        guard let all = try? await NETunnelProviderManager.loadAllFromPreferences() else { return }
+        for stale in all where !(Self.bundleID(of: stale).map(providers.all.contains) ?? false) {
+            Self.log.notice("engine: removing a configuration for \(Self.bundleID(of: stale) ?? "nothing", privacy: .public)")
+            await stopRunning(stale.connection)
+            try? await stale.removeFromPreferences()
+        }
+    }
+
     private static func bundleID(of manager: NETunnelProviderManager) -> String? {
         (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier
     }
@@ -258,7 +269,10 @@ public actor SystemTunnelEngine: TunnelEngine {
         let error = await Self.lastDisconnectError(of: connection)
         Self.log.notice("engine: stop reason \(error.map { String(describing: $0) } ?? "none", privacy: .public)")
         guard current.status == .off else { return }
-        if let error {
+        if let error, Self.isMissingExtension(error) {
+            await stopRetrying()
+            publish(.failed(reason: Self.missingExtensionAdvice))
+        } else if let error {
             let detail = TunnelStopRecord().explanation()
             publish(.failed(reason: [Self.reason(error), detail].compactMap { $0 }.joined(separator: "\n")))
         } else if wasStarting {
@@ -267,6 +281,29 @@ public actor SystemTunnelEngine: TunnelEngine {
         } else if !runsAsSystemExtension, TunnelStopRecord().read() == nil {
             publish(.failed(reason: TunnelSession.stoppedByItselfMarker))
         }
+    }
+
+    /// macOS cannot find the tunnel extension
+    static func isMissingExtension(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == NEVPNConnectionErrorDomain
+            && nsError.code == NEVPNConnectionError.pluginDisabled.rawValue
+    }
+
+    private static var missingExtensionAdvice: String {
+        #if os(macOS)
+        UIL10n.string("macOS cannot find the gryonixNexus tunnel. Open gryonixNexus from the Applications folder, allow it in System Settings → General → Login Items & Extensions → Network Extensions, then connect again.")
+        #else
+        UIL10n.string("The system cannot find the gryonixNexus tunnel. Reinstall gryonixNexus, then connect again.")
+        #endif
+    }
+
+    /// Turns off on-demand so the system stops reconnecting
+    private func stopRetrying() async {
+        guard let manager, manager.isOnDemandEnabled else { return }
+        Self.log.notice("engine: tunnel extension missing, turning off on-demand")
+        manager.isOnDemandEnabled = false
+        try? await manager.saveToPreferences()
     }
 
     /// The system's answer, or nil when it stays silent

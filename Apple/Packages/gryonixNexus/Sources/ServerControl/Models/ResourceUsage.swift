@@ -1,5 +1,5 @@
 /// One mounted filesystem from `df -B1`.
-public struct DiskMount: Sendable, Hashable {
+public struct DiskMount: Sendable, Hashable, Codable {
     public let target: String
     public let sizeBytes: Int64
     public let usedBytes: Int64
@@ -19,7 +19,7 @@ public struct DiskMount: Sendable, Hashable {
 }
 
 /// Mem:/Swap: rows of `free -b`
-public struct MemoryUsage: Sendable, Hashable {
+public struct MemoryUsage: Sendable, Hashable, Codable {
     public let memTotalBytes: Int64
     public let memUsedBytes: Int64
     public let swapTotalBytes: Int64

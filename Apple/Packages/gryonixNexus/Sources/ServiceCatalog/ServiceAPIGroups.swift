@@ -19,6 +19,10 @@ public enum ServiceAPIGroups {
             return [ServiceAPIGroup(id: "mail-sync", title: "Mail apps",
                                     detail: "Calendars, contacts and ActiveSync in mail apps.",
                                     paths: MailcowService.syncPaths)]
+        case .stalwart:
+            return [ServiceAPIGroup(id: "mail-sync", title: "Mail apps",
+                                    detail: "Mail, calendars and contacts in mail apps.",
+                                    paths: StalwartService.syncPaths)]
         case .n8n:
             return [ServiceAPIGroup(id: "webhooks", title: "Webhooks",
                                     detail: "Other services start your workflows.",

@@ -16,7 +16,7 @@ struct TerminalDirectHostView: View {
     }
 
     var body: some View {
-        List {
+        GroupedList {
             TerminalLoginsContent(deployment: host.deployment,
                                   model: model,
                                   showsAccountCreation: false)
@@ -28,7 +28,7 @@ struct TerminalDirectHostView: View {
                 .infoNote("App SSH key", "To sign in with this app's key, copy it into the account's authorized_keys on this machine first.")
             }
         }
-        .sheet(isPresented: $showingKey) {
+        .paneSheet(isPresented: $showingKey) {
             DeploymentKeyView(deploymentID: host.id) {
                 TerminalSessions.shared.endAll(for: host.id)
             }

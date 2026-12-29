@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Extension
 import com.skaymer.gryonixnexus.app.GryonixApplication
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Cloud
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.skaymer.gryonixnexus.app.updates.AppUpdate
 import com.skaymer.gryonixnexus.app.updates.AppUpdateViewModel
 import com.skaymer.gryonixnexus.app.ui.design.ActionRow
+import com.skaymer.gryonixnexus.app.ui.design.InfoNoteButton
 import com.skaymer.gryonixnexus.app.ui.design.DisclosureChevron
 import com.skaymer.gryonixnexus.app.ui.design.FieldRow
 import com.skaymer.gryonixnexus.app.ui.design.IOSSheet
@@ -89,8 +93,9 @@ import com.skaymer.gryonixnexus.app.servers.ConnectionSettings
 import com.skaymer.gryonixnexus.app.servers.ServerCardColumns
 import com.skaymer.gryonixnexus.app.shell.AppAccent
 import com.skaymer.gryonixnexus.app.shell.AppTab
-import com.skaymer.gryonixnexus.app.shell.hapticsEnabled
-import com.skaymer.gryonixnexus.app.shell.setHapticsEnabled
+import com.skaymer.gryonixnexus.app.shell.Haptics
+import com.skaymer.gryonixnexus.app.shell.hapticsLevel
+import com.skaymer.gryonixnexus.app.shell.setHapticsLevel
 import com.skaymer.gryonixnexus.app.shell.appAccent
 import com.skaymer.gryonixnexus.app.shell.setAppAccent
 import com.skaymer.gryonixnexus.app.shell.SettingsStore
@@ -138,8 +143,11 @@ fun SettingsSection(
                 PAGE_APPEARANCE_SUMMARY -> R.string.problem_summary_title
                 PAGE_SECTIONS -> R.string.settings_sections
                 PAGE_SECURITY -> R.string.settings_security
+                PAGE_HOME_SITES -> R.string.hs_title
                 PAGE_SSH_KEYS -> R.string.ssh_keys_title
                 PAGE_NOTIFICATIONS -> R.string.notify_push_title
+                PAGE_SOUNDS -> R.string.sounds_and_haptics
+                PAGE_WIDGETS -> R.string.widgets_title
                 PAGE_OPERATIONS -> R.string.operations_page_title
                 PAGE_RANGES -> R.string.settings_offered_ranges
                 PAGE_METRICS -> R.string.settings_offered_metrics
@@ -167,8 +175,11 @@ fun SettingsSection(
             PAGE_METRICS -> OfferedMetricsPage(store)
             PAGE_SECTIONS -> SectionsPage(tabs, store)
             PAGE_SECURITY -> SecurityPage(store) { page = PAGE_SSH_KEYS }
+            PAGE_HOME_SITES -> HomeSitesCertificatePage()
             PAGE_SSH_KEYS -> SshKeysPage(rememberUserSshKeyStore())
-            PAGE_NOTIFICATIONS -> NotificationSettingsPage(store, secrets)
+            PAGE_NOTIFICATIONS -> NotificationSettingsPage(store, secrets) { page = PAGE_SOUNDS }
+            PAGE_SOUNDS -> SoundsAndHapticsPage(store)
+            PAGE_WIDGETS -> WidgetSettingsPage(store)
             PAGE_OPERATIONS -> OperationNoticeSettingsPage(store)
             PAGE_LICENSES -> LicensesPage()
             PAGE_LICENSE -> LicensePage(store, fleet)
@@ -183,31 +194,76 @@ fun SettingsSection(
 
     val revision by store.revision.collectAsState()
     val modulesOn by (LocalContext.current.applicationContext as GryonixApplication).modules.on.collectAsState()
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     LazyColumn(
         Modifier.fillMaxSize().background(Gryonix.colors.groupedBackground),
         contentPadding = GroupedContentPadding,
         verticalArrangement = GroupedSpacing,
     ) {
+        item { SearchField(searchQuery, stringResource(R.string.settings_search_hint)) { searchQuery = it } }
+        if (searchQuery.isNotBlank()) {
+            item {
+                SettingsSearchResults(searchQuery, SETTINGS_SEARCH) {
+                    page = it
+                    searchQuery = ""
+                }
+            }
+            return@LazyColumn
+        }
         item { LicenseSettingsRow { page = PAGE_LICENSE } }
         item {
-            GroupedSection {
+            val context = LocalContext.current
+            GroupedSection(header = stringResource(R.string.settings_group_general)) {
                 PageRow(stringResource(R.string.settings_appearance), Icons.Outlined.Brush) { page = PAGE_APPEARANCE }
-                PageRow(stringResource(R.string.settings_security), Icons.Outlined.Shield) { page = PAGE_SECURITY }
-                PageRow(stringResource(R.string.modules_title), Icons.Outlined.Extension) { page = PAGE_MODULES }
-                if (com.skaymer.gryonixnexus.app.shell.AppModule.SCRIPTS in modulesOn) {
-                    PageRow(stringResource(R.string.scripts_title), Icons.Outlined.Extension) { page = PAGE_SCRIPTS }
+                PageRow(stringResource(R.string.sounds_and_haptics), Icons.AutoMirrored.Outlined.VolumeUp) { page = PAGE_SOUNDS }
+                PageRow(stringResource(R.string.widgets_title), Icons.Outlined.Widgets) { page = PAGE_WIDGETS }
+                PageRow(stringResource(R.string.operations_page_title), Icons.Outlined.PhoneAndroid) {
+                    page = PAGE_OPERATIONS
                 }
                 PageRow(stringResource(R.string.notify_push_title), Icons.Outlined.NotificationsActive) { page = PAGE_NOTIFICATIONS }
-                PageRow(stringResource(R.string.appletv_title), Icons.Outlined.Tv) { page = PAGE_APPLE_TV }
-                PageRow(stringResource(R.string.operations_page_title), Icons.Outlined.PhoneAndroid, showDivider = false) {
-                    page = PAGE_OPERATIONS
+                ActionRow(
+                    text = stringResource(R.string.settings_system),
+                    showDivider = false,
+                    trailing = {
+                        InfoNoteButton(
+                            title = stringResource(R.string.settings_system),
+                            note = stringResource(R.string.settings_system_footer),
+                        )
+                    },
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    },
+                )
+            }
+        }
+        item {
+            GroupedSection(header = stringResource(R.string.settings_group_security)) {
+                PageRow(stringResource(R.string.settings_security), Icons.Outlined.Shield) {
+                    page = PAGE_SECURITY
+                }
+                PageRow(stringResource(R.string.hs_title), Icons.Outlined.VerifiedUser, showDivider = false) {
+                    page = PAGE_HOME_SITES
                 }
             }
         }
         item {
+            GroupedSection(header = stringResource(R.string.settings_group_features)) {
+                PageRow(stringResource(R.string.modules_title), Icons.Outlined.Extension) { page = PAGE_MODULES }
+                if (com.skaymer.gryonixnexus.app.shell.AppModule.SCRIPTS in modulesOn) {
+                    PageRow(stringResource(R.string.scripts_title), Icons.Outlined.Extension) { page = PAGE_SCRIPTS }
+                }
+                PageRow(stringResource(R.string.appletv_title), Icons.Outlined.Tv, showDivider = false) { page = PAGE_APPLE_TV }
+            }
+        }
+        item {
             var showingProxies by remember { mutableStateOf(false) }
-            GroupedSection {
+            GroupedSection(header = stringResource(R.string.settings_group_network)) {
                 val chosen = remember(revision) { credentials.selected }
                 ValueRow(
                     title = stringResource(R.string.cloudflare_title),
@@ -222,23 +278,6 @@ fun SettingsSection(
             }
             if (showingProxies) {
                 ProxyListSheet(store, secrets) { showingProxies = false }
-            }
-        }
-        item {
-            val context = LocalContext.current
-            GroupedSection(footer = stringResource(R.string.settings_system_footer)) {
-                ActionRow(
-                    text = stringResource(R.string.settings_system),
-                    showDivider = false,
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    },
-                )
             }
         }
         item {
@@ -328,7 +367,10 @@ private const val PAGE_APPEARANCE_SERVER = "appearance.server"
 private const val PAGE_APPEARANCE_SUMMARY = "appearance.summary"
 private const val PAGE_SECTIONS = "sections"
 private const val PAGE_SECURITY = "security"
+private const val PAGE_HOME_SITES = "homeSites"
 private const val PAGE_NOTIFICATIONS = "notifications"
+private const val PAGE_SOUNDS = "sounds"
+private const val PAGE_WIDGETS = "widgets"
 private const val PAGE_OPERATIONS = "operations"
 private const val PAGE_CLOUDFLARE = "cloudflare"
 private const val PAGE_RANGES = "ranges"
@@ -339,6 +381,35 @@ private const val PAGE_APPLE_TV = "appletv"
 private const val PAGE_MODULES = "modules"
 private const val PAGE_SCRIPTS = "scripts"
 private const val PAGE_SSH_KEYS = "sshkeys"
+
+/** Every page the settings search can open */
+private val SETTINGS_SEARCH = listOf(
+    SettingsSearchEntry(R.string.settings_appearance, PAGE_APPEARANCE),
+    SettingsSearchEntry(R.string.settings_appearance_app, PAGE_APPEARANCE_APP,
+        listOf(R.string.settings_app_icon, R.string.settings_accent)),
+    SettingsSearchEntry(R.string.settings_cards, PAGE_APPEARANCE_CARDS, listOf(R.string.settings_connection_header)),
+    SettingsSearchEntry(R.string.settings_appearance_charts, PAGE_APPEARANCE_CHARTS,
+        listOf(R.string.settings_offered_ranges, R.string.settings_offered_metrics)),
+    SettingsSearchEntry(R.string.settings_server_screen, PAGE_APPEARANCE_SERVER, listOf(
+        R.string.server_menu_sections, R.string.section_opens_on, R.string.settings_sites_collapsible,
+        R.string.settings_group_services, R.string.settings_section_labels,
+    )),
+    SettingsSearchEntry(R.string.problem_summary_title, PAGE_APPEARANCE_SUMMARY),
+    SettingsSearchEntry(R.string.settings_sections, PAGE_SECTIONS),
+    SettingsSearchEntry(R.string.settings_security, PAGE_SECURITY),
+    SettingsSearchEntry(R.string.hs_title, PAGE_HOME_SITES),
+    SettingsSearchEntry(R.string.ssh_keys_title, PAGE_SSH_KEYS),
+    SettingsSearchEntry(R.string.notify_push_title, PAGE_NOTIFICATIONS),
+    SettingsSearchEntry(R.string.sounds_and_haptics, PAGE_SOUNDS, listOf(
+        R.string.settings_haptics, R.string.notify_sounds, R.string.sounds_operation_finished,
+    )),
+    SettingsSearchEntry(R.string.operations_page_title, PAGE_OPERATIONS),
+    SettingsSearchEntry(R.string.appletv_title, PAGE_APPLE_TV),
+    SettingsSearchEntry(R.string.modules_title, PAGE_MODULES),
+    SettingsSearchEntry(R.string.scripts_title, PAGE_SCRIPTS),
+    SettingsSearchEntry(R.string.license_title, PAGE_LICENSE),
+    SettingsSearchEntry(R.string.settings_licenses, PAGE_LICENSES),
+)
 
 private fun parentPage(page: String?): String? = when (page) {
     PAGE_SSH_KEYS -> PAGE_SECURITY
@@ -399,7 +470,7 @@ private fun AppleTvSettingsPage(fleet: FleetRepository) {
 }
 
 @Composable
-private fun PageRow(
+internal fun PageRow(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     showDivider: Boolean = true,
@@ -519,22 +590,11 @@ private fun AppearanceAppPage(store: SettingsStore) {
                 AccentRows(store, revision)
             }
         }
-        item {
-            GroupedSection(footer = stringResource(R.string.settings_haptics_footer)) {
-                val on = remember(revision) { store.hapticsEnabled() }
-                ToggleRow(
-                    title = stringResource(R.string.settings_haptics),
-                    checked = on,
-                    onCheckedChange = { store.setHapticsEnabled(it) },
-                    showDivider = false,
-                )
-            }
-        }
     }
 }
 
 @Composable
-private fun AppearanceCardsPage(store: SettingsStore) {
+internal fun AppearanceCardsPage(store: SettingsStore) {
     val revision by store.revision.collectAsState()
     LazyColumn(
         Modifier.fillMaxSize().background(Gryonix.colors.groupedBackground),
@@ -548,6 +608,7 @@ private fun AppearanceCardsPage(store: SettingsStore) {
             ) {
                 CardSizeRow(store, revision)
                 IndicatorRow(store, revision)
+                DensityRow(store, revision)
             }
         }
         item {
@@ -619,7 +680,7 @@ private fun WakeDelayRow(store: SettingsStore, revision: Long) {
 }
 
 @Composable
-private fun AppearanceChartsPage(store: SettingsStore, onPage: (String) -> Unit) {
+internal fun AppearanceChartsPage(store: SettingsStore, onPage: (String) -> Unit) {
     val revision by store.revision.collectAsState()
     LazyColumn(
         Modifier.fillMaxSize().background(Gryonix.colors.groupedBackground),
@@ -666,20 +727,16 @@ private fun AppearanceChartsPage(store: SettingsStore, onPage: (String) -> Unit)
 }
 
 @Composable
-private fun AppearanceServerScreenPage(tabs: TabBarSettings) {
+internal fun AppearanceServerScreenPage(tabs: TabBarSettings) {
+    val sections = (LocalContext.current.applicationContext as GryonixApplication).sections
     LazyColumn(
         Modifier.fillMaxSize().background(Gryonix.colors.groupedBackground),
         contentPadding = GroupedContentPadding,
         verticalArrangement = GroupedSpacing,
     ) {
-        item {
-            GroupedSection(
-                header = stringResource(R.string.settings_server_screen),
-                note = stringResource(R.string.settings_server_screen_footer),
-            ) {
-                ServerScreenRows(tabs)
-            }
-        }
+        item { ServerSectionOrderGroup(sections, null) }
+        item { ServerStartSectionGroup(sections) }
+        item { ServerScreenLookGroup(tabs) }
     }
 }
 
@@ -1112,7 +1169,7 @@ private fun CountRow(
 
 /** The periods on offer */
 @Composable
-private fun OfferedRangesPage(store: SettingsStore) {
+internal fun OfferedRangesPage(store: SettingsStore) {
     val revision by store.revision.collectAsState()
     val preferences = remember(store) { MetricsPreferences(store) }
     val offered = remember(revision) { preferences.ranges }
@@ -1140,7 +1197,7 @@ private fun OfferedRangesPage(store: SettingsStore) {
 
 /** The metrics on offer, by the same rule */
 @Composable
-private fun OfferedMetricsPage(store: SettingsStore) {
+internal fun OfferedMetricsPage(store: SettingsStore) {
     val revision by store.revision.collectAsState()
     val preferences = remember(store) { MetricsPreferences(store) }
     val offered = remember(revision) { preferences.metrics }
@@ -1206,7 +1263,7 @@ private fun ChartScaleRow(store: SettingsStore, revision: Long) {
 
 /** What the SERVER screen does with its own two lists */
 @Composable
-private fun ServerScreenRows(tabs: TabBarSettings) {
+internal fun ServerScreenRows(tabs: TabBarSettings) {
     val collapsible by tabs.sitesCollapsible.collectAsState()
     val override by tabs.groupServicesOverride.collectAsState()
     val icons by tabs.sectionIcons.collectAsState()
@@ -1322,13 +1379,29 @@ private fun IndicatorRow(store: SettingsStore, revision: Long) {
     ChoiceRow(
         title = stringResource(R.string.card_indicator),
         value = stringResource(current.labelRes),
-        showDivider = false,
         options = MetricsIndicatorStyle.entries.map { option ->
             stringResource(option.labelRes) to {
                 store.setString(
                     MetricsDisplaySettings.INDICATOR_STYLE_KEY,
                     MetricsDisplaySettings.raw(option)
                 )
+            }
+        }
+    )
+}
+
+@Composable
+private fun DensityRow(store: SettingsStore, revision: Long) {
+    val current = remember(revision) {
+        MetricsDisplaySettings.cardDensity(store.string(MetricsDisplaySettings.CARD_DENSITY_KEY))
+    }
+    ChoiceRow(
+        title = stringResource(R.string.card_density),
+        value = stringResource(current.labelRes),
+        showDivider = false,
+        options = com.skaymer.gryonixnexus.app.servers.CardDensity.entries.map { option ->
+            stringResource(option.labelRes) to {
+                store.setString(MetricsDisplaySettings.CARD_DENSITY_KEY, option.raw)
             }
         }
     )
@@ -1342,6 +1415,7 @@ fun ChoiceRow(
     options: List<Pair<String, () -> Unit>>,
 ) {
     var open by remember { mutableStateOf(false) }
+    val haptics = com.skaymer.gryonixnexus.app.ui.design.LocalHaptics.current
     Box {
         ValueRow(
             title = title,
@@ -1356,7 +1430,7 @@ fun ChoiceRow(
                     trailingIcon = {
                         if (label == value) Icon(Icons.Filled.Check, contentDescription = null)
                     },
-                    onClick = { choose(); open = false }
+                    onClick = { haptics(Haptics.Feel.SELECTION); choose(); open = false }
                 )
             }
         }
@@ -1380,4 +1454,25 @@ private fun GateRow(
     ) {
         RowLabel(stringResource(titleRes))
     }
+}
+
+/** All, important only, or no vibration */
+@Composable
+internal fun HapticsLevelRow(store: SettingsStore, revision: Long) {
+    val level = remember(revision) { store.hapticsLevel() }
+    val title = @Composable { choice: Haptics.Level ->
+        stringResource(
+            when (choice) {
+                Haptics.Level.ALL -> R.string.haptics_level_all
+                Haptics.Level.IMPORTANT -> R.string.haptics_level_important
+                Haptics.Level.OFF -> R.string.haptics_level_off
+            },
+        )
+    }
+    ChoiceRow(
+        title = stringResource(R.string.settings_haptics),
+        value = title(level),
+        showDivider = false,
+        options = Haptics.Level.entries.map { choice -> title(choice) to { store.setHapticsLevel(choice) } },
+    )
 }

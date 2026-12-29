@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +50,7 @@ import com.skaymer.gryonixnexus.app.ui.design.ToggleRow
 
 /** What every server tells this device about */
 @Composable
-fun NotificationSettingsPage(store: SettingsStore, secrets: SecretStore) {
+fun NotificationSettingsPage(store: SettingsStore, secrets: SecretStore, onSounds: () -> Unit) {
     val revision by store.revision.collectAsState()
     val wishes = remember(revision) { NotifyPreferences.load(store) }
     val change: (NotifyPreferences) -> Unit = { it.save(store) }
@@ -66,8 +68,11 @@ fun NotificationSettingsPage(store: SettingsStore, secrets: SecretStore) {
                 NotifyEventRows(wishes, change, withAppUpdate = true)
             }
         }
-        item { NotifySoundsSection(store) }
-        item { WidgetRefreshSection(wishes, change) }
+        item {
+            GroupedSection {
+                PageRow(stringResource(R.string.sounds_and_haptics), Icons.AutoMirrored.Outlined.VolumeUp, showDivider = false) { onSounds() }
+            }
+        }
         item { StopNotificationsSection(secrets) }
     }
 }
@@ -137,7 +142,7 @@ private fun StopNotificationsSection(secrets: SecretStore) {
 
 /** A sound for each kind of alert */
 @Composable
-private fun NotifySoundsSection(store: SettingsStore) {
+internal fun NotifySoundsSection(store: SettingsStore) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val revision by store.revision.collectAsState()
     GroupedSection(header = stringResource(R.string.notify_sounds), note = stringResource(R.string.notify_sounds_note)) {
@@ -160,7 +165,7 @@ private fun NotifySoundsSection(store: SettingsStore) {
 
 /** How often servers refresh this device's widgets */
 @Composable
-private fun WidgetRefreshSection(wishes: NotifyPreferences, change: (NotifyPreferences) -> Unit) {
+internal fun WidgetRefreshSection(wishes: NotifyPreferences, change: (NotifyPreferences) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     GroupedSection(header = stringResource(R.string.widgets_section), note = stringResource(R.string.widgets_refresh_note)) {
         GroupedRow(showDivider = false) {

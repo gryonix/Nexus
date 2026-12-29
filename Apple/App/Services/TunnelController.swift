@@ -17,25 +17,38 @@ import UIKit
 #endif
 
 @MainActor
-final class TunnelController: ObservableObject {
+@Observable
+final class TunnelController {
     static let shared = TunnelController()
 
-    @Published private(set) var state: TunnelEngineState = .idle
-    @Published private(set) var profiles: [TunnelProfile] = []
+    private(set) var status: TunnelStatus = .off
+    private(set) var profileID: UUID?
+    private(set) var statistics: TunnelStatistics = .zero
+
+    /// The engine's state, kept as parts tracked one by one
+    private(set) var state: TunnelEngineState {
+        get { TunnelEngineState(status: status, profileID: profileID, statistics: statistics) }
+        set {
+            if status != newValue.status { status = newValue.status }
+            if profileID != newValue.profileID { profileID = newValue.profileID }
+            if statistics != newValue.statistics { statistics = newValue.statistics }
+        }
+    }
+    private(set) var profiles: [TunnelProfile] = []
     /// What the big button acts on
-    @Published var selectedID: UUID? {
+    var selectedID: UUID? {
         didSet {
             guard selectedID != oldValue else { return }
             profileStore.select(selectedID)
             writeSnapshot()
         }
     }
-    @Published var errorMessage: String? {
+    var errorMessage: String? {
         didSet {
             if let errorMessage { Self.log.error("connect stopped: \(errorMessage, privacy: .public)") }
         }
     }
-    @Published private(set) var isProvisioningThisDevice = false
+    private(set) var isProvisioningThisDevice = false
 
     static let log = Logger(subsystem: "com.skaymer.gryonixnexus", category: "tunnel")
 
@@ -47,13 +60,13 @@ final class TunnelController: ObservableObject {
     private let liveActivity: any TunnelActivityPresenting
     private let activitySettings: LiveActivitySettings
 
-    private var runningSessionID: UUID?
+    @ObservationIgnored private var runningSessionID: UUID?
     /// Rate limit for the statistics half of the snapshot
-    private var lastStatisticsWrite = Date.distantPast
-    private var lastSessionUpdate = Date.distantPast
+    @ObservationIgnored private var lastStatisticsWrite = Date.distantPast
+    @ObservationIgnored private var lastSessionUpdate = Date.distantPast
     private static let statisticsWriteInterval: TimeInterval = 10
 
-    private var watcher: Task<Void, Never>?
+    @ObservationIgnored private var watcher: Task<Void, Never>?
 
     init(engine: (any TunnelEngine)? = nil,
          profileStore: TunnelProfileStore = TunnelProfileStore(),
@@ -103,11 +116,9 @@ final class TunnelController: ObservableObject {
     }
 
     var active: TunnelProfile? {
-        guard state.status.isActive || state.status.isBusy else { return nil }
-        return state.profileID.flatMap { id in profiles.first { $0.id == id } }
+        guard status.isActive || status.isBusy else { return nil }
+        return profileID.flatMap { id in profiles.first { $0.id == id } }
     }
-
-    var status: TunnelStatus { state.status }
 
     var isDemonstration: Bool { !TunnelAvailability.carriesTraffic }
 
@@ -117,14 +128,10 @@ final class TunnelController: ObservableObject {
         return sessionLog.total(since: start)
     }
 
-    func recentSessions(limit: Int = 20) -> [TunnelSession] {
-        Array(sessionLog.sessions().prefix(limit))
-    }
-
     // MARK: - Acting
 
     func toggle() async {
-        if state.status.isActive || state.status == .connecting {
+        if status.isActive || status == .connecting {
             await disconnect()
         } else {
             await connect()
@@ -232,9 +239,9 @@ final class TunnelController: ObservableObject {
 
     /// Picks a tunnel, switching a running one over
     func choose(_ profile: TunnelProfile, reconnectingSame: Bool = false) async {
-        let running = state.status.isActive || state.status.isBusy
+        let running = status.isActive || status.isBusy
         selectedID = profile.id
-        guard running, state.profileID != profile.id || reconnectingSame else { return }
+        guard running, profileID != profile.id || reconnectingSame else { return }
         await engine.stop()
         await waitUntilDown()
         await connect(profile)
@@ -308,7 +315,7 @@ final class TunnelController: ObservableObject {
     }
 
     func remove(_ profile: TunnelProfile) async {
-        if state.profileID == profile.id, state.status.isActive || state.status.isBusy {
+        if profileID == profile.id, status.isActive || status.isBusy {
             await disconnect()
         }
         secrets.delete(profile.secretAccount)
@@ -371,7 +378,7 @@ final class TunnelController: ObservableObject {
         await useAsThisDevice(deployment: deployment, protocolID: protocolID)
         guard errorMessage == nil,
               let profile = ownProfile(serverID: deployment.id, protocolID: protocolID) else { return }
-        if !(state.status.isActive || state.status.isBusy) {
+        if !(status.isActive || status.isBusy) {
             await connect(profile)
         }
     }
@@ -433,7 +440,7 @@ final class TunnelController: ObservableObject {
     }
 
     /// DNS the user picked, shown while it is being applied
-    @Published private(set) var wantedDNS: [UUID: [String]] = [:]
+    private(set) var wantedDNS: [UUID: [String]] = [:]
 
     /// Changes this device's DNS on its server, newest pick last
     @available(macOS 15.0, *)
@@ -469,7 +476,7 @@ final class TunnelController: ObservableObject {
                                     serverID: profile.serverID, serverName: profile.serverName,
                                     deviceID: profile.deviceID, deviceName: profile.deviceName,
                                     dns: configuration.dns)
-            guard state.profileID == updated.id, state.status.isActive else { return }
+            guard profileID == updated.id, status.isActive else { return }
             await engine.stop()
             await waitUntilDown()
             await connect(updated)
@@ -488,7 +495,7 @@ final class TunnelController: ObservableObject {
                                            serverID: profile.serverID, serverName: profile.serverName,
                                            deviceID: profile.deviceID, deviceName: profile.deviceName,
                                            dns: configuration.dns) else { continue }
-            guard state.profileID == updated.id, state.status.isActive else { continue }
+            guard profileID == updated.id, status.isActive else { continue }
             await engine.stop()
             await waitUntilDown()
             await connect(updated)
@@ -509,7 +516,7 @@ final class TunnelController: ObservableObject {
             pins.unpin(profile)
         }
         errorMessage = nil
-        guard state.profileID == profile.id, state.status.isActive else { return }
+        guard profileID == profile.id, status.isActive else { return }
         await engine.stop()
         await waitUntilDown()
         await connect(profile)
@@ -694,23 +701,11 @@ extension TunnelController: TunnelIntentTarget {
 
     /// The island's look changed, so its session starts over
     private func restyleLiveActivity() {
-        guard state.status.isActive, activitySettings.showsVPNSession else { return }
+        guard status.isActive, activitySettings.showsVPNSession else { return }
         liveActivity.end(statistics: state.statistics)
         startLiveActivity(for: state)
     }
     func intentOpenApp() { AppNavigator.shared.open(.app) }
-}
-
-/// Asking the widgets to redraw, in one place
-enum WidgetRefresh {
-    static func reload() {
-        #if !targetEnvironment(simulator) && !os(tvOS)
-        WidgetCenter.shared.reloadAllTimelines()
-        if #available(iOS 18.0, macOS 26.0, *) {
-            ControlCenter.shared.reloadControls(ofKind: WidgetKinds.vpnControl)
-        }
-        #endif
-    }
 }
 
 /// The tunnel's status alone, for icons that ignore traffic

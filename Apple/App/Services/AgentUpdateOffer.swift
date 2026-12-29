@@ -110,9 +110,13 @@ final class AgentUpdateOffer: ObservableObject {
 
     /// Each time the app is opened
     func checkOnLaunch() async {
+        #if DEBUG
+        if showDemoOffer() { return }
+        #endif
         resumePending()
         guard !checking, offer == nil, presentation == nil, !dismissedThisRun else { return }
-        if !foundOutdated, let lastChecked, Date().timeIntervalSince(lastChecked) < Self.recheckAfter { return }
+        if !foundOutdated, !Self.demoAsked, let lastChecked,
+           Date().timeIntervalSince(lastChecked) < Self.recheckAfter { return }
         guard #available(macOS 15.0, *) else { return }
         checking = true
         defer { checking = false }
@@ -125,6 +129,26 @@ final class AgentUpdateOffer: ObservableObject {
         let silent = checks.contains { if case .unreachable = $0.1 { true } else { false } }
         lastChecked = silent ? nil : Date()
         if silent, !foundOutdated { retryLater() } else { retries = 0 }
+    }
+
+    #if DEBUG
+    /// Screenshots show the window with made-up servers
+    private func showDemoOffer() -> Bool {
+        guard ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_AGENT_OFFER_WINDOW"] != nil,
+              offer == nil, let demo = DemoDeployments.fromEnvironment() else { return false }
+        let servers = demo.prefix(2).map { Outdated(deployment: $0, installed: "26.11.9", target: "26.11.23") }
+        present(Offer(version: "26.11.23", servers: servers))
+        return true
+    }
+    #endif
+
+    /// Debug screenshots skip the pause between checks
+    private static var demoAsked: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_AGENT_OFFER"] != nil
+        #else
+        false
+        #endif
     }
 
     /// The window opens with the first outdated server
@@ -423,41 +447,80 @@ struct AgentUpdateOfferView: View {
     let offer: AgentUpdateOffer.Offer
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(offer.servers) { server in
-                        LabeledContent(server.deployment.name) {
-                            Text(verbatim: "\(server.installed) → \(server.target)").foregroundStyle(.secondary)
-                        }
-                    }
-                } header: {
-                    Text("Servers with an older agent")
-                } footer: {
-                    Text("Each server builds the new agent itself; this takes a few minutes and the services keep running.")
-                }
-            }
-            .screenTitle(Text("Agent \(offer.version) is available"))
-            #if os(iOS) || os(tvOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    Button { model.updateAll() } label: {
-                        Text("Update all")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 34)
-                    }
-                    .prominentActionButtonStyle()
-                    .controlSize(.large)
-                    Button("Later") { model.later() }
-                }
-                .padding()
-            }
-        }
-        .interactiveDismissDisabled()
-        .onAppear { model.appeared(offer) }
+        #if os(macOS)
+        desktopDialog
+            .onAppear { model.appeared(offer) }
+        #else
+        sheet
+            .interactiveDismissDisabled()
+            .onAppear { model.appeared(offer) }
+        #endif
     }
+
+    private var title: Text { Text("Agent \(offer.version) is available") }
+
+    private var servers: some View {
+        Section {
+            ForEach(offer.servers) { server in
+                LabeledContent(server.deployment.name) {
+                    Text(verbatim: "\(server.installed) → \(server.target)").foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            InfoSectionHeader("Servers with an older agent", note: "Each server builds the new agent itself; this takes a few minutes and the services keep running.")
+        }
+    }
+
+    #if os(macOS)
+    private var desktopDialog: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title
+                .font(.title3.weight(.semibold))
+                .padding([.horizontal, .top], 20)
+            Form { servers }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+            Divider()
+            HStack {
+                Spacer()
+                Button("Later") { model.later() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Update all") { model.updateAll() }
+                    .keyboardShortcut(.defaultAction)
+                    .prominentActionButtonStyle()
+            }
+            .controlSize(.large)
+            .padding(16)
+        }
+        .frame(width: 480, height: dialogHeight)
+    }
+
+    /// Tall enough for every server, scrolling past ten
+    private var dialogHeight: CGFloat {
+        190 + CGFloat(min(offer.servers.count, 10)) * 44
+    }
+    #else
+    private var sheet: some View {
+        NavigationStack {
+            Form { servers }
+                .screenTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .bottom) {
+                    VStack(spacing: 8) {
+                        Button { model.updateAll() } label: {
+                            Text("Update all")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                        }
+                        .prominentActionButtonStyle()
+                        .controlSize(.large)
+                        Button("Later") { model.later() }
+                    }
+                    .padding()
+                }
+        }
+    }
+    #endif
 }
 
 /// What the check at opening found for this server

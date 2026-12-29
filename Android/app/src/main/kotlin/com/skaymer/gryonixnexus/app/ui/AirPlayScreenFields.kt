@@ -92,7 +92,7 @@ fun SpeakerNameRows(
 
 /** The bar of unapplied edits under a row */
 @Composable
-private fun RowPendingBar(visible: Boolean, apply: String, note: String, onApply: () -> Unit, onRevert: () -> Unit) {
+internal fun RowPendingBar(visible: Boolean, apply: String, note: String, onApply: () -> Unit, onRevert: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         PendingChangesBar(
             visible = visible,

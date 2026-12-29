@@ -377,12 +377,6 @@ public struct ServiceOperations: Sendable {
 
     public var restoreSpec: RestoreSpec? { actions.restore }
 
-    /// Backups on the server that can be restored, newest first
-    public func listRestorableBackups() async throws -> [BackupEntry] {
-        guard actions.restore != nil else { return [] }
-        return try await listBackups()
-    }
-
     public static let uploadLimitBytes = 512 * 1_048_576
 
     public func uploadBackup(_ data: Data, fileName: String,

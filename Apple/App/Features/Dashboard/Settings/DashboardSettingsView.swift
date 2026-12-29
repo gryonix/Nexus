@@ -5,7 +5,7 @@ struct DeploymentKeyView: View {
     let deploymentID: UUID
     let onCredentialsChanged: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var publicKey: String = ""
     @State private var keyError: String?
@@ -13,7 +13,7 @@ struct DeploymentKeyView: View {
     @State private var confirmingPinReset = false
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 connectionSection
 
@@ -45,7 +45,7 @@ struct DeploymentKeyView: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 520, minHeight: 480)
             #endif
             .screenTitle("Access")

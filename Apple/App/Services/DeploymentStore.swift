@@ -94,7 +94,9 @@ enum DeploymentEraser {
         try? KeychainSSHIdentityStore(deploymentID: id).delete()
         PendingTransferStore(deploymentID: id).clear()
         DashboardPasswordStore(deploymentID: id).delete(nodeIDs: nodeIDs)
+        #if !os(tvOS)
         TerminalProfileStore(deploymentID: id).delete()
+        #endif
         InstallCredentialStore(deploymentID: id).deleteAll(nodeIDs: nodeIDs)
         HostKeyPinStore(deploymentID: id).resetAll(nodeIDs: nodeIDs)
         InstallJobStore().forgetAll(deployment: id)
@@ -108,7 +110,9 @@ enum DeploymentEraser {
         DeploymentReportStore(deploymentID: id).delete()
         AccessCredentialStore(deploymentID: id).delete()
         ConfiguratorStore.shared.deleteDeploymentConfig(for: id)
+        #if !STORE_EDITION
         Task { @MainActor in await TunnelController.shared.removeProfiles(forServer: id) }
+        #endif
         FleetSnapshotStore().forgetServer(id: id)
         ServerAccessStore.forget(id)
     }

@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.ManagedService
 import com.skaymer.gryonixnexus.catalog.PrivilegedCommand
@@ -19,6 +20,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class WireGuardVPNService : ManagedService {
     override val id = ServiceID.WIREGUARD_VPN
     override val displayName = "WireGuard"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("WireGuard", "1441195209", null, "com.wireguard.android"))
     override val systemImage = "network.badge.shield.half.filled"
     override val category = ServiceCategory.VPN
 

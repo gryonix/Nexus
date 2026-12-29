@@ -16,6 +16,7 @@ import com.skaymer.gryonixnexus.catalog.services.AnythingLLMService
 import com.skaymer.gryonixnexus.catalog.services.LiteLLMService
 import com.skaymer.gryonixnexus.catalog.services.MailcowService
 import com.skaymer.gryonixnexus.catalog.services.MailuService
+import com.skaymer.gryonixnexus.catalog.services.StalwartService
 import com.skaymer.gryonixnexus.catalog.services.MinecraftBedrockService
 import com.skaymer.gryonixnexus.catalog.services.MinecraftJavaService
 import com.skaymer.gryonixnexus.catalog.services.NextcloudService
@@ -52,6 +53,7 @@ object ServiceRegistry {
         MailcowService(),
         MailuService(),
         DockerMailserverService(),
+        StalwartService(),
         VaultwardenService(),
         PsonoService(),
         PassboltService(),

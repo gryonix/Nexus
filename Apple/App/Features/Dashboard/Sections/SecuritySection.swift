@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Panel guard, intrusion defence and SSH access in one section
 struct SecuritySection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     /// The screen a tapped row opens, pushed by the dashboard
     @Binding var route: SecurityRoute?
 
@@ -15,6 +15,7 @@ struct SecuritySection: View {
             }
             CrowdSecRow(viewModel: viewModel, route: $route)
             SSHAccessRow(viewModel: viewModel, route: $route)
+            PostQuantumRow(viewModel: viewModel, route: $route)
         } header: {
             header
         } footer: {
@@ -66,7 +67,7 @@ struct SecuritySection: View {
 
 /// Intrusion defence as one Security row
 struct CrowdSecRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @Binding var route: SecurityRoute?
     @State private var confirmingStop = false
 
@@ -75,6 +76,7 @@ struct CrowdSecRow: View {
                     status: status,
                     refreshLabel: "Read the intrusion defence again",
                     isRefreshing: viewModel.isReadingSecurity,
+                    showsRefresh: false,
                     refresh: { await viewModel.loadSecurity() },
                     open: { route = .crowdSec }) {
             engineSwitch
@@ -150,7 +152,7 @@ struct CrowdSecRow: View {
 
 /// SSH password login as one Security row
 struct SSHAccessRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @Binding var route: SecurityRoute?
     @State private var confirmingClose = false
     @State private var confirmingOpen = false
@@ -160,6 +162,7 @@ struct SSHAccessRow: View {
                     status: isUnread ? "Could not read" : nil,
                     refreshLabel: "Read SSH access again",
                     isRefreshing: viewModel.isReadingSSHPasswordAccess,
+                    showsRefresh: false,
                     refresh: { await viewModel.loadSSHPasswordAccess() },
                     open: { route = .sshAccess }) {
             passwordSwitch

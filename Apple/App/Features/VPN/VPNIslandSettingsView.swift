@@ -33,9 +33,7 @@ struct VPNIslandSettingsView: View {
                 Toggle("Protocol", isOn: $settings.vpnIslandStyle.showsProtocol)
                 Toggle("Traffic", isOn: $settings.vpnIslandStyle.showsTraffic)
             } header: {
-                Text("Expanded island")
-            } footer: {
-                Text("Touch and hold the island to expand it. The round button on the right disconnects after a second tap.")
+                InfoSectionHeader("Expanded island", note: "Touch and hold the island to expand it. The round button on the right disconnects after a second tap.")
             }
             Section {
                 ForEach(VPNProtocolShortName.renamable, id: \.short) { item in
@@ -43,9 +41,7 @@ struct VPNIslandSettingsView: View {
                                        labels: $settings.vpnIslandStyle.protocolLabels)
                 }
             } header: {
-                Text("Protocol names")
-            } footer: {
-                Text("Your own name for each protocol on the island and the Lock Screen, up to eight characters. Empty keeps the standard one.")
+                InfoSectionHeader("Protocol names", note: "Your own name for each protocol on the island and the Lock Screen, up to eight characters. Empty keeps the standard one.")
             }
             Section {
                 Button("Reset to defaults") { settings.vpnIslandStyle = settings.vpnIslandStyle.islandReset }

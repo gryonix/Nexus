@@ -134,6 +134,8 @@ targets:
       - package: gryonixNexusPackage
         product: TVLink
       - package: gryonixNexusPackage
+        product: ProfileHandoff
+      - package: gryonixNexusPackage
         product: AIAssistant
       # Embedded, which is what makes the widgets, the Control Centre toggle and
       # the Live Activity exist at all. It is a real target rather than a note
@@ -229,6 +231,12 @@ targets:
             CFBundleTypeRole: Editor
             CFBundleURLSchemes:
               - gryonixnexus
+        LSApplicationQueriesSchemes:
+          - nc
+          - bitwarden
+          - homeassistant
+          - spotify
+          - gryonixvpn
         # Live Activities. Without this key `Activity.request` throws
         # `attributesNotFound` at runtime and nothing appears — which reads as
         # broken code rather than as a missing declaration, because the widget,
@@ -320,8 +328,8 @@ targets:
         # exclusion is an SDK-scoped build setting, which Xcode applies to
         # resources as well as to sources.
         EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]: AppLaunch.storyboard
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         ENABLE_PREVIEWS: YES
         # Without this the app follows the user's macOS system accent, so a
@@ -388,23 +396,19 @@ targets:
         excludes:
           - "gryonixNexusApp.swift"
           - "Info.plist"
+          - "PrivacyInfo.xcprivacy"
           - "AppLaunch.storyboard"
           - "*.icon"
           - "MenuBar/**"
-          - "Features/Terminal/CreateShellUserSheet.swift"
-          - "Features/Terminal/TerminalController.swift"
-          - "Features/Terminal/TerminalDirectHost.swift"
-          - "Features/Terminal/TerminalDirectHostSheet.swift"
-          - "Features/Terminal/TerminalDirectHostView.swift"
-          - "Features/Terminal/TerminalEndpointBuilder.swift"
-          - "Features/Terminal/TerminalHostView.swift"
-          - "Features/Terminal/TerminalLoginSheet.swift"
-          - "Features/Terminal/TerminalMachineUsers.swift"
-          - "Features/Terminal/TerminalMachinesSection.swift"
-          - "Features/Terminal/TerminalScreen.swift"
-          - "Features/Terminal/TerminalSection.swift"
-          - "Features/Terminal/TerminalServerView.swift"
-          - "Features/Terminal/TerminalSessions.swift"
+          - "Features/AI/AITerminalMenu.swift"
+          - "Features/AI/AIChatView.swift"
+          - "Features/AI/AIChatInputBar.swift"
+          - "Features/AI/AIChatBubbles.swift"
+          - "Features/AI/AIChatWelcome.swift"
+          - "Features/AI/AITabView.swift"
+          - "Features/Terminal/**"
+          - "Features/Settings/ScriptRunView.swift"
+          - "Features/Dashboard/Mail/MailboxDeviceMenu.swift"
           - "Navigation/RootTabView.swift"
           - "Features/Onboarding/PermissionsOnboardingView.swift"
       - path: Widgets/Shared
@@ -412,12 +416,16 @@ targets:
           - "TunnelActivityAttributes.swift"
           - "OperationActivityAttributes.swift"
           - "VPNStatusWidgetView.swift"
+          - "DevicesWidgetView.swift"
           - "ServerMetricsWidgetView.swift"
           - "FleetWidgetViews.swift"
           - "WidgetSnapshot.swift"
+          - "WidgetDesign.swift"
+          - "QuickActionsWidgetView.swift"
           - "VPNIslandViews.swift"
           - "VPNLockScreenCard.swift"
           - "IslandCompact.swift"
+          - "IslandStopButton.swift"
       - Shared/BrandMarks.xcassets
     preBuildScripts:
       - name: Pack the agent sources
@@ -446,6 +454,10 @@ targets:
         product: VPNTunnel
       - package: gryonixNexusPackage
         product: TVLink
+      - package: gryonixNexusPackage
+        product: ProfileHandoff
+      - package: gryonixNexusPackage
+        product: AIAssistant
       - target: gryonixNexusTunnel
       - target: gryonixNexusProxyTunnel
     entitlements:
@@ -472,8 +484,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.skaymer.gryonixnexus
         PRODUCT_NAME: gryonixNexus
         PRODUCT_MODULE_NAME: gryonixNexus
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         TVOS_DEPLOYMENT_TARGET: "18.0"
         EXCLUDED_ARCHS[sdk=appletvsimulator*]: x86_64
@@ -517,6 +529,13 @@ targets:
       path: Widgets/Extension/gryonixNexusWidgets.entitlements
       properties:
         com.apple.security.application-groups: [group.com.skaymer.gryonixnexus]
+        # WidgetKit push updates: the relay wakes the widgets directly.
+        aps-environment: development
+    # Drops the app's translations the widgets never show.
+    postBuildScripts:
+      - name: Keep only the widget strings
+        script: "python3 \"$SRCROOT/../Tools/prune-widget-strings.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" \"$SRCROOT/Widgets\" \"$SRCROOT/App/Services/AppLanguageSetting.swift\""
+        basedOnDependencyAnalysis: false
     dependencies:
       - sdk: AppIntents.framework
       # VPNTunnel and NOTHING else, which is the point: the extension can read
@@ -542,8 +561,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.skaymer.gryonixnexus.widgets
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Widgets/Extension/gryonixNexusWidgets-macOS.entitlements
         ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         # Must match the app's, or the two are built against different SDK
         # floors and the extension silently fails to load on the older one.
@@ -670,8 +689,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: Z4PMRLY8L2
         CODE_SIGN_IDENTITY: "Apple Development"
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
@@ -717,6 +736,7 @@ targets:
           NEMachServiceName: Z4PMRLY8L2.group.com.skaymer.gryonixnexus.tunnel
           NEProviderClasses:
             com.apple.networkextension.packet-tunnel: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+            com.apple.networkextension.dns-proxy: $(PRODUCT_MODULE_NAME).DNSProxyProvider
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.skaymer.gryonixnexus.tunnel.system
@@ -728,8 +748,8 @@ targets:
         CODE_SIGN_IDENTITY: "Apple Development"
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         LIBRARY_SEARCH_PATHS:
@@ -771,8 +791,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: Z4PMRLY8L2
         CODE_SIGN_IDENTITY: "Apple Development"
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
@@ -820,8 +840,8 @@ targets:
         CODE_SIGN_IDENTITY: "Apple Development"
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
-        MARKETING_VERSION: "26.11"
-        CURRENT_PROJECT_VERSION: "261116"
+        MARKETING_VERSION: "26.12"
+        CURRENT_PROJECT_VERSION: "261229"
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) GRYONIX_PROXY_TUNNEL"

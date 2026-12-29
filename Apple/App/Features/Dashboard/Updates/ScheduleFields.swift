@@ -54,6 +54,7 @@ struct ScheduleFields: View {
                 Text(verbatim: "\(interval)")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
         }
         .onChange(of: interval) { _, _ in schedule = composed }

@@ -51,7 +51,7 @@ struct AboutView: View {
 
             Section {
                 ForEach(OpenSourceLicense.shipped) { license in
-                    NavigationLink {
+                    PaneLink {
                         LicenseTextView(license: license)
                     } label: {
                         LabeledContent(license.name) {
@@ -131,17 +131,27 @@ struct OpenSourceLicense: Identifiable, Hashable {
         .init(id: "swift-nio-ssh", name: "swift-nio-ssh", terms: "Apache-2.0"),
         .init(id: "swift-protobuf", name: "swift-protobuf", terms: "Apache-2.0"),
         .init(id: "swift-system", name: "swift-system", terms: "Apache-2.0"),
-        .init(id: "WireGuardKit", name: "WireGuardKit (AmneziaWG fork)", terms: "MIT",
-              source: .runtime(pin: "v3.1.20260814")),
-        .init(id: "LibXray", name: "LibXray", terms: "MIT",
-              source: .runtime(pin: "v1.0.2")),
-        .init(id: "xray-core", name: "Xray-core (Amnezia fork)", terms: "MPL-2.0",
-              source: .runtime(pin: "v1.260724.0")),
-        .init(id: "hev-socks5-tunnel", name: "hev-socks5-tunnel", terms: "MIT",
-              source: .runtime(pin: "2.9.3")),
-        .init(id: "go-modules", name: "Go modules (VPN core)", terms: "Various",
-              source: .generated),
-    ]
+    ] + vpnCore
+
+    /// What the tunnel extensions carry
+    private static var vpnCore: [OpenSourceLicense] {
+        #if STORE_EDITION
+        []
+        #else
+        [
+            .init(id: "WireGuardKit", name: "WireGuardKit (AmneziaWG fork)", terms: "MIT",
+                  source: .runtime(pin: "v3.1.20260814")),
+            .init(id: "LibXray", name: "LibXray", terms: "MIT",
+                  source: .runtime(pin: "v1.0.2")),
+            .init(id: "xray-core", name: "Xray-core (Amnezia fork)", terms: "MPL-2.0",
+                  source: .runtime(pin: "v1.260724.0")),
+            .init(id: "hev-socks5-tunnel", name: "hev-socks5-tunnel", terms: "MIT",
+                  source: .runtime(pin: "2.9.3")),
+            .init(id: "go-modules", name: "Go modules (VPN core)", terms: "Various",
+                  source: .generated),
+        ]
+        #endif
+    }
 
     static var shipped: [OpenSourceLicense] {
         #if os(macOS)

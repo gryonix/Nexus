@@ -69,3 +69,29 @@ object MarkdownBlocks {
         }
     }
 }
+
+/** JSON objects the model invented become plain paragraphs */
+fun MarkdownBlocks.readable(blocks: List<MarkdownBlock>): List<MarkdownBlock> =
+    blocks.flatMap { block ->
+        val values = (block as? MarkdownBlock.Code)?.let { jsonTexts(it.text) }
+        values?.map { MarkdownBlock.Paragraph(it) } ?: listOf(block)
+    }
+
+/** String values of a JSON object, in written order */
+fun MarkdownBlocks.jsonTexts(text: String): List<String>? {
+    val trimmed = text.trim()
+    if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null
+    val parsed = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(trimmed) }.getOrNull()
+    if (parsed !is kotlinx.serialization.json.JsonObject) return null
+    val pair = Regex(""""(?:[^"\\]|\\.)*"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+    val values = pair.findAll(trimmed).mapNotNull { match ->
+        runCatching {
+            kotlinx.serialization.json.Json.decodeFromString<String>("\"${match.groupValues[1]}\"")
+        }.getOrNull()
+    }.filter { it.isNotBlank() }.toList()
+    return values.ifEmpty { null }
+}
+
+/** The redaction mark, in the reader's own word */
+fun MarkdownBlocks.hidingSecrets(text: String, word: String): String =
+    text.replace(Regex("""\[REDACTED[^\]]*]"""), word)

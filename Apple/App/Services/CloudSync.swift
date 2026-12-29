@@ -27,7 +27,9 @@ final class CloudSync: ObservableObject {
     private let store: any DeploymentStore
     private let localKeys: KeychainStore
     private let defaults: UserDefaults
+    #if !STORE_EDITION
     private let tunnels: @MainActor () -> TunnelController?
+    #endif
     private var key: SymmetricKey?
     private var pending: Task<Void, Never>?
     private var running = false
@@ -40,16 +42,33 @@ final class CloudSync: ObservableObject {
     init(items: any CloudItemStoring = CloudKeychain(),
          store: any DeploymentStore = FileDeploymentStore(),
          localKeys: KeychainStore = KeychainStore(),
-         defaults: UserDefaults = .standard,
-         tunnels: (@MainActor () -> TunnelController?)? = nil) {
+         defaults: UserDefaults = .standard) {
         self.items = items
         self.store = store
         self.localKeys = localKeys
         self.defaults = defaults
-        self.tunnels = tunnels ?? { TunnelController.shared }
+        #if !STORE_EDITION
+        tunnels = { TunnelController.shared }
+        #endif
         mode = CloudSyncMode(rawValue: defaults.string(forKey: Self.modeKey) ?? "") ?? .off
         key = ((try? localKeys.data(for: Self.keyAccount)) ?? nil).map { SymmetricKey(data: $0) }
     }
+
+    #if !STORE_EDITION
+    init(items: any CloudItemStoring,
+         store: any DeploymentStore,
+         localKeys: KeychainStore = KeychainStore(),
+         defaults: UserDefaults = .standard,
+         tunnels: @escaping @MainActor () -> TunnelController?) {
+        self.items = items
+        self.store = store
+        self.localKeys = localKeys
+        self.defaults = defaults
+        self.tunnels = tunnels
+        mode = CloudSyncMode(rawValue: defaults.string(forKey: Self.modeKey) ?? "") ?? .off
+        key = ((try? localKeys.data(for: Self.keyAccount)) ?? nil).map { SymmetricKey(data: $0) }
+    }
+    #endif
 
     func choose(_ mode: CloudSyncMode) {
         self.mode = mode
@@ -108,7 +127,9 @@ final class CloudSync: ObservableObject {
         let run = CloudSyncRun(mode: mode, key: keyFits(remote) ? key : nil, items: items, store: store,
                                remote: remote, marks: loadMarks())
         run.servers()
+        #if !STORE_EDITION
         if mode.includesKeys, let tunnels = tunnels() { await run.tunnels(tunnels) }
+        #endif
         saveMarks(run.marks)
         if run.changedServers { NotificationCenter.default.post(name: .cloudSyncChangedServers, object: nil) }
         status = run.locked > 0 ? .needsPassword : run.failure.map(Status.failed) ?? .synced(Date())
@@ -134,6 +155,7 @@ final class CloudSync: ObservableObject {
     }
 
     private func saveMarks(_ marks: [String: CloudSyncMark]) {
+        guard marks != loadMarks() else { return }
         defaults.set(try? JSONEncoder().encode(marks), forKey: Self.marksKey)
     }
 }

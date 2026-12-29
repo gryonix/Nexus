@@ -42,7 +42,13 @@ final class LongOperationState: ObservableObject, Identifiable {
         didSet { if let settled, progressText != settled.text { progressText = settled.text } }
     }
     @Published var log: String = ""
-    @Published var isFinished = false
+    @Published var isFinished = false {
+        didSet {
+            guard isFinished, !oldValue else { return }
+            Haptics.play(errorMessage == nil ? .success : .failure)
+            OperationSound.playIfWanted()
+        }
+    }
     @Published var errorMessage: String? {
         didSet { if let settled, errorMessage != settled.error { errorMessage = settled.error } }
     }
@@ -62,6 +68,8 @@ final class LongOperationState: ObservableObject, Identifiable {
     var continuesOnServer = false
     /// Runs the same operation again, when that makes sense
     var retry: (() -> Void)?
+    /// Removes the blocking container, then installs again
+    var removeContainerAndRetry: ((String) async -> Bool)?
 
     init(title: String, progressText: String = "") {
         self.title = title
@@ -86,17 +94,21 @@ struct QuickActionResult: Identifiable {
 
 /// Dashboard for a single deployment
 @MainActor
-final class DashboardViewModel: ObservableObject {
-    @Published private(set) var deployment: Deployment
+@Observable
+final class DashboardViewModel {
+    private(set) var deployment: Deployment
+
+    /// Bumped when this server's service names change
+    var serviceNamesRevision = 0
 
     /// Row edits waiting for the bar
     let rowEdits = PendingRowEdits()
 
     /// Settings sent with the next install only
-    var oneTimeInstallSettings: [String: String] = [:]
+    @ObservationIgnored var oneTimeInstallSettings: [String: String] = [:]
 
-    @Published var vpsForwarding: Loadable<Bool> = .idle
-    @Published var homeForwarding: Loadable<Bool> = .idle
+    var vpsForwarding: Loadable<Bool> = .idle
+    var homeForwarding: Loadable<Bool> = .idle
 
     var forwarding: Loadable<Bool> {
         switch (vpsForwarding, homeForwarding) {
@@ -110,18 +122,18 @@ final class DashboardViewModel: ObservableObject {
             return .idle
         }
     }
-    @Published var vpsPing: Loadable<PingResult> = .idle
-    @Published var securityAutoRules: HostSecurityAutoRules?
-    @Published var securityAutoRulesBusy = false
-    @Published var securityAutoRulesError: String?
+    var vpsPing: Loadable<PingResult> = .idle
+    var securityAutoRules: HostSecurityAutoRules?
+    var securityAutoRulesBusy = false
+    var securityAutoRulesError: String?
 
-    @Published var onFallbackAddress = false
-    @Published var tunnelPing: Loadable<PingResult> = .idle
+    var onFallbackAddress = false
+    var tunnelPing: Loadable<PingResult> = .idle
 
-    @Published var hostMetrics: [SSHHostID: Loadable<HostMetricsSnapshot>] = [:]
-    @Published var hostWireGuard: [SSHHostID: Loadable<WGStatus>] = [:]
-    @Published var hostDisk: [SSHHostID: Loadable<[DiskMount]>] = [:]
-    @Published var hostMemory: [SSHHostID: Loadable<MemoryUsage>] = [:]
+    var hostMetrics: [SSHHostID: Loadable<HostMetricsSnapshot>] = [:]
+    var hostWireGuard: [SSHHostID: Loadable<WGStatus>] = [:]
+    var hostDisk: [SSHHostID: Loadable<[DiskMount]>] = [:]
+    var hostMemory: [SSHHostID: Loadable<MemoryUsage>] = [:]
 
     var vpsMetrics: Loadable<HostMetricsSnapshot> { hostMetrics[.vps] ?? .idle }
     var homeMetrics: Loadable<HostMetricsSnapshot> { hostMetrics[.home] ?? .idle }
@@ -132,42 +144,47 @@ final class DashboardViewModel: ObservableObject {
     var homeDisk: Loadable<[DiskMount]> { hostDisk[.home] ?? .idle }
     var homeMemory: Loadable<MemoryUsage> { hostMemory[.home] ?? .idle }
 
-    private var previousMetricsSamples: [SSHHostID: HostMetricsSample] = [:]
+    @ObservationIgnored private var previousMetricsSamples: [SSHHostID: HostMetricsSample] = [:]
 
-    private var demoMetricsTick: UInt64 = 1
+    @ObservationIgnored private var demoMetricsTick: UInt64 = 1
 
     // Services — generic, keyed by service id
-    @Published var adminLockdown: Loadable<AdminLockdownState> = .idle
-    @Published var publicPortVerdicts: [ServiceID: PublicPortProbe.Verdict] = [:]
+    var adminLockdown: Loadable<AdminLockdownState> = .idle
+    var publicPortVerdicts: [ServiceID: PublicPortProbe.Verdict] = [:]
     /// Why a home-only switch did not fully apply
-    @Published var homeOnlyFailures: [ServiceID: String] = [:]
+    var homeOnlyFailures: [ServiceID: String] = [:]
+    /// What the agent last said about each service's access
+    var accessReports: [ServiceID: ServiceAccessReport] = [:]
+    @ObservationIgnored var accessReportsRequested = false
 
-    @Published var serviceStatuses: [ServiceID: Loadable<[ContainerStatus]>] = [:]
-    @Published var serviceBackups: [ServiceID: Loadable<[BackupEntry]>] = [:]
-    @Published var preRestoreCopies: [ServiceID: [PreRestoreCopy]] = [:]
+    var serviceStatuses: [ServiceID: Loadable<[ContainerStatus]>] = [:]
+    /// Services whose users the agent can manage, once probed
+    var serviceUsersSupport: [String: Bool] = [:]
+    var serviceBackups: [ServiceID: Loadable<[BackupEntry]>] = [:]
+    var preRestoreCopies: [ServiceID: [PreRestoreCopy]] = [:]
 
     /// Scheduled-backup configuration as it is on the server
-    @Published var autoBackup = AutoBackupSettings()
-    @Published private(set) var autoBackupAnswered = false
-    @Published var autoBackupError: String?
+    var autoBackup = AutoBackupSettings()
+    private(set) var autoBackupAnswered = false
+    var autoBackupError: String?
     /// Which parts backups copy, as the server holds it
-    @Published var backupParts = BackupPartsState()
-    @Published var backupPartsError: String?
-    @Published var backupDestination = BackupDestinationState()
-    @Published private(set) var backupDestinationAnswered = false
-    @Published var backupDestinationBusy = false
-    @Published var backupDestinationError: String?
-    @Published var backupDestinationCheck: BackupDestinationTestResult?
-    @Published var autoUpdate = AutoUpdateSettings()
-    @Published var autoUpdateError: String?
-    @Published var updateRunLog = ServiceUpdateRunLog(lastRun: nil, records: [])
+    var backupParts = BackupPartsState()
+    var backupPartsError: String?
+    var backupDestination = BackupDestinationState()
+    private(set) var backupDestinationAnswered = false
+    var backupDestinationBusy = false
+    var backupDestinationError: String?
+    var backupDestinationCheck: BackupDestinationTestResult?
+    var autoUpdate = AutoUpdateSettings()
+    var autoUpdateError: String?
+    var updateRunLog = ServiceUpdateRunLog(lastRun: nil, records: [])
     /// What the last check found, by service
-    @Published var updateReports: [ServiceID: ServiceUpdateStatus] = [:]
-    @Published var checkingUpdates = false
+    var updateReports: [ServiceID: ServiceUpdateStatus] = [:]
+    var checkingUpdates = false
 
-    @Published var quickActionResult: QuickActionResult?
-    @Published var connectionError: String?
-    @Published var isRefreshing = false
+    var quickActionResult: QuickActionResult?
+    var connectionError: String?
+    var isRefreshing = false
 
     func present(_ operation: LongOperationState, opensSheet: Bool = true, onLockScreen: Bool = true) {
         RunningOperationsRegistry.shared.start(operation, serverName: deployment.name,
@@ -185,11 +202,17 @@ final class DashboardViewModel: ObservableObject {
         operation.log = OutputTail.tail(WrapperLogText.readable(ANSIStripper.strip(operation.log + chunk)), maxCharacters: OutputTail.logCharacters)
     }
 
-    private var runner: (any SSHCommandRunner)?
-    private var sessionMaybeStale = false
+    /// Time of the readings on screen
+    var readingsDate: Date?
+    @ObservationIgnored private var runner: (any SSHCommandRunner)?
+    /// Factory generation the runner came from
+    @ObservationIgnored private var runnerGeneration = 0
+    @ObservationIgnored private var sessionMaybeStale = false
+    /// Counts session rebuilds, so parallel retries rebuild once
+    @ObservationIgnored private var sessionEpoch = 0
     private let makeRunner: @Sendable (Deployment) throws -> any SSHCommandRunner
 
-    var onDeploymentCorrected: ((Deployment) -> Void)?
+    @ObservationIgnored var onDeploymentCorrected: ((Deployment) -> Void)?
 
     init(deployment: Deployment,
          makeRunner: @escaping @Sendable (Deployment) throws -> any SSHCommandRunner = {
@@ -223,7 +246,7 @@ final class DashboardViewModel: ObservableObject {
         return false
     }
 
-    lazy var agentGate = AgentChannelGate.shared(for: deployment.id)
+    @ObservationIgnored lazy var agentGate = AgentChannelGate.shared(for: deployment.id)
 
     /// The management seam for one service
     func serviceControl(for service: any ManagedService) async throws -> any ServiceControlling {
@@ -250,6 +273,38 @@ final class DashboardViewModel: ObservableObject {
         guard let client = try? await AgentConnection.client(deployment: deployment, runner: runner)
         else { return ssh }
         return AgentBackupOperations(client: client, gate: agentGate)
+    }
+
+    /// The agent's mail migration calls, when this server uses it
+    func agentMailMigration() async throws -> AgentMailMigration {
+        guard deployment.usesAgent, Self.agentTransportAvailable else {
+            throw MailMigrationUnavailable()
+        }
+        guard #available(macOS 15.0, *) else { throw MailMigrationUnavailable() }
+        let runner = try await session()
+        let client = try await AgentConnection.client(deployment: deployment, runner: runner)
+        return AgentMailMigration(client: client, gate: agentGate)
+    }
+
+    func mailMigrationContext() async -> AgentInstallContext {
+        var context = Self.agentHostSurfaceContext(for: deployment,
+                                                   devicePublicKey: await Self.devicePublicKey(for: deployment))
+        context.staging = true
+        return context
+    }
+
+    /// The mail engine of the new server serves mail now
+    func recordMigratedMail(to engine: ServiceID) {
+        var updated = deployment
+        updated.services.insert(engine)
+        deployment = updated
+    }
+
+    /// The old mail engine serves again
+    func recordRolledBackMail(from engine: ServiceID) {
+        var updated = deployment
+        updated.services.remove(engine)
+        deployment = updated
     }
 
     /// The agent's backup calls, when this server uses it
@@ -302,7 +357,7 @@ final class DashboardViewModel: ObservableObject {
     }
 
     /// App APIs open without the VPN
-    lazy var openAPI = OpenAPIModel { [weak self] in
+    @ObservationIgnored lazy var openAPI = OpenAPIModel { [weak self] in
         guard let self else { throw CancellationError() }
         return try await self.openAPIAgent()
     }
@@ -460,7 +515,7 @@ final class DashboardViewModel: ObservableObject {
 
     // MARK: - Dynamic DNS
 
-    @Published var dynamicDNS: Gryonixnexusd_V1_DynamicDNSState?
+    var dynamicDNS: Gryonixnexusd_V1_DynamicDNSState?
 
     /// Can this server keep its own records current?
     var canManageDynamicDNS: Bool {
@@ -512,13 +567,13 @@ final class DashboardViewModel: ObservableObject {
         return AgentDynamicDNSOperations(client: client, gate: agentGate)
     }
 
-    @Published var securityStatus: HostSecurityStatus?
+    var securityStatus: HostSecurityStatus?
 
     /// A read is on its way
-    @Published var isReadingSecurity = false
+    var isReadingSecurity = false
 
     /// When the CrowdSec status last came from the host
-    private var securityTriedAt: Date?
+    @ObservationIgnored private var securityTriedAt: Date?
 
     /// Whether the Security card is shown at all
     var canShowSecurity: Bool {
@@ -587,13 +642,13 @@ final class DashboardViewModel: ObservableObject {
         return AgentSecurityOperations(client: client, gate: agentGate)
     }
 
-    @Published var runningSecurityAction: AgentSecurityOperations.Action?
+    var runningSecurityAction: AgentSecurityOperations.Action?
 
     /// The last line the running action printed
-    @Published var securityActionProgress = ""
+    var securityActionProgress = ""
 
     /// What went wrong, in the host's own words
-    @Published var securityActionFailure = ""
+    var securityActionFailure = ""
 
     func runSecurityAction(_ action: AgentSecurityOperations.Action) async {
         guard #available(macOS 15.0, *), canShowSecurity else { return }
@@ -620,11 +675,11 @@ final class DashboardViewModel: ObservableObject {
     // MARK: - Blocked addresses and the allowlist
 
     /// Who the host is blocking right now
-    @Published var securityDecisions: HostSecurityDecisions?
+    var securityDecisions: HostSecurityDecisions?
     /// The addresses this host will never ban
-    @Published var securityAllowlist: HostSecurityAllowlist?
-    @Published var securityListFailure = ""
-    @Published var securityListBusy = false
+    var securityAllowlist: HostSecurityAllowlist?
+    var securityListFailure = ""
+    var securityListBusy = false
 
     /// Read both lists
     func loadSecurityLists() async {
@@ -685,15 +740,15 @@ final class DashboardViewModel: ObservableObject {
         await loadSecurity()
     }
 
-    @Published var sshPasswordAccess: SSHPasswordAccess?
+    var sshPasswordAccess: SSHPasswordAccess?
 
-    @Published var isChangingSSHPassword = false
+    var isChangingSSHPassword = false
 
     /// A read is on its way
-    @Published var isReadingSSHPasswordAccess = false
+    var isReadingSSHPasswordAccess = false
 
     /// When the host last said what its SSH accepts
-    private var sshPasswordAccessTriedAt: Date?
+    @ObservationIgnored private var sshPasswordAccessTriedAt: Date?
 
     var sshLoginUser: String { deployment.dashboardConfig.sshUser }
 
@@ -721,10 +776,10 @@ final class DashboardViewModel: ObservableObject {
         }
     }
 
-    @Published var sshUsers: SSHUsers?
+    var sshUsers: SSHUsers?
 
     /// A read or a change is on its way
-    @Published var isWorkingOnSSHUsers = false
+    var isWorkingOnSSHUsers = false
 
     /// Every account on this host and what its SSH accepts
     func loadSSHUsers() async {
@@ -867,9 +922,9 @@ final class DashboardViewModel: ObservableObject {
         return result.stdout.contains("GRYONIXNEXUS_PING")
     }
 
-    @Published var agentVersion: String?
+    var agentVersion: String? { didSet { settleRealityPostQuantum() } }
     /// The agent's own footprint; nil from an older agent
-    @Published var agentHealth: Gryonixnexusd_V1_AgentHealth?
+    var agentHealth: Gryonixnexusd_V1_AgentHealth?
 
     @discardableResult
     func installAgent(reinstall: Bool = false) async -> Deployment? {
@@ -946,8 +1001,8 @@ final class DashboardViewModel: ObservableObject {
         let note: String?
     }
 
-    @Published var sudoPrompt: SudoPrompt?
-    private var sudoAnswer: CheckedContinuation<String?, Never>?
+    var sudoPrompt: SudoPrompt?
+    @ObservationIgnored private var sudoAnswer: CheckedContinuation<String?, Never>?
 
     /// Asks the sign-in's password once when sudo needs it
     private func sudoIsReady() async -> Bool {
@@ -1033,11 +1088,11 @@ final class DashboardViewModel: ObservableObject {
         case unreachable(String)
     }
 
-    @Published var agentCheck: AgentCheck?
-    @Published var isCheckingAgent = false
-    @Published var agentUpdateOffer: String?
+    var agentCheck: AgentCheck?
+    var isCheckingAgent = false
+    var agentUpdateOffer: String?
     /// The version an update would install
-    @Published private(set) var agentUpdateTarget = AgentBootstrapOperations.shippedVersion
+    private(set) var agentUpdateTarget = AgentBootstrapOperations.shippedVersion
 
     var bundledAgentVersion: String { AgentBootstrapOperations.shippedVersion }
 
@@ -1082,6 +1137,7 @@ final class DashboardViewModel: ObservableObject {
                 ModuleSettings.shared.adopt(server: deployment.id.uuidString, on: Set(on))
             }
             await syncServiceNames(client)
+            await syncAppSettings(client)
             agentVersion = state.agentVersion
             agentHealth = state.hasAgentHealth ? state.agentHealth : nil
             homeDoors = Dictionary(state.homeDoors.map { ($0.serviceID, Int($0.port)) }) { first, _ in first }
@@ -1093,13 +1149,15 @@ final class DashboardViewModel: ObservableObject {
         }
     }
 
-    /// Adds services another device installed on this server
+    /// Matches this server's services to the agent's record
     func adoptServerServices(_ reported: [Gryonixnexusd_V1_Service]) {
         let found = AgentServiceMapping.installedByApp(reported.map { (id: $0.id, outside: $0.installedOutside) })
         let missing = found.subtracting(deployment.services)
-        guard !missing.isEmpty else { return }
+        let gone = AgentServiceMapping.goneFromServer(deployment.services, reported: reported.map(\.id))
+        guard !missing.isEmpty || !gone.isEmpty else { return }
         var next = deployment
         next.services.formUnion(missing)
+        next.services.subtract(gone)
         deployment = next
         onDeploymentCorrected?(next)
         Task {
@@ -1108,15 +1166,15 @@ final class DashboardViewModel: ObservableObject {
     }
 
     /// Plain HTTP ports apps use at home, by service id
-    @Published var homeDoors: [String: Int] = [:]
+    var homeDoors: [String: Int] = [:]
 
     /// A wake-up is being sent
-    @Published var wakingUp = false
+    var wakingUp = false
     /// Whether the network card wakes the machine, per the agent
-    @Published var wakeSupport: Gryonixnexusd_V1_WakeSupport = .unknown
+    var wakeSupport: Gryonixnexusd_V1_WakeSupport = .unknown
 
     /// This server's address in the Tailscale mesh
-    @Published var meshAddress: String?
+    var meshAddress: String?
 
     /// The address apps use at home for one service
     func homeDoorURL(for serviceID: String) -> String? {
@@ -1134,10 +1192,10 @@ final class DashboardViewModel: ObservableObject {
 
     // MARK: Agent self-update
 
-    @Published var selfUpdateStatus: Gryonixnexusd_V1_AgentUpdateStatus?
-    @Published var isApplyingSelfUpdate = false
-    @Published var selfUpdateProgress: String?
-    @Published var selfUpdateError: String?
+    var selfUpdateStatus: Gryonixnexusd_V1_AgentUpdateStatus?
+    var isApplyingSelfUpdate = false
+    var selfUpdateProgress: String?
+    var selfUpdateError: String?
 
     func loadSelfUpdateStatus() async {
         guard deployment.usesAgent, Self.agentTransportAvailable else { return }
@@ -1268,8 +1326,24 @@ final class DashboardViewModel: ObservableObject {
         } catch {
             operation.errorMessage = Self.message(for: error)
         }
+        if operation.errorMessage != nil {
+            let remaining = steps.filter { !deployment.services.contains($0.service.id) }
+            offerContainerRemoval(on: operation) { [weak self] in
+                guard let self, !remaining.isEmpty else { return }
+                _ = await self.runInstallSteps(remaining, title: title, purpose: purpose, on: machine)
+            }
+        }
         operation.isFinished = true
         return latest
+    }
+
+    /// Lets the failed window delete a foreign container, then retry
+    private func offerContainerRemoval(on operation: LongOperationState, retry: @escaping () async -> Void) {
+        operation.removeContainerAndRetry = { [weak self] name in
+            guard let self, await self.removeForeignContainer(name) else { return false }
+            Task { await retry() }
+            return true
+        }
     }
 
     /// Which machine a plan runs on
@@ -1426,17 +1500,28 @@ final class DashboardViewModel: ObservableObject {
                 "Installing on the server. You can close the app — the server carries on, and this screen picks the run back up.")
         } catch {
             operation.errorMessage = Self.message(for: error)
+            offerContainerRemoval(on: operation) { [weak self] in
+                _ = await self?.installService(service, alsoProtocols: alsoProtocols)
+            }
         }
         operation.isFinished = true
         return updated
     }
 
-    /// Re-applies Vaultwarden with registration open or closed
-    func setVaultwardenSignups(_ open: Bool) async -> Deployment? {
-        var changed = deployment
-        changed.serviceSettings.vaultwardenAllowSignups = open
-        deployment = changed
-        return await installService(VaultwardenService())
+    /// Stores a setting, re-applies its service, reverts on failure
+    func setAppSetting(_ setting: AppSetting, to value: String) async -> Deployment? {
+        guard let service = ServiceRegistry.service(setting.service) else { return nil }
+        let before = deployment
+        deployment.serviceSettings.set(setting, to: value)
+        if setting.isSecret {
+            oneTimeInstallSettings[setting.key] = value.isEmpty ? AppSetting.secretClear : value
+        }
+        defer { if setting.isSecret { oneTimeInstallSettings[setting.key] = nil } }
+        guard let updated = await installService(service) else {
+            deployment = before
+            return nil
+        }
+        return updated
     }
 
     /// Points Reality at another camouflage site; keys and devices stay
@@ -1450,6 +1535,41 @@ final class DashboardViewModel: ObservableObject {
             return
         }
         onDeploymentCorrected?(updated)
+    }
+
+    /// Turns quantum-safe VLESS on or off.
+    func setRealityPostQuantum(_ on: Bool) async -> Bool {
+        guard on != deployment.serviceSettings.xrayRealityPostQuantum,
+              let service = ServiceRegistry.service(.xrayReality) else { return false }
+        guard AgentVersion.appliesRealityPostQuantum(agentVersion) else {
+            quickActionResult = QuickActionResult(
+                message: UIL10n.string("Update the agent on this server first: this version cannot apply quantum-safe VLESS."),
+                isError: true)
+            return false
+        }
+        let before = deployment
+        deployment.serviceSettings.xrayRealityPostQuantum = on
+        guard let updated = await installService(service) else {
+            deployment = before
+            return false
+        }
+        onDeploymentCorrected?(updated)
+        return true
+    }
+
+    /// A first VLESS install is quantum-safe if the agent allows
+    func prepareRealityPostQuantum() {
+        guard !deployment.services.contains(.xrayReality) else { return }
+        deployment.serviceSettings.xrayRealityPostQuantum = AgentVersion.appliesRealityPostQuantum(agentVersion)
+    }
+
+    /// An agent too old for quantum-safe VLESS never applied it
+    func settleRealityPostQuantum() {
+        guard let agentVersion, deployment.serviceSettings.xrayRealityPostQuantum,
+              !AgentVersion.appliesRealityPostQuantum(agentVersion) else { return }
+        deployment.serviceSettings.xrayRealityPostQuantum = false
+        let id = deployment.id
+        _ = try? FileDeploymentStore().update(id: id) { $0.serviceSettings.xrayRealityPostQuantum = false }
     }
 
     /// Gives Reality a new key pair; devices keep their ids
@@ -1480,6 +1600,7 @@ final class DashboardViewModel: ObservableObject {
                                 operation: LongOperationState, isBatch: Bool) async throws -> Deployment {
         let deploymentID = deployment.id
         let finished = [service.id] + alsoProtocols
+        if finished.contains(.xrayReality) { prepareRealityPostQuantum() }
         installingNow.formUnion(finished)
         defer { installingNow.subtract(finished) }
         let earlierLog = operation.log
@@ -1585,10 +1706,6 @@ final class DashboardViewModel: ObservableObject {
         PendingAgentInstalls.shared.refresh()
     }
 
-    private func forgetQueue(_ steps: [ServiceInstallPlan.Step]) {
-        forget(steps.flatMap { [$0.service.id] + $0.alsoProtocols })
-    }
-
     func installOnServer(_ service: any ManagedService, alsoProtocols: Set<ServiceID>,
                                  operation: LongOperationState, isBatch: Bool) async throws -> Deployment {
         let deploymentID = deployment.id
@@ -1637,6 +1754,13 @@ final class DashboardViewModel: ObservableObject {
                                      vpnProtocols: installedServices, operation: operation)
     }
 
+    /// Turns quantum-safe SSH on or off for this server
+    func setPostQuantumSSH(_ on: Bool) {
+        let choice: Bool? = on ? nil : false
+        deployment.postQuantumSSH = choice
+        _ = try? FileDeploymentStore().update(id: deployment.id) { $0.postQuantumSSH = choice }
+    }
+
     /// Records the new service, then updates DNS and relay
     private func recordInstalled(_ service: any ManagedService, settings: ServiceSettings,
                                  vpnProtocols: Set<ServiceID>, operation: LongOperationState) async -> Deployment {
@@ -1665,9 +1789,16 @@ final class DashboardViewModel: ObservableObject {
     private func finishAddedService(_ service: any ManagedService, relayPortsChanged: Bool,
                                     operation: LongOperationState) async {
         let (update, dnsNotes) = await ServiceDNSPublisher.pending(adding: service, to: deployment)
-        operation.dnsUpdate = update
-        if update != nil { RunningOperationsRegistry.shared.bringUp(operation) }
         var notes = dnsNotes
+        if let update {
+            if let lines = await publishThroughServer(update) {
+                notes += lines
+                await refreshCertificates()
+            } else {
+                operation.dnsUpdate = update
+                RunningOperationsRegistry.shared.bringUp(operation)
+            }
+        }
         if relayPortsChanged, deployment.hasRelayIngress, #available(macOS 15.0, *) {
             do {
                 notes += try await reprovisionRelay()
@@ -1752,8 +1883,8 @@ final class DashboardViewModel: ObservableObject {
         _ = await runInstallSteps(steps)
     }
 
-    private var isResumingInstalls = false
-    private var installingNow: Set<ServiceID> = []
+    @ObservationIgnored private var isResumingInstalls = false
+    @ObservationIgnored private var installingNow: Set<ServiceID> = []
     private static let queueLifetime: TimeInterval = 30 * 60
 
     // MARK: - Cloudflare Tunnel
@@ -1844,11 +1975,12 @@ final class DashboardViewModel: ObservableObject {
 
     /// Rebuilds a dead session once instead of failing
     func onLiveSession<T>(_ work: () async throws -> T) async throws -> T {
+        let epoch = sessionEpoch
         do {
             return try await work()
         } catch {
             guard Self.isDeadSession(error) else { throw error }
-            invalidateSession()
+            if sessionEpoch == epoch { invalidateSession() }
             sessionMaybeStale = false
             return try await work()
         }
@@ -1859,6 +1991,7 @@ final class DashboardViewModel: ObservableObject {
         if case AgentError.rpc = error { return false }
         if case AgentError.transport = error { return true }
         if case ServerControlError.sudoPasswordRequired = error { return false }
+        if SSHLinkDrop.isDropped(error) { return true }
         let text = String(describing: error).lowercased()
         return Self.deadSessionWords.contains { text.contains($0) }
     }
@@ -1873,14 +2006,17 @@ final class DashboardViewModel: ObservableObject {
     func invalidateSession() {
         let old = runner
         runner = nil
+        sessionEpoch &+= 1
         DashboardSessionFactory.invalidate(deploymentID: deployment.id)
         Task { await old?.disconnect() }
     }
 
     func session() async throws -> any SSHCommandRunner {
+        if runnerGeneration != DashboardSessionFactory.generation { runner = nil }
         if let runner { return runner }
         let make = makeRunner
         let target = deployment
+        let generation = DashboardSessionFactory.generation
         let fresh = try await Task.detached(priority: .userInitiated) {
             try make(target)
         }.value
@@ -1891,6 +2027,7 @@ final class DashboardViewModel: ObservableObject {
             return runner
         }
         runner = fresh
+        runnerGeneration = generation
         return fresh
     }
 
@@ -1905,7 +2042,18 @@ final class DashboardViewModel: ObservableObject {
             invalidateSession()
         }
 
+        await loadOnScreen()
+        if connectionError == nil {
+            readingsDate = Date()
+            saveSnapshot()
+        }
+        await loadBehindScreen()
+    }
+
+    /// What the server screen draws first
+    private func loadOnScreen() async {
         await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.loadServices() }
             for node in self.deployment.nodes {
                 let host = node.sshHost
                 let wireGuard = self.showsWireGuard(node)
@@ -1914,7 +2062,12 @@ final class DashboardViewModel: ObservableObject {
             if self.isRelay {
                 group.addTask { await self.loadGeneral() }
             }
-            group.addTask { await self.loadServices() }
+        }
+    }
+
+    /// Checks nobody waits on, read once the screen is filled
+    private func loadBehindScreen() async {
+        await withTaskGroup(of: Void.self) { group in
             if self.hasAdminLockdown {
                 group.addTask { await self.refreshAdminLockdown() }
             }
@@ -1929,7 +2082,7 @@ final class DashboardViewModel: ObservableObject {
 
     // MARK: - Install report
 
-    private var reportImportsTried: Set<String> = []
+    @ObservationIgnored private var reportImportsTried: Set<String> = []
 
     private func importInstallReportsIfNeeded() async {
         let store = DeploymentReportStore(deploymentID: deployment.id)
@@ -2002,7 +2155,7 @@ final class DashboardViewModel: ObservableObject {
     private var servicesHost: SSHHostID { deployment.servicesHost }
 
     /// When the panel guard last answered
-    private var adminLockdownTriedAt: Date?
+    @ObservationIgnored private var adminLockdownTriedAt: Date?
 
     func refreshAdminLockdown() async {
         await loadLockdown { ops in try await ops.status() }
@@ -2037,6 +2190,7 @@ final class DashboardViewModel: ObservableObject {
 
     var webSites: [WebSite] {
         allWebSites.filter { !$0.host.hasSuffix(".") }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     var sitesNeedDomain: Bool {
@@ -2046,7 +2200,7 @@ final class DashboardViewModel: ObservableObject {
     private var allWebSites: [WebSite] {
         services.compactMap { service in
             service.webIngress(deployment.serviceContext).map {
-                WebSite(id: service.id.rawValue, name: service.displayName,
+                WebSite(id: service.id.rawValue, name: title(of: service),
                         systemImage: service.systemImage, host: $0.hostname)
             }
         }
@@ -2081,7 +2235,7 @@ final class DashboardViewModel: ObservableObject {
         await load(\.homeForwarding) { ops in try await ops.ipForwarding(on: .home) }
     }
 
-    private var firstLoadClaimed = false
+    @ObservationIgnored private var firstLoadClaimed = false
 
     /// Pauses before reading again what a dropped link spoiled
     nonisolated static let retryPauses: [Duration] = [.seconds(2), .seconds(6)]
@@ -2119,10 +2273,11 @@ final class DashboardViewModel: ObservableObject {
         quietWhenSudoDenied: Bool = false,
         _ probe: @escaping (StatusOperations) async throws -> T
     ) async {
-        self[keyPath: keyPath][host] = .loading
+        self[keyPath: keyPath][host] = (self[keyPath: keyPath][host] ?? .idle).refreshing
         do {
-            let runner = try await session()
-            let value = try await probe(StatusOperations(runner: runner, config: config))
+            let value = try await onLiveSession {
+                try await probe(StatusOperations(runner: try await session(), config: config))
+            }
             self[keyPath: keyPath][host] = .loaded(value)
         } catch {
             if quietWhenSudoDenied, case ServerControlError.sudoPasswordRequired = error {
@@ -2143,17 +2298,17 @@ final class DashboardViewModel: ObservableObject {
         }
         if hostMetrics[host]?.value == nil { hostMetrics[host] = .loading }
         do {
-            let probe = HostMetricsProbe(runner: try await session(),
-                                         timeout: config.quickTimeout)
-            var previous = previousMetricsSamples[host]
-            if previous == nil {
-                previous = try await probe.sample(on: host)
-                try? await Task.sleep(for: .seconds(1.5))
+            let (probe, first) = try await onLiveSession {
+                let probe = HostMetricsProbe(runner: try await session(), timeout: config.quickTimeout)
+                return (probe, try await probe.sample(on: host))
             }
-            let current = try await probe.sample(on: host)
+            let waits = previousMetricsSamples[host] == nil
+            let previous = previousMetricsSamples[host] ?? first
+            if waits { try? await Task.sleep(for: .seconds(1.5)) }
+            let current = waits ? try await probe.sample(on: host) : first
             previousMetricsSamples[host] = current
             let snapshot = HostMetricsSnapshot(current: current, previous: previous)
-            hostMetrics[host] = .loaded(snapshot)
+            withAnimation(Motion.live) { hostMetrics[host] = .loaded(snapshot) }
             publishMetricsToWidgets(snapshot, from: host)
         } catch {
             previousMetricsSamples[host] = nil
@@ -2172,7 +2327,7 @@ final class DashboardViewModel: ObservableObject {
     }
 
     func refreshService(_ service: any ManagedService) async {
-        serviceStatuses[service.id] = .loading
+        serviceStatuses[service.id] = (serviceStatuses[service.id] ?? .idle).refreshing
         do {
             try await onLiveSession {
                 let (ops, _) = try await operations(for: service)
@@ -2210,12 +2365,14 @@ final class DashboardViewModel: ObservableObject {
 
     /// One command, three rows
     private func loadVPSGeneral() async {
-        vpsForwarding = .loading
-        vpsPing = .loading
-        tunnelPing = .loading
+        vpsForwarding = vpsForwarding.refreshing
+        vpsPing = vpsPing.refreshing
+        tunnelPing = tunnelPing.refreshing
         do {
-            let runner = try await session()
-            let status = try await StatusOperations(runner: runner, config: config).generalVPSStatus()
+            let (runner, status) = try await onLiveSession {
+                let runner = try await session()
+                return (runner, try await StatusOperations(runner: runner, config: config).generalVPSStatus())
+            }
             vpsForwarding = .loaded(status.forwarding)
             vpsPing = .loaded(status.selfPing)
             tunnelPing = .loaded(status.tunnelPing)
@@ -2233,7 +2390,7 @@ final class DashboardViewModel: ObservableObject {
 
     private func load<T>(_ keyPath: ReferenceWritableKeyPath<DashboardViewModel, Loadable<T>>,
                          _ probe: @escaping (StatusOperations) async throws -> T) async {
-        self[keyPath: keyPath] = .loading
+        self[keyPath: keyPath] = self[keyPath: keyPath].refreshing
         do {
             let value = try await onLiveSession { () -> T in
                 let runner = try await session()
@@ -2247,7 +2404,7 @@ final class DashboardViewModel: ObservableObject {
     }
 
     private func loadLockdown(_ probe: @escaping (any AdminLockdownManaging) async throws -> AdminLockdownState) async {
-        adminLockdown = .loading
+        adminLockdown = adminLockdown.refreshing
         adminLockdownTriedAt = Date()
         do {
             let state = try await onLiveSession { try await probe(try await lockdownSeam()) }
@@ -2475,7 +2632,7 @@ final class DashboardViewModel: ObservableObject {
     }
 
     /// The rules edited during a save that is still running
-    private var queuedSecurityAutoRules: HostSecurityAutoRules?
+    @ObservationIgnored private var queuedSecurityAutoRules: HostSecurityAutoRules?
 
     func saveSecurityAutoRules(_ rules: HostSecurityAutoRules) async {
         guard #available(macOS 15.0, *), canShowSecurity else { return }
@@ -2705,7 +2862,7 @@ final class DashboardViewModel: ObservableObject {
     }
 
     func loadBackups(_ service: any ManagedService) async {
-        serviceBackups[service.id] = .loading
+        serviceBackups[service.id] = (serviceBackups[service.id] ?? .idle).refreshing
         do {
             serviceBackups[service.id] =
                 .loaded(try await backupSeam(for: service).listBackups(of: service))
@@ -2757,8 +2914,8 @@ final class DashboardViewModel: ObservableObject {
             var deployment = self.deployment
             deployment.services.subtract(Self.removedServices(with: service, installed: deployment.services))
             let portsChanged = Self.forwardedPorts(of: self.deployment) != Self.forwardedPorts(of: deployment)
-            operation.dnsUpdate = await ServiceDNSPublisher.pending(removing: service, from: before, keeping: deployment)
-            if operation.dnsUpdate != nil { RunningOperationsRegistry.shared.bringUp(operation) }
+            await settleRemovedDNS(await ServiceDNSPublisher.pending(removing: service, from: before, keeping: deployment),
+                                   operation: operation)
             self.deployment = deployment
             updated = deployment
             if portsChanged, deployment.hasRelayIngress, #available(macOS 15.0, *) {
@@ -2782,7 +2939,7 @@ final class DashboardViewModel: ObservableObject {
         return updated
     }
 
-    @Published var erased = false
+    var erased = false
 
     func fullCleanup(purge: PurgeOptions) async {
         let operation = LongOperationState(
@@ -2853,8 +3010,8 @@ final class DashboardViewModel: ObservableObject {
                 Task { @MainActor in self.appendWrapperOutput(chunk, to: operation) }
             })
             operation.log = OutputTail.tail(operation.log + log, maxCharacters: OutputTail.logCharacters)
-            operation.dnsUpdate = await ServiceDNSPublisher.pending(removing: service, from: deployment, keeping: planned)
-            if operation.dnsUpdate != nil { RunningOperationsRegistry.shared.bringUp(operation) }
+            await settleRemovedDNS(await ServiceDNSPublisher.pending(removing: service, from: deployment, keeping: planned),
+                                   operation: operation)
             let portsChanged = Self.forwardedPorts(of: deployment) != Self.forwardedPorts(of: planned)
             deployment = planned
             updated = planned
@@ -2963,7 +3120,7 @@ final class DashboardViewModel: ObservableObject {
     // MARK: - VPN client devices
 
     /// The devices of the protocol currently being looked at
-    @Published var vpnClients: Loadable<[VPNClientDevice]> = .idle
+    var vpnClients: Loadable<[VPNClientDevice]> = .idle
 
     var vpnClientProtocols: [ServiceID] {
         guard deployment.usesAgent, Self.agentTransportAvailable else { return [] }
@@ -2976,7 +3133,7 @@ final class DashboardViewModel: ObservableObject {
             ?? installed.first ?? .wireguardVPN
     }
 
-    @Published var meshNodes: Loadable<[MeshNode]> = .idle
+    var meshNodes: Loadable<[MeshNode]> = .idle
 
     var managesMesh: Bool {
         guard deployment.usesAgent, Self.agentTransportAvailable else { return false }
@@ -2992,7 +3149,7 @@ final class DashboardViewModel: ObservableObject {
 
     // MARK: Containers
 
-    @Published var containerInventory: Loadable<ContainerInventory> = .idle
+    var containerInventory: Loadable<ContainerInventory> = .idle
 
     var canListContainers: Bool {
         deployment.usesAgent && Self.agentTransportAvailable
@@ -3017,16 +3174,6 @@ final class DashboardViewModel: ObservableObject {
         } catch {
             sessionMaybeStale = true
             containerInventory = .failed(Self.message(for: error))
-        }
-    }
-
-    func renameContainerGroup(key: String, to name: String) async {
-        guard #available(macOS 15.0, *) else { return }
-        do {
-            containerInventory = .loaded(try await containerOperations().rename(key: key, to: name))
-        } catch {
-            sessionMaybeStale = true
-            quickActionResult = QuickActionResult(message: Self.message(for: error), isError: true)
         }
     }
 
@@ -3220,15 +3367,13 @@ final class DashboardViewModel: ObservableObject {
         guard !DemoServer.isDemo(deployment) else { return }
         let deploymentID = deployment.id
         let name = deployment.name
+        let machines = deployment.widgetMachineLabels
         let now = Date()
 
         let answered = serviceStatuses.compactMapValues { $0.value }
+        let down = answered.filter { $0.value.contains { $0.health != .ok } }.keys.map(\.rawValue).sorted()
         let services: FleetSnapshot.ServicesSummary? = answered.isEmpty ? nil
-            : .init(total: answered.count,
-                    needingAttention: answered.values.filter { containers in
-                        containers.contains { $0.health != .ok }
-                    }.count,
-                    takenAt: now)
+            : .init(total: answered.count, needingAttention: down.count, takenAt: now, down: down)
 
         let read = securityStatus.flatMap { $0.isKnown ? $0 : nil }
         let security: FleetSnapshot.SecuritySummary? = read.map {
@@ -3266,6 +3411,7 @@ final class DashboardViewModel: ObservableObject {
 
         Task.detached(priority: .utility) {
             FleetSnapshotStore().updateServer(id: deploymentID, name: name) { server in
+                server.expectMachines(machines)
                 if let services { server.services = services }
                 if let security { server.security = security }
                 if let backups { server.backups = backups }
@@ -3276,10 +3422,12 @@ final class DashboardViewModel: ObservableObject {
     }
 
     private func publishMetricsToWidgets(_ snapshot: HostMetricsSnapshot, from host: SSHHostID) {
-        guard host == deployment.servicesHost, !DemoServer.isDemo(deployment) else { return }
+        guard !DemoServer.isDemo(deployment) else { return }
         let deploymentID = deployment.id
         let name = deployment.name
         let label = deployment.metricsMachineLabel(for: host) ?? name
+        let machines = deployment.widgetMachineLabels
+        let isServicesMachine = host == deployment.servicesHost
         let reading = FleetSnapshot.Reading(cpuPercent: snapshot.cpuPercent,
                                             memUsedBytes: snapshot.memUsedBytes,
                                             memTotalBytes: snapshot.memTotalBytes,
@@ -3288,7 +3436,10 @@ final class DashboardViewModel: ObservableObject {
                                             machineLabel: label,
                                             takenAt: Date())
         Task.detached(priority: .utility) {
-            FleetSnapshotStore().upsertMetrics(id: deploymentID, name: name, reading: reading)
+            FleetSnapshotStore().updateServer(id: deploymentID, name: name) { server in
+                server.expectMachines(machines)
+                server.record(reading, isServicesMachine: isServicesMachine)
+            }
             WidgetRefresh.reload()
         }
     }
@@ -3318,12 +3469,12 @@ final class DashboardViewModel: ObservableObject {
     }
 
     /// The DNS new devices get, and the server's own resolver
-    @Published var vpnDNS = VPNDNSDefaults()
+    var vpnDNS = VPNDNSDefaults()
 
     var vpnDefaultDNS: [String] { vpnDNS.dns }
 
     /// True once the chosen DNS came from the server
-    private(set) var vpnDNSKnown = false
+    @ObservationIgnored private(set) var vpnDNSKnown = false
 
     func loadVPNDefaultDNS() async {
         guard #available(macOS 15.0, *) else { return }
@@ -3344,7 +3495,7 @@ final class DashboardViewModel: ObservableObject {
         }
     }
 
-    @Published var vpnDNSPriority: VPNDNSPriority?
+    var vpnDNSPriority: VPNDNSPriority?
 
     /// On the relay, the resolvers installed at home answer
     func withHomeResolvers(_ defaults: VPNDNSDefaults) -> VPNDNSDefaults {
@@ -3395,8 +3546,10 @@ final class DashboardViewModel: ObservableObject {
             try await ops.remove(protocol: id, clientID: clientID)
         }
         guard !(quickActionResult?.isError ?? false) else { return }
+        #if !STORE_EDITION
         // Its tunnels here lost their keys too
         await TunnelController.shared.removeProfiles(forServer: deployment.id, protocolID: id, deviceID: clientID)
+        #endif
     }
 
     @available(macOS 15.0, *)
@@ -3428,7 +3581,11 @@ final class DashboardViewModel: ObservableObject {
         }
     }
 
-    @Published var mailboxes: Loadable<[Mailbox]> = .idle
+    var mailboxes: Loadable<[Mailbox]> = .idle
+
+    var mailEngine: ServiceID? {
+        MailboxRouting.engine(in: deployment.services, usesAgent: deployment.usesAgent)
+    }
 
     /// Which half of the mailbox seam this deployment uses
     private func mailboxOperations() async throws -> any MailboxManaging {
@@ -3437,7 +3594,7 @@ final class DashboardViewModel: ObservableObject {
         guard #available(macOS 15.0, iOS 18.0, *) else { return ssh }
         let route = MailboxRouting.route(usesAgent: deployment.usesAgent,
                                          agentTransportAvailable: true,
-                                         hasEngine: deployment.services.contains(.dockerMailserver))
+                                         hasEngine: mailEngine != nil)
         guard route == .agent,
               let client = try? await AgentConnection.client(deployment: deployment, runner: runner)
         else { return ssh }
@@ -3474,7 +3631,8 @@ final class DashboardViewModel: ObservableObject {
 
     private func saveMailboxPassword(address: String, password: String) async throws {
         guard deployment.usesAgent, #available(macOS 15.0, iOS 18.0, *) else { return }
-        guard let node = deployment.nodes.first(where: { $0.sshHost == deployment.host(running: .dockerMailserver) }) else { return }
+        guard let engine = mailEngine,
+              let node = deployment.nodes.first(where: { $0.sshHost == deployment.host(running: engine) }) else { return }
         let host = Self.installReportKey(for: node, in: deployment)
         let entry = AccessVaultEntry.mailbox(host: host, address: address, password: password,
                                            at: Date(), writer: DeviceIdentity.uid)

@@ -12,7 +12,7 @@ import UIKit
 
 /// The card's tunnel rows, each opening a menu of alternatives
 struct ThisDeviceRows: View {
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
     @ObservedObject var clients: ServerTunnelClients
     let profile: TunnelProfile
     @ObservedObject private var pins = TunnelEndpointPins.shared

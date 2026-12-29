@@ -6,6 +6,7 @@ import Foundation
 final class LiveActivitySettings: ObservableObject {
     static let shared = LiveActivitySettings()
 
+    #if !STORE_EDITION
     @Published var showsVPNSession: Bool {
         didSet {
             guard showsVPNSession != oldValue else { return }
@@ -27,6 +28,7 @@ final class LiveActivitySettings: ObservableObject {
 
     /// Called after the island's look changed
     var onStyleChange: (() -> Void)?
+    #endif
 
     /// Shows operation cards on the island and lock screen
     @Published var showsOperations: Bool {
@@ -66,8 +68,10 @@ final class LiveActivitySettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        #if !STORE_EDITION
         self.showsVPNSession = defaults.object(forKey: Self.vpnSessionKey) as? Bool ?? true
         self.vpnIslandStyle = VPNIslandStyle.current(defaults)
+        #endif
         self.showsOperations = defaults.object(forKey: Self.operationsKey) as? Bool ?? true
         let hidden = defaults.stringArray(forKey: Self.hiddenKindsKey) ?? []
         self.hiddenOperationKinds = Set(hidden.compactMap(OperationKind.init(rawValue:)))

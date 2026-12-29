@@ -8,7 +8,7 @@ struct ActivityBanner: View {
 
     @StateObject private var installs = InstallSessionRegistry.shared
     @StateObject private var operations = RunningOperationsRegistry.shared
-    @StateObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     /// Agent installs this device started and has not seen through
     @StateObject private var pending = PendingAgentInstalls.shared
 
@@ -194,9 +194,7 @@ private struct BannerRow: View {
             .padding(.horizontal, surface == .ownCapsule ? 16 : 4)
             .padding(.vertical, surface == .ownCapsule ? 10 : 2)
             .frame(maxWidth: .infinity)
-            .background {
-                if surface == .ownCapsule { Capsule().fill(tint) }
-            }
+            .modifier(OwnCapsulePlate(shown: surface == .ownCapsule, tint: tint))
         }
         .buttonStyle(.plain)
         .offset(x: offset)
@@ -229,6 +227,20 @@ private struct BannerRow: View {
         case .running: return .accentColor
         case .done: return .green
         case .failed: return .red
+        }
+    }
+}
+
+/// The banner's own tinted plate
+private struct OwnCapsulePlate: ViewModifier {
+    let shown: Bool
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        if shown {
+            content.glassPanel(in: Capsule(), tint: tint)
+        } else {
+            content
         }
     }
 }

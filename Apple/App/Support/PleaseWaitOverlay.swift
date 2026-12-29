@@ -41,7 +41,7 @@ struct PleaseWaitOverlay: ViewModifier {
         }
         .padding(24)
         .frame(maxWidth: 300)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .glassPanel(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("please-wait")
     }

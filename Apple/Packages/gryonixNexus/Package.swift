@@ -21,13 +21,14 @@ let package = Package(
         .library(name: "AgentControl", targets: ["AgentControl"]),
         .library(name: "VPNProfile", targets: ["VPNProfile"]),
         .library(name: "VPNTunnel", targets: ["VPNTunnel"]),
+        .library(name: "ProfileHandoff", targets: ["ProfileHandoff"]),
         .library(name: "TVLink", targets: ["TVLink"]),
         .library(name: "AIAssistant", targets: ["AIAssistant"])
     ],
+    // Vendored copies carrying two SSH patches.
     dependencies: [
-        .package(url: "https://github.com/orlandos-nl/Citadel.git", .upToNextMinor(from: "0.12.0")),
-        // Citadel's SSH fork; 0.3.7 stops the window-adjust-after-close trap
-        .package(url: "https://github.com/Wellz26/swift-nio-ssh.git", "0.3.7"..<"0.4.0"),
+        .package(path: "../Citadel"),
+        .package(path: "../swift-nio-ssh"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.105.0"),
         .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.38.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0")
@@ -56,6 +57,7 @@ let package = Package(
             "ServiceCatalog"
         ]),
         .target(name: "VPNProfile", dependencies: ["ServiceCatalog"]),
+        .target(name: "ProfileHandoff"),
         .target(name: "TVLink"),
         .target(name: "AIAssistant"),
         // Real traffic through Network Extension
@@ -99,6 +101,7 @@ let package = Package(
         .testTarget(name: "AgentControlTests", dependencies: ["AgentControl", "ServiceCatalog"]),
         .testTarget(name: "AIAssistantTests", dependencies: ["AIAssistant"]),
         .testTarget(name: "TVLinkTests", dependencies: ["TVLink"], resources: [.copy("Resources")]),
+        .testTarget(name: "ProfileHandoffTests", dependencies: ["ProfileHandoff"]),
         .testTarget(name: "VPNProfileTests", dependencies: ["VPNProfile", "ServiceCatalog"]),
         .testTarget(name: "VPNTunnelTests",
                     dependencies: ["VPNTunnel", "VPNProfile", "ServiceCatalog"],

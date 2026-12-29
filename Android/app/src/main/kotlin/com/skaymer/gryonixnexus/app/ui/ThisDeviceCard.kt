@@ -118,7 +118,11 @@ fun ThisDeviceCard(
             leading = {
                 Icon(
                     if (state is VpnTunnel.State.Up) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null,
-                    tint = if (state is VpnTunnel.State.Up) Gryonix.colors.success else Gryonix.colors.secondaryLabel,
+                    tint = when {
+                        (state as? VpnTunnel.State.Up)?.answering == true -> Gryonix.colors.success
+                        state is VpnTunnel.State.Up -> Gryonix.colors.warning
+                        else -> Gryonix.colors.secondaryLabel
+                    },
                 )
             },
         ) {
@@ -296,7 +300,9 @@ private suspend fun useOther(
 
 @Composable
 private fun stateTitle(state: VpnTunnel.State): String = when (state) {
-    is VpnTunnel.State.Up -> stringResource(R.string.vpn_connected_as, state.device)
+    is VpnTunnel.State.Up ->
+        if (state.answering) stringResource(R.string.vpn_connected_as, state.device)
+        else stringResource(R.string.vpn_no_answer, state.device)
     is VpnTunnel.State.Working -> stringResource(R.string.vpn_working)
     else -> stringResource(R.string.vpn_not_connected)
 }

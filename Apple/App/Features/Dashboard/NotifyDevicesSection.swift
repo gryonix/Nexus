@@ -14,9 +14,7 @@ struct NotifyDevicesSection: View {
                     row(device)
                 }
             } header: {
-                Text("Devices")
-            } footer: {
-                Text("A removed device no longer gets this server's notifications.")
+                InfoSectionHeader("Devices", note: "A removed device no longer gets this server's notifications.")
             }
         }
     }
@@ -46,6 +44,10 @@ struct NotifyDevicesSection: View {
 
     static func name(of device: Gryonixnexusd_V1_NotifyDevice) -> String {
         if !device.name.isEmpty { return device.name }
+        #if STORE_EDITION
+        return device.platform == "fcm" ? "—" : "Apple"
+        #else
         return device.platform == "fcm" ? "Android" : "Apple"
+        #endif
     }
 }

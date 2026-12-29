@@ -9,14 +9,14 @@ struct TerminalLoginSheet: View {
     var editing: TerminalProfile?
     let onSave: (TerminalProfile) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var username = ""
     @State private var nodeID: UUID?
     @State private var keepAliveWithTmux = false
     @State private var draft = SSHSecretDraft()
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("User name", text: $username)
@@ -45,7 +45,7 @@ struct TerminalLoginSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             .screenTitle(editing == nil ? "New login" : "Edit login")
             #if os(iOS)

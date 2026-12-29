@@ -105,8 +105,32 @@ class AgentClient(private val transport: AgentTransport) {
     suspend fun setMailboxPassword(address: String, password: String): List<Mailbox> =
         unary("/gryonixnexusd.v1.Mail/SetMailboxPassword", SetMailboxPasswordRequest(address = address, password = password), MailboxList.ADAPTER).mailboxes
 
-    suspend fun getDkimRecords(): List<DkimRecord> =
-        unary("/gryonixnexusd.v1.Dkim/GetDkimRecords", GetDkimRecordsRequest(), DkimRecordList.ADAPTER).records
+    suspend fun getDkimRecords(serviceID: String = ""): List<DkimRecord> =
+        unary("/gryonixnexusd.v1.Dkim/GetDkimRecords", GetDkimRecordsRequest(service_id = serviceID), DkimRecordList.ADAPTER).records
+
+    suspend fun mailMigration(): MailMigrationState =
+        unary("/gryonixnexusd.v1.MailMigration/GetMailMigration", GetMailMigrationRequest(), MailMigrationState.ADAPTER)
+
+    fun runMailMigration(step: MailMigrationStep, from: String = "", to: String = ""): Flow<MailMigrationEvent> =
+        stream(
+            "/gryonixnexusd.v1.MailMigration/RunMailMigration",
+            RunMailMigrationRequest(step = step, from_service_id = from, to_service_id = to),
+            MailMigrationEvent.ADAPTER,
+        )
+
+    suspend fun takeMailMigrationPasswords(): List<MailMigrationPassword> =
+        unary(
+            "/gryonixnexusd.v1.MailMigration/TakeMailMigrationPasswords",
+            TakeMailMigrationPasswordsRequest(),
+            MailMigrationPasswords.ADAPTER,
+        ).passwords
+
+    suspend fun mailEngineAdmin(serviceID: String): MailEngineAdmin =
+        unary(
+            "/gryonixnexusd.v1.MailMigration/GetMailEngineAdmin",
+            GetMailEngineAdminRequest(service_id = serviceID),
+            MailEngineAdmin.ADAPTER,
+        )
 
     suspend fun serviceStatus(serviceID: String): ServiceStatusResponse =
         unary("/gryonixnexusd.v1.Control/ServiceStatus", ServiceStatusRequest(service_id = serviceID), ServiceStatusResponse.ADAPTER)
@@ -116,6 +140,9 @@ class AgentClient(private val transport: AgentTransport) {
 
     suspend fun listContainers(): ContainerInventory =
         unary("/gryonixnexusd.v1.Containers/ListContainers", ListContainersRequest(), ContainerInventory.ADAPTER)
+
+    suspend fun removeForeignContainer(name: String): RemoveForeignContainerResult =
+        unary("/gryonixnexusd.v1.Containers/RemoveForeignContainer", RemoveForeignContainerRequest(name = name), RemoveForeignContainerResult.ADAPTER)
 
     suspend fun setContainerGroupName(key: String, displayName: String): ContainerInventory =
         unary("/gryonixnexusd.v1.Containers/SetContainerGroupName", SetContainerGroupNameRequest(key = key, display_name = displayName), ContainerInventory.ADAPTER)
@@ -233,12 +260,44 @@ class AgentClient(private val transport: AgentTransport) {
         GetLocalRootCAResponse.ADAPTER,
     ).pem
 
+    /** The shared home-sites authority Caddy uses, if any */
+    suspend fun getSharedCA(): SharedCAState =
+        unary("/gryonixnexusd.v1.Exposure/GetSharedCA", GetSharedCARequest(), SharedCAState.ADAPTER)
+
+    /** Points Caddy at a shared intermediate; empty root undoes it */
+    suspend fun setSharedCA(rootPEM: String, intermediatePEM: String, intermediateKeyPEM: String): SharedCAState =
+        unary("/gryonixnexusd.v1.Exposure/SetSharedCA", SetSharedCARequest(root_pem = rootPEM, intermediate_pem = intermediatePEM, intermediate_key_pem = intermediateKeyPEM), SharedCAState.ADAPTER)
+
+    /** The profile signed by the server's public certificate */
+    suspend fun signProfile(profile: ByteArray): SignProfileResponse =
+        unary("/gryonixnexusd.v1.Exposure/SignProfile", SignProfileRequest(profile = profile.toByteString()), SignProfileResponse.ADAPTER)
+
+    /** Which of the server's channels offer a quantum-safe exchange */
+    suspend fun getPostQuantum(): PostQuantumState =
+        unary("/gryonixnexusd.v1.Exposure/GetPostQuantum", GetPostQuantumRequest(), PostQuantumState.ADAPTER)
+
+    /** Turns one channel's quantum-safe exchange on or off */
+    suspend fun setPostQuantum(channel: String, on: Boolean): PostQuantumState =
+        unary("/gryonixnexusd.v1.Exposure/SetPostQuantum", SetPostQuantumRequest(channel = channel, on = on), PostQuantumState.ADAPTER)
+
+    /** A DNS filter's secret DoH address; empty while off */
+    suspend fun getDohAddress(service: String): String = unary(
+        "/gryonixnexusd.v1.Exposure/GetDohAddress",
+        gryonixnexusd.v1.GetDohAddressRequest(service = service),
+        gryonixnexusd.v1.GetDohAddressResponse.ADAPTER,
+    ).url
+
     /** Module ids this server keeps on */
     suspend fun getAppModules(): List<String> =
         unary("/gryonixnexusd.v1.AppModules/GetAppModules", GetAppModulesRequest(), AppModuleSet.ADAPTER).on
 
     suspend fun setAppModules(on: List<String>): List<String> =
         unary("/gryonixnexusd.v1.AppModules/SetAppModules", AppModuleSet(on = on), AppModuleSet.ADAPTER).on
+
+    /** App settings the server applied, by key */
+    suspend fun getAppSettings(): Map<String, String> = unary(
+        "/gryonixnexusd.v1.AppSettings/GetAppSettings", GetAppSettingsRequest(), AppSettingValues.ADAPTER,
+    ).values
 
     /** Names given to services, by service id */
     suspend fun getServiceNames(): Map<String, String> = unary(
@@ -277,6 +336,26 @@ class AgentClient(private val transport: AgentTransport) {
             SetHomeOnlyPortsResponse.ADAPTER,
         )
     }
+
+    suspend fun setAccess(
+        service: String,
+        mode: AccessMode,
+        hosts: List<String>,
+        ports: List<Pair<String, Int>>,
+    ): List<ServiceAccessReport> = unary(
+        "/gryonixnexusd.v1.Exposure/SetAccess",
+        SetAccessRequest(
+            service = service,
+            mode = mode,
+            hosts = hosts,
+            ports = ports.map { (proto, port) -> HomeOnlyPort(proto = proto, port = port) },
+        ),
+        AccessState.ADAPTER,
+    ).services.map(ServiceAccessReport::of)
+
+    suspend fun getAccess(): List<ServiceAccessReport> = unary(
+        "/gryonixnexusd.v1.Exposure/GetAccess", GetAccessRequest(), AccessState.ADAPTER,
+    ).services.map(ServiceAccessReport::of)
 
     /** The read-only MCP door's state */
     suspend fun getMcpAccess(): McpAccessState =
@@ -369,6 +448,12 @@ class AgentClient(private val transport: AgentTransport) {
 
     suspend fun setDynamicDNS(zone: String, names: List<String>, token: String = ""): DynamicDNSState =
         unary("/gryonixnexusd.v1.Dns/SetDynamicDNS", SetDynamicDNSRequest(zone = zone, names = names, token = token), DynamicDNSState.ADAPTER)
+
+    suspend fun publishServiceRecords(request: PublishServiceRecordsRequest): PublishServiceRecordsResult =
+        unary("/gryonixnexusd.v1.Dns/PublishServiceRecords", request, PublishServiceRecordsResult.ADAPTER)
+
+    suspend fun clearResolverCache(): Boolean =
+        unary("/gryonixnexusd.v1.Dns/ClearResolverCache", ClearResolverCacheRequest(), ClearResolverCacheResult.ADAPTER).cleared
 
     suspend fun searchMods(serviceID: String, query: String, gameVersion: String, loader: String, limit: Int = 0, offset: Int = 0): ModSearchResult =
         unary("/gryonixnexusd.v1.Mods/SearchMods", SearchModsRequest(service_id = serviceID, query = query, game_version = gameVersion, loader = loader, limit = limit, offset = offset), ModSearchResult.ADAPTER)
@@ -537,6 +622,33 @@ class AgentClient(private val transport: AgentTransport) {
 
     // The ones the script does not express, or expresses wrongly.
 
+    suspend fun userCapabilities(serviceID: String): UserCapabilities =
+        unary("/gryonixnexusd.v1.ServiceUsers/GetUserCapabilities", ServiceUsersRequest(service_id = serviceID), UserCapabilities.ADAPTER)
+
+    suspend fun listServiceUsers(serviceID: String): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/ListServiceUsers", ServiceUsersRequest(service_id = serviceID), ServiceUserList.ADAPTER)
+
+    suspend fun createServiceUser(request: CreateServiceUserRequest): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/CreateServiceUser", request, ServiceUserList.ADAPTER)
+
+    suspend fun deleteServiceUser(serviceID: String, userID: String): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/DeleteServiceUser", ServiceUserTarget(service_id = serviceID, user_id = userID), ServiceUserList.ADAPTER)
+
+    suspend fun setServiceUserPassword(serviceID: String, userID: String, password: String): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/SetServiceUserPassword", SetServiceUserPasswordRequest(service_id = serviceID, user_id = userID, password = password), ServiceUserList.ADAPTER)
+
+    suspend fun setServiceUserRole(serviceID: String, userID: String, role: String): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/SetServiceUserRole", SetServiceUserRoleRequest(service_id = serviceID, user_id = userID, role = role), ServiceUserList.ADAPTER)
+
+    suspend fun setServiceUserEnabled(serviceID: String, userID: String, enabled: Boolean): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/SetServiceUserEnabled", SetServiceUserEnabledRequest(service_id = serviceID, user_id = userID, enabled = enabled), ServiceUserList.ADAPTER)
+
+    suspend fun setServiceUserQuota(serviceID: String, userID: String, quotaBytes: Long): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/SetServiceUserQuota", SetServiceUserQuotaRequest(service_id = serviceID, user_id = userID, quota_bytes = quotaBytes), ServiceUserList.ADAPTER)
+
+    suspend fun setServiceAdminToken(serviceID: String, token: String): ServiceUserList =
+        unary("/gryonixnexusd.v1.ServiceUsers/SetServiceAdminToken", SetServiceAdminTokenRequest(service_id = serviceID, token = token), ServiceUserList.ADAPTER)
+
     suspend fun runStorageTask(request: StorageTaskRequest): StorageTaskResult =
         unary("/gryonixnexusd.v1.Storage/RunStorageTask", request, StorageTaskResult.ADAPTER)
 
@@ -694,9 +806,10 @@ class AgentClient(private val transport: AgentTransport) {
         language: String = "",
         settings: Map<String, String> = emptyMap(),
         host: AgentHostSurface = AgentHostSurface(),
+        staging: Boolean = false,
     ): Flow<InstallServiceEvent> = stream(
         "/gryonixnexusd.v1.Install/InstallService",
-        installRequest(serviceID, domain, additionalDomains, localOnly, adminUsername, language, settings, host),
+        installRequest(serviceID, domain, additionalDomains, localOnly, adminUsername, language, settings, host, staging),
         InstallServiceEvent.ADAPTER,
     )
 
@@ -735,6 +848,7 @@ class AgentClient(private val transport: AgentTransport) {
             language: String = "",
             settings: Map<String, String> = emptyMap(),
             host: AgentHostSurface = AgentHostSurface(),
+            staging: Boolean = false,
         ): InstallServiceRequest = InstallServiceRequest(
             service_id = serviceID,
             domain = domain,
@@ -752,6 +866,7 @@ class AgentClient(private val transport: AgentTransport) {
             relay_forwarded_udp_ports = host.relayForwardedUDPPorts,
             home_wg_address = host.homeWGAddress,
             dashboard_public_key = host.dashboardPublicKey,
+            staging = staging,
         )
     }
 

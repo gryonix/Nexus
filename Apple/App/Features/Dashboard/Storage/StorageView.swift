@@ -57,8 +57,8 @@ struct StorageView: View {
         #endif
         .task(id: model.isBusy) { await model.follow() }
         .refreshableWithShortcut { await model.load() }
-        .sheet(item: $sheet) { shown in
-            NavigationStack { content(of: shown) }
+        .paneSheet(item: $sheet) { shown in
+            PaneStack { content(of: shown) }
         }
     }
 
@@ -132,7 +132,7 @@ private struct StorageArraysSection: View {
         } header: {
             Text("RAID arrays")
         } footer: {
-            if let error = model.errorMessage { Text(verbatim: error).foregroundStyle(.red) }
+            if let error = model.errorMessage { Text(verbatim: error).foregroundStyle(StatusColor.critical) }
             else { Text("A degraded array still works, but one more failed disk can lose it. Replace the failed disk soon.") }
         }
     }
@@ -192,9 +192,7 @@ struct DiskJobSection: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Background disk job")
-        } footer: {
-            Text("It runs on the server, so the app can be closed. The screen refreshes by itself.")
+            InfoSectionHeader("Background disk job", note: "It runs on the server, so the app can be closed. The screen refreshes by itself.")
         }
     }
 
@@ -211,7 +209,7 @@ struct DiskJobSection: View {
 struct StorageRepairView: View {
     @ObservedObject var model: StorageViewModel
     let array: StorageArray
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var replacement: String?
     @State private var confirmation = ""
 

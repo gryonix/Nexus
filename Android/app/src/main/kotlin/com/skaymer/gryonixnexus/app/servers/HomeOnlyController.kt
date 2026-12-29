@@ -4,7 +4,11 @@ import com.skaymer.gryonixnexus.catalog.ForwardedPorts
 import com.skaymer.gryonixnexus.catalog.HomeOnlyPorts
 import com.skaymer.gryonixnexus.catalog.ServiceRegistry
 import com.skaymer.gryonixnexus.catalog.ManagedService
+import com.skaymer.gryonixnexus.catalog.ServiceCategory
 import com.skaymer.gryonixnexus.catalog.ServiceID
+import com.skaymer.gryonixnexus.agentclient.AgentError
+import com.skaymer.gryonixnexus.agentclient.ServiceAccessReport
+import com.skaymer.gryonixnexus.servercontrol.AccessMode
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.PublicPortProbe
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +28,14 @@ class HomeOnlyController(
     val rootCA: suspend (Deployment) -> String = { "" },
     val localAliases: suspend (Deployment, String?, Boolean) -> Map<String, String> = { _, _, _ -> emptyMap() },
     private val keepPortsHome: suspend (Deployment, List<Pair<String, Int>>) -> Unit = { _, _ -> },
+    private val applyAccess: suspend (Deployment, String, AccessMode, List<String>, List<Pair<String, Int>>) -> ServiceAccessReport? =
+        { _, _, _, _, _ -> throw AgentError.Rpc("unimplemented", "unknown method") },
+    private val loadAccess: suspend (Deployment) -> List<ServiceAccessReport> = { emptyList() },
 ) {
+    private val _reports = MutableStateFlow<Map<ServiceID, ServiceAccessReport>>(emptyMap())
+    val reports: StateFlow<Map<ServiceID, ServiceAccessReport>> = _reports
+    private var reportsRequested = false
+
     private val _verdicts = MutableStateFlow<Map<ServiceID, PublicPortProbe.Verdict>>(emptyMap())
     val verdicts: StateFlow<Map<ServiceID, PublicPortProbe.Verdict>> = _verdicts
     private val _applying = MutableStateFlow<Set<ServiceID>>(emptySet())
@@ -55,6 +66,55 @@ class HomeOnlyController(
             _applying.update { it - service.id }
             if (homeOnly) check(changed, service)
         }
+    }
+
+    /** Reads what the agent keeps for each service, once */
+    suspend fun loadReports(deployment: Deployment) {
+        if (reportsRequested) return
+        reportsRequested = true
+        runCatching { loadAccess(deployment) }
+            .onSuccess { list -> _reports.update { it + list.associateBy { r -> ServiceID(r.service) } } }
+            .onFailure { reportsRequested = false }
+    }
+
+    /** Sets who may reach a service in one step */
+    fun setAccess(deployment: Deployment, service: ManagedService, mode: AccessMode) {
+        val changed = mode.applied(service.id, deployment)
+        persist(changed)
+        _applying.update { it + service.id }
+        scope.launch {
+            val failure = applyMode(deployment, changed, service, mode)
+            _failures.update { if (failure == null) it - service.id else it + (service.id to failure) }
+            _applying.update { it - service.id }
+            if (mode.isClosedToInternet) check(changed, service) else _verdicts.update { it - service.id }
+        }
+    }
+
+    private suspend fun applyMode(before: Deployment, changed: Deployment, service: ManagedService, mode: AccessMode): Failure? {
+        val context = changed.serviceContext
+        val hosts = service.webIngress(context)?.hostname?.let { listOf(it) + context.mirroredHostnames(it) }.orEmpty()
+        val ports = HomeOnlyPorts.of(listOf(service), context).map { it.proto.wireValue to it.port }
+        val answer = runCatching { applyAccess(changed, service.id.rawValue, mode, hosts, ports) }
+        answer.exceptionOrNull()?.let { error ->
+            if (!com.skaymer.gryonixnexus.app.agent.AgentOutdated.matches(error)) return told(error)
+            return withoutAgentSupport(before, changed, service, mode)
+        }
+        answer.getOrNull()?.let { report -> _reports.update { it + (service.id to report) } }
+        val portsChanged = AddServiceViewModel.forwardedPorts(before) != AddServiceViewModel.forwardedPorts(changed)
+        if (!portsChanged || !changed.hasRelayIngress) return null
+        return runCatching { reprovision(changed) }.exceptionOrNull()?.let(::told)
+    }
+
+    private suspend fun withoutAgentSupport(before: Deployment, changed: Deployment, service: ManagedService, mode: AccessMode): Failure? {
+        val host = service.webIngress(changed.serviceContext)?.hostname
+        if (host != null) {
+            if (mode.isClosedToInternet) guardHost(changed, host, mode != AccessMode.HOME_ONLY)
+            else if (service.id in before.homeOnlyNoVPN) guardHost(changed, host, true)
+        }
+        val portsChanged = AddServiceViewModel.forwardedPorts(before) != AddServiceViewModel.forwardedPorts(changed)
+        val failure = apply(changed, portsChanged)
+        if (host != null && mode.isClosedToInternet) runCatching { localAliases(changed, host, true) }
+        return failure
     }
 
     /** Moves the ports; returns what went wrong */
@@ -112,7 +172,12 @@ class HomeOnlyController(
             )
         }
 
+        /** Mail, VPN and mesh work only open to the internet */
+        fun mustStayPublic(service: ManagedService): Boolean =
+            service.category.id in setOf(ServiceCategory.MAIL.id, ServiceCategory.VPN.id, ServiceCategory.MESH.id)
+
         fun offers(deployment: Deployment, service: ManagedService): Boolean {
+            if (mustStayPublic(service)) return false
             val context = deployment.serviceContext
             service.webIngress(context)?.let { return !it.homeOnly }
             if (!deployment.closesServicesAtHome) return false
@@ -121,5 +186,7 @@ class HomeOnlyController(
         }
 
         fun isHomeOnly(deployment: Deployment, id: ServiceID): Boolean = id in deployment.homeOnlyServices
+
+        fun mode(deployment: Deployment, id: ServiceID): AccessMode = AccessMode.of(id, deployment)
     }
 }

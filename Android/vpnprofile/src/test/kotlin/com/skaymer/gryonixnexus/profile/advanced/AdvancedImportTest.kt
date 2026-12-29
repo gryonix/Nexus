@@ -21,6 +21,15 @@ class AdvancedImportTest {
     private fun server(link: String) = (SubscriptionImport.parseLink(link) as? SubscriptionImport.Outcome.Server)?.server
 
     @Test
+    fun aQuantumSafeVlessLinkIsKeptAndOthersAreSkipped() {
+        val key = "mlkem768x25519plus.native.0rtt.CLIENTKEY"
+        val pq = vless.replace("?security=", "?encryption=$key&security=")
+        assertEquals(key, server(pq)?.fields?.get("encryption"))
+        assertNull(server(vless)?.fields?.get("encryption"))
+        assertNull(server(vless.replace("?security=", "?encryption=aes-128-gcm&security=")))
+    }
+
+    @Test
     fun base64SubscriptionListsSupportedLinks() {
         val list = listOf(vless, vmess, trojan, ss, "tuic://x@h.example.net:443#Fast").joinToString("\n")
         val report = SubscriptionImport.parse(Base64.getEncoder().encodeToString(list.toByteArray()))

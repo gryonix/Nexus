@@ -122,6 +122,6 @@ class DemoOpenAPIAccess(private val deployment: Deployment) : OpenAPIAccess {
         if (id in OPEN_BY_DEFAULT) ServiceAPIGroups.groups(id).flatMap { it.paths } else emptyList()
 
     private companion object {
-        val OPEN_BY_DEFAULT = setOf(ServiceID.VAULTWARDEN, ServiceID.MAILCOW, ServiceID.N8N)
+        val OPEN_BY_DEFAULT = setOf(ServiceID.VAULTWARDEN, ServiceID.MAILCOW, ServiceID.STALWART, ServiceID.N8N)
     }
 }

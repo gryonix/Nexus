@@ -24,11 +24,9 @@ struct DockerTabPicker: View {
     }
 
     var body: some View {
-        Picker("View", selection: $tab) {
-            ForEach(tabs) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+        GlassSegmentedPicker(items: tabs, selection: $tab) {
+            Text(LocalizedStringKey($0.rawValue))
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
     }
 }
 
@@ -50,7 +48,7 @@ struct DockerAssetsRows: View {
     var body: some View {
         Group {
             if let error = model.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.callout)
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(StatusColor.critical).font(.callout)
             }
             if let notice = model.notice {
                 Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).font(.callout)

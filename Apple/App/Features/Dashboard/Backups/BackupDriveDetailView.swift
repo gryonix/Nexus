@@ -21,11 +21,11 @@ struct BackupDriveDetailView: View {
                 Text("The drive is no longer on the list.").foregroundStyle(.secondary)
             }
             if let error = model.error {
-                Section { Text(verbatim: error).foregroundStyle(.red).font(.callout) }
+                Section { Text(verbatim: error).foregroundStyle(StatusColor.critical).font(.callout) }
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .screenTitle(Text(verbatim: drive?.name ?? ""))
@@ -167,9 +167,7 @@ private struct BackupDriveFormatSection: View {
             .dangerTint()
             .disabled(!confirmed || !BackupDrives.isValidName(name) || model.working != nil)
         } header: {
-            Text("Format")
-        } footer: {
-            Text("Everything on the drive is erased. Type \(expected) to confirm. The name is up to 11 lowercase letters, digits or dashes.")
+            InfoSectionHeader("Format", note: "Everything on the drive is erased. Type \(expected) to confirm. The name is up to 11 lowercase letters, digits or dashes.")
         }
         .onAppear {
             if name.isEmpty {

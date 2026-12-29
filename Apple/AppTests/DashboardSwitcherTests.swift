@@ -40,8 +40,8 @@ final class DashboardSwitcherTests: XCTestCase {
             return XCTFail("the macOS switcher must be a principal toolbar item — in the content "
                            + "AppKit draws the old bordered control with a blue-filled segment")
         }
-        let item = source[mark.lowerBound...].prefix(200)
-        XCTAssertTrue(item.contains("tabPicker"),
+        let item = source[mark.lowerBound...].prefix(260)
+        XCTAssertTrue(item.contains("sectionBar") && item.contains("tabPicker"),
                       "the principal toolbar item must hold the switcher itself")
         let mac = try macBranchOfContent()
         XCTAssertFalse(mac.contains("tabPicker"),
@@ -58,7 +58,7 @@ final class DashboardSwitcherTests: XCTestCase {
             .filter { $0.pathExtension == "swift" } ?? []
         XCTAssertFalse(files.isEmpty, "the sweep found no sources — it would pass on nothing")
         let allowed: Set<String> = ["DashboardView.swift", "DashboardTabOrderView.swift",
-                                    "DashboardSegmentStrip.swift"]
+                                    "DashboardSegmentStrip.swift", "ServerSectionBar.swift"]
         var checked = 0
         for file in files where !allowed.contains(file.lastPathComponent) {
             let source = try String(contentsOf: file, encoding: .utf8)
@@ -81,8 +81,10 @@ final class DashboardSwitcherTests: XCTestCase {
         XCTAssertTrue(content.contains("sectionStrip"),
                       "the iOS content must hold the section strip above the list")
         let source = try dashboardSource
+        XCTAssertTrue(source.contains("ServerSectionBar("),
+                      "from iOS 26 the sections stand in the same glass bar as the app's own (owner, 2026-12-28)")
         XCTAssertTrue(source.contains("DashboardSegmentStrip("),
-                      "the app's own strip must still be drawn somewhere")
+                      "before iOS 26 names that do not fit still need the scrolling strip")
         XCTAssertTrue(source.contains("ViewThatFits(in: .horizontal)"),
                       "titles that do not fit the system control must fall back to the scrolling "
                       + "strip — the system control truncates six sections to \"Contain…\"")

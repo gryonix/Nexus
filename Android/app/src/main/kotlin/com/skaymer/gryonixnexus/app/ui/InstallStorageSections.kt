@@ -165,7 +165,7 @@ private fun diskChoice(disk: ServerDisk): String {
 private fun ExistingArraysSection(target: InstallTarget, update: ((StorageChoice) -> StorageChoice) -> Unit) {
     GroupedSection(
         header = stringResource(R.string.storage_arrays_here),
-        footer = stringResource(R.string.storage_arrays_here_note),
+        note = stringResource(R.string.storage_arrays_here_note),
     ) {
         target.arrays.forEach { array ->
             if (array.state == StorageArray.State.Stopped && array.repairsHere) {

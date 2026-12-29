@@ -28,6 +28,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class MailcowService : MailEngineService {
     override val id = ServiceID.MAILCOW
     override val displayName = "Mailcow"
+    override val adminPath: String? = "/admin"
     override val systemImage = "envelope.badge"
 
     override val category = ServiceCategory.MAIL

@@ -113,7 +113,7 @@ struct QuickTransferScannerView: View {
             }
             .buttonStyle(.borderless)
             if imageProblem {
-                Text(imageProblemText).font(.callout).foregroundStyle(.red)
+                Text(imageProblemText).font(.callout).foregroundStyle(StatusColor.critical)
             }
         }
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.image]) { read($0) }

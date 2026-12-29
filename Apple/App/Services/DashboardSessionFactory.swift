@@ -50,11 +50,21 @@ enum DashboardSessionFactory {
         if let dropped { Task.detached { await dropped.disconnect() } }
     }
 
+    private nonisolated(unsafe) static var hangUps = 0
+
+    /// Grows each time every session is hung up
+    static var generation: Int {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        return hangUps
+    }
+
     /// Hangs up everything
     static func invalidateAll() {
         cacheLock.lock()
         let dropped = cache.values.map(\.1)
         cache.removeAll()
+        hangUps += 1
         cacheLock.unlock()
         Task.detached { for runner in dropped { await runner.disconnect() } }
     }

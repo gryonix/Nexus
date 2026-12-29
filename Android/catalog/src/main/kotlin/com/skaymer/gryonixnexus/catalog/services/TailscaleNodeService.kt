@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -22,6 +23,7 @@ class TailscaleNodeService : ManagedService {
     override val id = ServiceID.TAILSCALE_NODE
 
     override val displayName = "Tailscale"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp.TAILSCALE)
     override val systemImage = "point.3.connected.trianglepath.dotted"
 
     /** Both a product and an implicit member, deliberately */

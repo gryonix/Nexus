@@ -6,57 +6,84 @@ struct DashboardTabOrderView: View {
     let available: [DashboardTab]
     let deploymentID: UUID
 
-    @ObservedObject private var settings = DashboardTabSettings.shared
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
-            ReorderableList(phone: .form) {
-                Section {
-                    ForEach(settings.order) { tab in
-                        row(tab)
+        PaneStack {
+            ServerScreenSettingsForm(server: .init(available: available, deploymentID: deploymentID))
+                .screenTitle("Server screen")
+                #if os(iOS) || os(tvOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
                     }
-                    .onMove { settings.move(fromOffsets: $0, toOffset: $1) }
-                } header: {
-                    InfoSectionHeader("Sections", note: "The switches apply to this server only. The order is the same on every server; a section that a server does not have is never shown on it.")
                 }
-
-                Section {
-                    WrappingPicker("Opens on", selection: $settings.startTab) {
-                        ForEach(settings.order) { tab in
-                            Text(tab.title).tag(tab)
-                        }
-                    }
-                } header: {
-                    InfoSectionHeader("Opens on", note: "Which section a server opens on. A server that does not have it opens on its first one.")
-                }
-            }
-            .formStyle(.grouped)
-            .screenTitle("Arrange sections")
-            #if os(iOS) || os(tvOS)
-            .navigationBarTitleDisplayMode(.inline)
-            .environment(\.editMode, .constant(.active))
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 360)
         #endif
     }
+}
+
+/// Sections, start section and list look of the server screen
+struct ServerScreenSettingsForm: View {
+    /// The server whose sections can be switched off
+    struct Server {
+        let available: [DashboardTab]
+        let deploymentID: UUID
+    }
+
+    let server: Server?
+
+    @ObservedObject private var settings = DashboardTabSettings.shared
+
+    var body: some View {
+        ReorderableList(phone: .form) {
+            Section {
+                ForEach(settings.order) { tab in
+                    row(tab)
+                }
+                .onMove { settings.move(fromOffsets: $0, toOffset: $1) }
+            } header: {
+                if server == nil {
+                    InfoSectionHeader("Sections", note: "The order is the same on every server. Sections are switched off per server, from that server's own menu.")
+                } else {
+                    InfoSectionHeader("Sections", note: "The switches apply to this server only. The order is the same on every server; a section that a server does not have is never shown on it.")
+                }
+            }
+
+            Section {
+                WrappingPicker("Opens on", selection: $settings.startTab) {
+                    ForEach(settings.order) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                #if !os(tvOS)
+                ServerSectionStripRows()
+                #endif
+            }
+
+            ServerScreenListSection()
+        }
+        .groupedForm()
+        #if os(iOS) || os(tvOS)
+        .environment(\.editMode, .constant(.active))
+        #endif
+    }
 
     @ViewBuilder private func row(_ tab: DashboardTab) -> some View {
-        if available.contains(tab) {
+        if let server, server.available.contains(tab) {
             Toggle(isOn: Binding(
-                get: { settings.isVisible(tab, on: deploymentID) },
-                set: { settings.setVisible($0, for: tab, on: deploymentID, available: available) }
+                get: { settings.isVisible(tab, on: server.deploymentID) },
+                set: { settings.setVisible($0, for: tab, on: server.deploymentID, available: server.available) }
             )) {
                 label(tab)
             }
-            .disabled(!settings.canHide(tab, on: deploymentID, available: available))
+            .disabled(!settings.canHide(tab, on: server.deploymentID, available: server.available))
+        } else if server == nil {
+            label(tab)
         } else {
             LabeledContent {
                 Text("Not on this server")

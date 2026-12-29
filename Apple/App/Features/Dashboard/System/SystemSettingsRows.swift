@@ -9,19 +9,19 @@ struct SystemSettingsRows: View {
 
     var body: some View {
         if let value = model.settings[host] {
-            NavigationLink {
+            PaneLink {
                 TimeZonePage(model: model, host: host)
             } label: {
                 LabeledContent("Time zone") { Text(verbatim: value.timeZone) }
             }
-            NavigationLink {
+            PaneLink {
                 HostNamePage(model: model, host: host)
             } label: {
                 LabeledContent("Host name") { Text(verbatim: value.hostName) }
             }
             syncToggle(value)
             if let error = model.errors[host] {
-                Text(verbatim: error).font(.caption).foregroundStyle(.red)
+                Text(verbatim: error).font(.caption).foregroundStyle(StatusColor.critical)
             }
         }
     }
@@ -45,7 +45,7 @@ private struct TimeZonePage: View {
     @ObservedObject var model: SystemSettingsModel
     let host: SSHHostID
     @State private var search = ""
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     private var zones: [String] {
         let all = model.settings[host]?.timeZones ?? []
@@ -84,7 +84,7 @@ private struct HostNamePage: View {
     let host: SSHHostID
     @State private var draft = ""
     @StateObject private var edits = PendingRowEdits()
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     private var valid: Bool { HostNameRules.isValid(draft) }
 

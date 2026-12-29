@@ -23,7 +23,9 @@ public struct FileDeploymentStore: DeploymentStore {
     public func load() throws -> [Deployment] {
         try DeploymentStoreLock.run {
             guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
-            return try DeploymentListCodec.decode(Data(contentsOf: fileURL))
+            let deployments = try DeploymentListCodec.decode(Data(contentsOf: fileURL))
+            SSHQuantumChoices.adopt(deployments)
+            return deployments
         }
     }
 
@@ -34,6 +36,7 @@ public struct FileDeploymentStore: DeploymentStore {
             let unreadable = (try? Data(contentsOf: fileURL))
                 .flatMap { try? DeploymentListCodec.decodeLossy($0).unreadable } ?? []
             try DeploymentListCodec.encode(deployments, keeping: unreadable).write(to: fileURL, options: .atomic)
+            SSHQuantumChoices.adopt(deployments)
         }
     }
 }

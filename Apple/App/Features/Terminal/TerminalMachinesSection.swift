@@ -24,7 +24,7 @@ struct TerminalMachinesSection: View {
                 ForEach(machines) { profile in
                     row(profile)
                 }
-                .navigationDestination(item: $opening) { profile in
+                .paneDestination(item: $opening) { profile in
                     TerminalScreen(deployment: deployment, profile: profile)
                 }
             } header: {

@@ -12,6 +12,10 @@ DerivedData/
 # edited. Generation is deterministic (same project.yml, byte-identical
 # output), so there is nothing in here a clone cannot rebuild with one command.
 Apple/gryonixNexus.xcodeproj/
+# The App Store edition, written by Tools/make-store-project.py
+Apple/gryonixNexusStore.xcodeproj/
+Apple/project-store.json
+Apple/StoreEdition/
 
 # Swift Package Manager
 .build/
@@ -80,3 +84,5 @@ Android/release/
 
 # Mac DMG from Tools/build-mac-dmg.sh
 Apple/build/
+Apple/build-device*/
+Apple/build-store/

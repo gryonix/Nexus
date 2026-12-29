@@ -16,6 +16,9 @@ public struct AnythingLLMService: ManagedService {
 
     public let id = ServiceID.anythingLLM
     public let displayName = "AnythingLLM"
+    public let adminPath: String? = "/settings"
+    public let companionApps = [CompanionApp(name: "AnythingLLM", appStoreID: nil,
+        iosURLScheme: nil, androidPackage: "com.anythingllm")]
     public let systemImage = "doc.text.magnifyingglass"
     public let category = ServiceCategory.ai
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -68,7 +71,7 @@ public struct AnythingLLMService: ManagedService {
                   # default seccomp profile blocks, so upstream's documented
                   # runs all add a capability instead. This buys the same
                   # feature for a far smaller grant — see the service comment.
-                  ANYTHINGLLM_CHROMIUM_ARGS: "--no-sandbox"
+                  ANYTHINGLLM_CHROMIUM_ARGS: "--no-sandbox"\(AppSettingEnvLines.anythingLLM(context.settings))
                 volumes:
                   - \(path)/storage:/app/server/storage
                   - \(path)/anythingllm.env:/app/server/.env

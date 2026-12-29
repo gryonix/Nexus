@@ -39,43 +39,6 @@ public struct TVAddress: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public struct TVPairingLink: Equatable, Sendable {
-    public var address: TVAddress
-    public var code: TVPairingCode
-    public var name: String?
-
-    public init(address: TVAddress, code: TVPairingCode, name: String?) {
-        self.address = address
-        self.code = code
-        self.name = name
-    }
-
-    /// `gryonixnexus://tv?host=…&port=…&code=…&name=…`
-    public var url: URL? {
-        var components = URLComponents()
-        components.scheme = TVLinkService.linkScheme
-        components.host = TVLinkService.linkHost
-        components.queryItems = [
-            URLQueryItem(name: "host", value: address.host),
-            URLQueryItem(name: "port", value: String(address.port)),
-            URLQueryItem(name: "code", value: code.digits),
-        ] + (name.map { [URLQueryItem(name: "name", value: $0)] } ?? [])
-        return components.url
-    }
-
-    public init?(url: URL) {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              components.scheme == TVLinkService.linkScheme, components.host == TVLinkService.linkHost
-        else { return nil }
-        let items = Dictionary((components.queryItems ?? []).map { ($0.name, $0.value ?? "") },
-                               uniquingKeysWith: { first, _ in first })
-        guard let host = items["host"], !host.isEmpty, let codeText = items["code"],
-              let code = TVPairingCode(codeText) else { return nil }
-        let port = items["port"].flatMap(UInt16.init) ?? TVLinkServer.preferredPort
-        self.init(address: TVAddress(host: host, port: port), code: code, name: items["name"])
-    }
-}
-
 public actor TVPairingAttempt {
     private let connection: TVLinkConnection
     private var machine: TVPairingPhone

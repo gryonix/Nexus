@@ -2,14 +2,13 @@ import ServerControl
 import ServiceCatalog
 import SwiftUI
 
-/// Opens the backups hub
-struct AutoBackupSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+/// The backups hub as one row
+struct AutoBackupRow: View {
+    var viewModel: DashboardViewModel
     let requests: BackupRequests
 
     var body: some View {
-        Section {
-            NavigationLink {
+            PaneLink {
                 BackupsHubView(viewModel: viewModel, requests: requests)
             } label: {
                 LabeledContent {
@@ -22,7 +21,6 @@ struct AutoBackupSection: View {
                     Label("Backups", systemImage: "externaldrive.badge.timemachine")
                 }
             }
-        }
     }
 }
 

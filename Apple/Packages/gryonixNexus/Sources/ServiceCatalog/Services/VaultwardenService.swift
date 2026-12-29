@@ -14,6 +14,9 @@ public struct VaultwardenService: ManagedService {
 
     public let id = ServiceID.vaultwarden
     public let displayName = "Vaultwarden"
+    public let adminPath: String? = "/admin"
+    public let companionApps = [CompanionApp(name: "Bitwarden", appStoreID: "1137397744",
+        iosURLScheme: "bitwarden", androidPackage: "com.x8bit.bitwarden")]
     public let systemImage = "key"
     public let category = ServiceCategory.passwords
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -30,6 +33,8 @@ public struct VaultwardenService: ManagedService {
         let container = context.settings.vaultwardenContainer
         let dataPath = context.settings.vaultwardenDataPath
         let signups = context.settings.vaultwardenAllowSignups ? "true" : "false"
+        let invitations = Self.invitationsLine(context)
+        let mail = SMTPEnvironment.lines(context, Self.smtpNames)
         return ComposeFile(
             directory: Self.composeDirectory,
             composeContents: """
@@ -40,9 +45,9 @@ public struct VaultwardenService: ManagedService {
                 restart: unless-stopped
                 environment:
                   DOMAIN: "https://\(hostname(context))"
-                  SIGNUPS_ALLOWED: "\(signups)"
+                  SIGNUPS_ALLOWED: "\(signups)"\(invitations)
                   ADMIN_TOKEN: ${ADMIN_TOKEN}
-                  IP_HEADER: X-Forwarded-For
+                  IP_HEADER: X-Forwarded-For\(mail)
                 volumes:
                   - \(dataPath):/data
                 ports:
@@ -54,8 +59,30 @@ public struct VaultwardenService: ManagedService {
         )
     }
 
+    static let smtpNames = SMTPNames(
+        service: "vaultwarden", fixed: [], host: "SMTP_HOST", port: "SMTP_PORT", security: "SMTP_SECURITY",
+        securityValues: ["starttls", "force_tls", "off"], username: "SMTP_USERNAME",
+        password: "SMTP_PASSWORD", from: "SMTP_FROM")
+
+    static let invitationsKey = "vaultwarden_invitations_allowed"
+
+    /// Written only when changed from the defaults
+    static func invitationsLine(_ context: ServiceContext) -> String {
+        (context.settings.isOn(key: invitationsKey) ? "" : "\n      INVITATIONS_ALLOWED: \"false\"")
+            + AppSettingEnv.leading(context, AppSettingEnv.vaultwarden)
+    }
+
+    /// jq pieces that keep a stored invitations flag in step
+    private static func invitationsFilters(_ context: ServiceContext) -> (check: String, set: String) {
+        guard context.settings.isStored(key: invitationsKey) else { return ("", "") }
+        let wanted = context.settings.isOn(key: invitationsKey) ? "true" : "false"
+        return (" and (if has(\"invitations_allowed\") then .invitations_allowed == \(wanted) else true end)",
+                " | if has(\"invitations_allowed\") then .invitations_allowed = \(wanted) else . end")
+    }
+
     public func setupSteps(_ context: ServiceContext) -> [String] {
         let signups = context.settings.vaultwardenAllowSignups ? "true" : "false"
+        let invitations = Self.invitationsFilters(context)
         let dataPath = context.settings.vaultwardenDataPath
         let container = context.settings.vaultwardenContainer
         return [#"""
@@ -70,11 +97,11 @@ public struct VaultwardenService: ManagedService {
           # it IS present it outranks env, so a reinstall onto another domain
           # would keep serving links to the old one.
           if ! jq -e --arg d "$VW_DOMAIN" \
-               '.signups_allowed == \#(signups) and ((.domain // $d) == $d)' \
+               '.signups_allowed == \#(signups) and ((.domain // $d) == $d)\#(invitations.check)' \
                "$VW_CONFIG" >/dev/null 2>&1; then
             VW_TMP="$(mktemp)"
             jq --arg d "$VW_DOMAIN" \
-               '.signups_allowed = \#(signups) | if has("domain") then .domain = $d else . end' \
+               '.signups_allowed = \#(signups) | if has("domain") then .domain = $d else . end\#(invitations.set)' \
                "$VW_CONFIG" > "$VW_TMP"
             mv "$VW_TMP" "$VW_CONFIG"
             chmod 600 "$VW_CONFIG"

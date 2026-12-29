@@ -41,6 +41,10 @@ object OperationNotices {
     @Volatile
     var agentStopper: (suspend (Deployment, Long) -> Unit)? = null
 
+    /** Told when an operation ends: title, server, error */
+    @Volatile
+    var onFinished: ((String, String, String?) -> Unit)? = null
+
     /** What the settings currently allow */
     @Volatile
     var display: () -> OperationDisplay = { OperationDisplay() }
@@ -74,7 +78,7 @@ object OperationNotices {
         kind: OperationKind = OperationKind.OTHER,
     ): OperationNotice {
         if (context != null && !display().shows(kind)) OperationJournal.note("not shown: switched off in the app's settings", title)
-        val app = context?.takeIf { display().shows(kind) } ?: return OperationNotice(null, 0, "", server)
+        val app = context?.takeIf { display().shows(kind) } ?: return OperationNotice(null, 0, title, server)
         OperationJournal.note("notification opened by the app on $server", title)
         val notice = OperationNotice(app, nextID.incrementAndGet(), title, server)
         busyServers.add(server)
@@ -276,6 +280,7 @@ class OperationNotice internal constructor(
         if (error != null && retry != null) OperationNotices.retries[id] = retry
         OperationNotices.ended(id)
         if (context != null) OperationJournal.note(if (error != null) "failed: $error" else "finished: $text", title)
+        OperationNotices.onFinished?.invoke(title, server, error)
         post(error ?: text, null, running = false, failed = error != null)
     }
 

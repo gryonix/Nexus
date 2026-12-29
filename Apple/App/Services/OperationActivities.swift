@@ -429,7 +429,7 @@ final class OperationActivities {
     }
 
     private static func saveFollowedJobs(_ followed: [String: String]) {
-        UserDefaults.standard.set(followed, forKey: followedKey)
+        UserDefaults.standard.setIfChanged(followed, forKey: followedKey)
     }
 
     #if os(iOS)

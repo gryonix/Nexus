@@ -27,10 +27,12 @@ import com.skaymer.gryonixnexus.catalog.UninstallSpec
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
 import com.skaymer.gryonixnexus.catalog.WebIngress
 import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.valueForKey
 
 class OpenWebUIService : ManagedService {
     override val id = ServiceID.OPEN_WEB_UI
     override val displayName = "Open WebUI"
+    override val adminPath: String? = "/admin"
     override val systemImage = "bubble.left.and.text.bubble.right"
     override val category = ServiceCategory.AI
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -66,6 +68,8 @@ class OpenWebUIService : ManagedService {
     override fun composeFile(context: ServiceContext): ComposeFile {
         val path = context.settings.openWebUIPath
         val signups = if (context.settings.openWebUIAllowSignups) "true" else "false"
+        val role = context.settings.valueForKey("open_webui_default_role")
+        val roleLine = if (role == "pending") "" else "\n      DEFAULT_USER_ROLE: \"$role\""
         val engine = engineURL(context)?.let { "\n      OLLAMA_BASE_URL: \"$it\"" } ?: ""
         val gateway = gatewayURL(context)?.let {
             "\n      OPENAI_API_BASE_URL: \"$it\"\n      OPENAI_API_KEY: ${SH}{LLM_GATEWAY_KEY}"
@@ -88,12 +92,12 @@ class OpenWebUIService : ManagedService {
                   # Session signing key. Generated on the server — regenerating
                   # it on every start would sign every existing session out.
                   WEBUI_SECRET_KEY: ${SH}{WEBUI_SECRET_KEY}
-                  ENABLE_SIGNUP: "$signups"@ENGINE@@GATEWAY@@SEARCH@
+                  ENABLE_SIGNUP: "$signups"@ROLE@@ENGINE@@GATEWAY@@SEARCH@
                 volumes:
                   - $path/data:/app/backend/data
                 ports:
                   - "127.0.0.1:$WEB_UI_PORT:$CONTAINER_WEB_PORT"
-            """.trimIndent().embedding("ENGINE" to engine, "GATEWAY" to gateway, "SEARCH" to search) +
+            """.trimIndent().embedding("ROLE" to roleLine, "ENGINE" to engine, "GATEWAY" to gateway, "SEARCH" to search) +
                 AIServicesNetwork.COMPOSE_TAIL,
             envTemplate = "WEBUI_SECRET_KEY=__RANDOM__"
         )

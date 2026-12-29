@@ -193,7 +193,12 @@ class NotifyViewModel(
     }
 
     companion object {
-        const val DEFAULT_RELAY_URL = "https://push.gryonix.com"
+        const val DEFAULT_RELAY_URL = "https://push.nexus.gryonix.com"
+
+        private val OTHER_RELAY_HOSTS = setOf("push.gryonix.com", "push.vpn.gryonix.com")
+
+        fun currentRelay(url: String): String =
+            if (runCatching { java.net.URI(url).host }.getOrNull() in OTHER_RELAY_HOSTS) DEFAULT_RELAY_URL else url
 
         fun canManage(deployment: Deployment): Boolean = deployment.usesAgent
 
@@ -201,7 +206,7 @@ class NotifyViewModel(
         fun draft(settings: NotifySettings?, language: String): SetNotifySettingsRequest = SetNotifySettingsRequest(
             channel = settings?.channel?.takeIf { it != NotifyChannel.NOTIFY_CHANNEL_UNSPECIFIED }
                 ?: NotifyChannel.NOTIFY_CHANNEL_OFF,
-            relay_url = settings?.relay_url?.ifEmpty { null } ?: DEFAULT_RELAY_URL,
+            relay_url = settings?.relay_url?.ifEmpty { null }?.let(::currentRelay) ?: DEFAULT_RELAY_URL,
             ntfy_url = settings?.ntfy_url?.ifEmpty { null } ?: "https://ntfy.sh",
             ntfy_topic = settings?.ntfy_topic?.ifEmpty { null } ?: randomTopic(),
             checks = settings?.checks ?: NotifyChecks(raid = true, smart = true, disk_space = true, disk_space_percent = 90),

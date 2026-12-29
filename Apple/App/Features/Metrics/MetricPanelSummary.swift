@@ -17,6 +17,7 @@ enum MetricPanelSummary {
         switch metric {
         case .cpu: return "CPU"
         case .memory: return "Memory"
+        case .swap: return "Swap"
         case .disk: return "Disk"
         case .network: return "Network"
         case .diskIO: return "Disk I/O"
@@ -41,6 +42,8 @@ enum MetricPanelSummary {
             return percentLine(windowed.compactMap(\.cpuPercent))
         case .memory:
             return percentLine(windowed.map { $0.memUsedFraction * 100 })
+        case .swap:
+            return percentLine(windowed.compactMap { $0.swapUsedFraction.map { $0 * 100 } })
         case .disk:
             return percentLine(windowed.map { $0.diskUsedFraction * 100 })
         case .load:

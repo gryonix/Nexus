@@ -7,7 +7,7 @@ struct MetricPanelReorderView: View {
     let deployments: [Deployment]
 
     @ObservedObject private var store = MetricPanelStore.shared
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     private var panels: [MetricPanel] {
         guard let deploymentID else { return store.panels }
@@ -15,7 +15,7 @@ struct MetricPanelReorderView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ReorderableList(phone: .form) {
                 Section {
                     ForEach(panels) { panel in
@@ -27,7 +27,7 @@ struct MetricPanelReorderView: View {
                     InfoSectionHeader("Panels", note: "Drag to reorder. This is the order the panels appear in, and swiping one away removes it.")
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle("Arrange panels")
             #if os(iOS) || os(tvOS)
             .navigationBarTitleDisplayMode(.inline)

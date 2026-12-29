@@ -57,7 +57,7 @@ fun ColumnScope.ServiceAdvancedFields(
         )
     }
     when (id) {
-        ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER ->
+        ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.STALWART ->
             ValueRow(
                 title = stringResource(R.string.wizard_mail_domain),
                 value = mailHostname(form.domain),

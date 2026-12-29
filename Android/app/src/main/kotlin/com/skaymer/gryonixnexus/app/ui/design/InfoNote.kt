@@ -3,6 +3,7 @@ package com.skaymer.gryonixnexus.app.ui.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,12 +93,45 @@ fun InfoSectionHeader(
 }
 
 /** The note itself */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InfoNoteSheet(
     title: String,
     note: String,
     onClose: () -> Unit,
+) {
+    InfoSheet(title = title, onClose = onClose) { NoteBody(note) }
+}
+
+/** An "i" that opens composed content, such as a table */
+@Composable
+fun InfoContentButton(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var showing by rememberSaveable { mutableStateOf(false) }
+    Icon(
+        Icons.Outlined.Info,
+        contentDescription = stringResource(R.string.info_note_more),
+        tint = Gryonix.colors.secondaryLabel,
+        modifier = modifier
+            .size(InfoNoteMetrics.target)
+            .clip(CircleShape)
+            .clickable { showing = true }
+            .padding(InfoNoteMetrics.inset),
+    )
+    if (showing) {
+        InfoSheet(title = title, onClose = { showing = false }, content = content)
+    }
+}
+
+/** The sheet an "i" opens */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InfoSheet(
+    title: String,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Gryonix.colors
     val state = rememberModalBottomSheetState()
@@ -118,12 +153,44 @@ private fun InfoNoteSheet(
                 color = colors.label,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
-            Text(
-                note,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.label,
-            )
+            content()
         }
+    }
+}
+
+/** The first sentence, the rest on request */
+@Composable
+private fun NoteBody(note: String) {
+    val (lead, rest) = remember(note) { NoteLead.split(note) }
+    var expanded by rememberSaveable(note) { mutableStateOf(false) }
+    Text(lead, style = MaterialTheme.typography.bodyMedium, color = Gryonix.colors.label)
+    if (rest.isEmpty()) return
+    if (expanded) {
+        Text(
+            rest,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Gryonix.colors.secondaryLabel,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    } else {
+        Text(
+            stringResource(R.string.more),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Gryonix.colors.accent,
+            modifier = Modifier.padding(top = 8.dp).clickable { expanded = true },
+        )
+    }
+}
+
+/** Splits a note after its first sentence */
+object NoteLead {
+    private val sentenceEnd = Regex("""(?<=[.!?。！？])\s+""")
+
+    fun split(note: String): Pair<String, String> {
+        val text = note.trim()
+        val cut = sentenceEnd.find(text) ?: return text to ""
+        val rest = text.substring(cut.range.last + 1).trim()
+        return text.substring(0, cut.range.first).trim() to rest
     }
 }
 

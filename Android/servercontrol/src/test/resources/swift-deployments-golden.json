@@ -20,6 +20,9 @@
       "amneziaWGPort" : 51822,
       "anythingLLMHostname" : "",
       "anythingLLMPath" : "\/opt\/anythingllm",
+      "appSettings" : {
+
+      },
       "autheliaHostname" : "",
       "autheliaPath" : "\/opt\/authelia",
       "autheliaProtectedServices" : [
@@ -102,6 +105,7 @@
       "piholePath" : "\/opt\/pihole",
       "piholeServesNetwork" : false,
       "piholeUpstreams" : "1.1.1.1;1.0.0.1",
+      "powerOptions" : "",
       "psonoHostname" : "",
       "psonoPath" : "\/opt\/psono",
       "qdrantPath" : "\/opt\/qdrant",
@@ -116,6 +120,9 @@
       "shairportOutput" : "default",
       "shairportPath" : "\/opt\/shairport-sync",
       "speakerName" : "",
+      "spotifyMixer" : "",
+      "spotifyOutput" : "",
+      "stalwartPath" : "\/opt\/stalwart",
       "tailscaleLoginServer" : "",
       "tailscaleNodeName" : "",
       "tailscaleNodePath" : "\/opt\/tailscale",
@@ -131,6 +138,7 @@
       "wireguardVPNPort" : 51820,
       "xrayRealityPath" : "\/opt\/xray",
       "xrayRealityPort" : 8443,
+      "xrayRealityPostQuantum" : false,
       "xrayRealitySNI" : "www.apple.com",
       "zigbee2MQTTHostname" : "",
       "zigbee2MQTTPath" : "\/opt\/zigbee2mqtt"
@@ -185,6 +193,9 @@
       "amneziaWGPort" : 51822,
       "anythingLLMHostname" : "",
       "anythingLLMPath" : "\/opt\/anythingllm",
+      "appSettings" : {
+
+      },
       "autheliaHostname" : "",
       "autheliaPath" : "\/opt\/authelia",
       "autheliaProtectedServices" : [
@@ -267,6 +278,7 @@
       "piholePath" : "\/opt\/pihole",
       "piholeServesNetwork" : false,
       "piholeUpstreams" : "1.1.1.1;1.0.0.1",
+      "powerOptions" : "",
       "psonoHostname" : "",
       "psonoPath" : "\/opt\/psono",
       "qdrantPath" : "\/opt\/qdrant",
@@ -281,6 +293,9 @@
       "shairportOutput" : "default",
       "shairportPath" : "\/opt\/shairport-sync",
       "speakerName" : "",
+      "spotifyMixer" : "",
+      "spotifyOutput" : "",
+      "stalwartPath" : "\/opt\/stalwart",
       "tailscaleLoginServer" : "",
       "tailscaleNodeName" : "",
       "tailscaleNodePath" : "\/opt\/tailscale",
@@ -296,6 +311,7 @@
       "wireguardVPNPort" : 51820,
       "xrayRealityPath" : "\/opt\/xray",
       "xrayRealityPort" : 8443,
+      "xrayRealityPostQuantum" : false,
       "xrayRealitySNI" : "www.apple.com",
       "zigbee2MQTTHostname" : "",
       "zigbee2MQTTPath" : "\/opt\/zigbee2mqtt"
@@ -375,6 +391,9 @@
       "amneziaWGPort" : 51822,
       "anythingLLMHostname" : "",
       "anythingLLMPath" : "\/opt\/anythingllm",
+      "appSettings" : {
+
+      },
       "autheliaHostname" : "",
       "autheliaPath" : "\/opt\/authelia",
       "autheliaProtectedServices" : [
@@ -457,6 +476,7 @@
       "piholePath" : "\/opt\/pihole",
       "piholeServesNetwork" : false,
       "piholeUpstreams" : "1.1.1.1;1.0.0.1",
+      "powerOptions" : "",
       "psonoHostname" : "",
       "psonoPath" : "\/opt\/psono",
       "qdrantPath" : "\/opt\/qdrant",
@@ -471,6 +491,9 @@
       "shairportOutput" : "default",
       "shairportPath" : "\/opt\/shairport-sync",
       "speakerName" : "",
+      "spotifyMixer" : "",
+      "spotifyOutput" : "",
+      "stalwartPath" : "\/opt\/stalwart",
       "tailscaleLoginServer" : "",
       "tailscaleNodeName" : "",
       "tailscaleNodePath" : "\/opt\/tailscale",
@@ -486,6 +509,7 @@
       "wireguardVPNPort" : 51820,
       "xrayRealityPath" : "\/opt\/xray",
       "xrayRealityPort" : 8443,
+      "xrayRealityPostQuantum" : false,
       "xrayRealitySNI" : "www.apple.com",
       "zigbee2MQTTHostname" : "",
       "zigbee2MQTTPath" : "\/opt\/zigbee2mqtt"
@@ -529,6 +553,9 @@
       "amneziaWGPort" : 51822,
       "anythingLLMHostname" : "",
       "anythingLLMPath" : "\/opt\/anythingllm",
+      "appSettings" : {
+
+      },
       "autheliaHostname" : "",
       "autheliaPath" : "\/opt\/authelia",
       "autheliaProtectedServices" : [
@@ -611,6 +638,7 @@
       "piholePath" : "\/opt\/pihole",
       "piholeServesNetwork" : false,
       "piholeUpstreams" : "1.1.1.1;1.0.0.1",
+      "powerOptions" : "",
       "psonoHostname" : "",
       "psonoPath" : "\/opt\/psono",
       "qdrantPath" : "\/opt\/qdrant",
@@ -625,6 +653,9 @@
       "shairportOutput" : "default",
       "shairportPath" : "\/opt\/shairport-sync",
       "speakerName" : "",
+      "spotifyMixer" : "",
+      "spotifyOutput" : "",
+      "stalwartPath" : "\/opt\/stalwart",
       "tailscaleLoginServer" : "",
       "tailscaleNodeName" : "",
       "tailscaleNodePath" : "\/opt\/tailscale",
@@ -640,6 +671,7 @@
       "wireguardVPNPort" : 51820,
       "xrayRealityPath" : "\/opt\/xray",
       "xrayRealityPort" : 8443,
+      "xrayRealityPostQuantum" : false,
       "xrayRealitySNI" : "www.apple.com",
       "zigbee2MQTTHostname" : "",
       "zigbee2MQTTPath" : "\/opt\/zigbee2mqtt"

@@ -14,7 +14,7 @@ struct ReattachedInstallResultView: View {
 
     @State private var load: Load = .loading
     @State private var resumingViewModel: InstallViewModel?
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
         Group {
@@ -55,7 +55,7 @@ struct ReattachedInstallResultView: View {
 }
 
 private extension View {
-    func closeToolbar(_ dismiss: DismissAction) -> some View {
+    func closeToolbar(_ dismiss: PaneDismissAction) -> some View {
         toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { dismiss() }

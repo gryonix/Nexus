@@ -9,7 +9,9 @@ struct LiveActivitySettingsView: View {
     var body: some View {
         Form {
             operationsSection
+            #if !STORE_EDITION
             vpnSection
+            #endif
             journalSection
             checkSection
         }
@@ -27,12 +29,11 @@ struct LiveActivitySettingsView: View {
                 }
             }
         } header: {
-            Text("Server operations")
-        } footer: {
-            Text("A run started in the app gets one card that the server moves, also when the app is closed. The server opens a card itself when the run was started on another device or by a schedule.")
+            InfoSectionHeader("Server operations", note: "A run started in the app gets one card that the server moves, also when the app is closed. The server opens a card itself when the run was started on another device or by a schedule.")
         }
     }
 
+    #if !STORE_EDITION
     private var vpnSection: some View {
         Section {
             VPNLiveActivityRows()
@@ -42,10 +43,11 @@ struct LiveActivitySettingsView: View {
             Text(VPNLiveActivityRows.note)
         }
     }
+    #endif
 
     private var journalSection: some View {
         Section {
-            NavigationLink("Island journal") { IslandJournalView() }
+            PaneLink("Island journal") { IslandJournalView() }
         } footer: {
             Text("What happened to each card: who opened it, whether the server moves it, and what it showed when you came back to the app.")
         }

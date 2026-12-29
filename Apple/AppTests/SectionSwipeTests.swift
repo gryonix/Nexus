@@ -105,5 +105,41 @@ final class SectionSwipeTests: XCTestCase {
         XCTAssertFalse(coordinator.accepts(travel: CGPoint(x: -80, y: 70)),
                        "that is a scroll, and the list under it needs it")
     }
+
+    func testAnAcceptedSwipeCancelsTheTapUnderTheFinger() {
+        let coordinator = SectionSwipe.Coordinator(onSwipe: { _ in })
+        let page = UIView()
+        let row = UIView()
+        page.addSubview(row)
+        let tap = UITapGestureRecognizer()
+        let scroll = UIPanGestureRecognizer()
+        row.addGestureRecognizer(tap)
+        page.addGestureRecognizer(scroll)
+        coordinator.touched = row
+        coordinator.cancelTapsUnderFinger(except: UIPanGestureRecognizer())
+        XCTAssertTrue(tap.isEnabled, "the row keeps working for the next touch")
+        XCTAssertTrue(scroll.isEnabled)
+        XCTAssertTrue(SectionSwipe.Coordinator.isTapLike(tap))
+        XCTAssertFalse(SectionSwipe.Coordinator.isTapLike(scroll),
+                       "scrolling continues under a sideways swipe")
+    }
+
+    func testSlidersAndSidewaysStripsKeepTheirDrag() {
+        let slider = UISlider()
+        let knob = UIView()
+        slider.addSubview(knob)
+        XCTAssertTrue(SectionSwipe.Coordinator.movesSideways(knob))
+        let strip = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 40))
+        strip.contentSize = CGSize(width: 900, height: 40)
+        let chip = UIView()
+        strip.addSubview(chip)
+        XCTAssertTrue(SectionSwipe.Coordinator.movesSideways(chip))
+        let list = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        list.contentSize = CGSize(width: 300, height: 3000)
+        let row = UIView()
+        list.addSubview(row)
+        XCTAssertFalse(SectionSwipe.Coordinator.movesSideways(row),
+                       "a list that only scrolls down still swipes between sections")
+    }
 }
 #endif

@@ -15,12 +15,12 @@ struct ReinstallRequest: Identifiable {
 struct ReinstallFlowView: View {
     let request: ReinstallRequest
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     /// Set by "Edit full configuration"
     @State private var editingFullConfig = false
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             if request.editFirst || editingFullConfig {
                 editRoot
             } else {
@@ -80,7 +80,7 @@ private struct ReinstallReviewView: View {
             errorAndConfigSections
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle("Reinstall")
         .task { await viewModel.prefillStoredPassword() }
@@ -101,7 +101,7 @@ private struct ReinstallReviewView: View {
         } message: { prompt in
             Text(verbatim: prompt.message)
         }
-        .sheet(item: $operation, onDismiss: {
+        .paneSheet(item: $operation, onDismiss: {
             guard continueAfterRemoval else { return }
             continueAfterRemoval = false
             generateAndInstall()
@@ -115,14 +115,14 @@ private struct ReinstallReviewView: View {
         .onChange(of: viewModel.bundle == nil) { _, missing in
             if !missing { choosingMethod = true }
         }
-        .sheet(isPresented: $choosingMethod) { methodSheet }
+        .paneSheet(isPresented: $choosingMethod) { methodSheet }
         .alert("Could not continue", isPresented: Binding(get: { failure != nil },
                                                           set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) { failure = nil }
         } message: {
             Text(verbatim: failure ?? "")
         }
-        .navigationDestination(isPresented: $showInstall) {
+        .paneDestination(isPresented: $showInstall) {
             if let bundle = viewModel.bundle {
                 InstallFlowView(deployment: viewModel.savedDeployment ?? request.deployment,
                                 bundle: bundle)
@@ -146,7 +146,7 @@ private struct ReinstallReviewView: View {
         if let message = viewModel.errorMessage {
             Section {
                 Label(message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
         }
         Section {

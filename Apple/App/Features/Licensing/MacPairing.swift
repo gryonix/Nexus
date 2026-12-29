@@ -93,7 +93,7 @@ struct PairApprovalSheet: View {
     @ObservedObject private var approval = PairApproval.shared
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     Text("Activate gryonixNexus on your Mac with this license? It takes one of your five devices.")

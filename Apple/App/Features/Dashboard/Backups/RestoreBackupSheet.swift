@@ -27,12 +27,12 @@ struct RestoreBackupSheet: View {
     private var canStart: Bool { target != nil && !isWorking && (!needsPassphrase || !passphrase.isEmpty) }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     Label("Restoring replaces the service's current data. Its containers go down while it runs.",
                           systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                         .font(.callout)
                 }
                 targetSection
@@ -45,7 +45,7 @@ struct RestoreBackupSheet: View {
                 if let failure {
                     Label(failure, systemImage: HealthLevel.critical.systemImageName)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                 }
             }
             .screenTitle("Restore \(row.serviceName)")

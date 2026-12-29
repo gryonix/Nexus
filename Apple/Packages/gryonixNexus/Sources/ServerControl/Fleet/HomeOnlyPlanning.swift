@@ -11,9 +11,6 @@ extension Deployment {
             .flatMap { [$0] + context.mirroredHostnames(of: $0) }
         return Array(Set(hosts)).sorted()
     }
-
-    /// Whether the service's address records are taken down
-    public func hasDNSRecordRemoved(_ id: ServiceID) -> Bool { homeOnlyDNSRemoved.contains(id) }
 }
 
 /// Which relay ports a closed-service check asks about
@@ -51,7 +48,7 @@ public enum InternalCertificateProfile {
             "PayloadType": "com.apple.security.root",
             "PayloadVersion": 1,
             "PayloadIdentifier": "app.gryonixnexus.rootca.\(suffix).cert",
-            "PayloadUUID": uuid(from: digest, salt: "cert"),
+            "PayloadUUID": ProfileIdentity.uuid(from: digest, salt: "cert"),
             "PayloadDisplayName": "\(serverName) certificate",
             "PayloadContent": certificate,
         ]
@@ -59,17 +56,12 @@ public enum InternalCertificateProfile {
             "PayloadType": "Configuration",
             "PayloadVersion": 1,
             "PayloadIdentifier": "app.gryonixnexus.rootca.\(suffix)",
-            "PayloadUUID": uuid(from: digest, salt: "profile"),
+            "PayloadUUID": ProfileIdentity.uuid(from: digest, salt: "profile"),
             "PayloadDisplayName": "\(serverName) certificate",
             "PayloadContent": [payload],
+            // A Mac trusts a root for websites only system-wide
+            "PayloadScope": "System",
         ]
         return try? PropertyListSerialization.data(fromPropertyList: profile, format: .xml, options: 0)
-    }
-
-    private static func uuid(from digest: String, salt: String) -> String {
-        let hash = SHA256.hash(data: Data((digest + salt).utf8)).map { String(format: "%02X", $0) }.joined()
-        let h = Array(hash)
-        let parts = [h[0..<8], h[8..<12], h[12..<16], h[16..<20], h[20..<32]].map { String($0) }
-        return parts.joined(separator: "-")
     }
 }

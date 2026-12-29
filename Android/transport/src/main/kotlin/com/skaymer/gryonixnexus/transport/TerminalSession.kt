@@ -310,7 +310,7 @@ private fun dialDirect(
     timeoutMs: Int,
     via: SSHClient? = null,
 ): SSHClient {
-    val client = SSHClients.create(timeoutMs)
+    val client = SSHClients.create(timeoutMs, host)
     client.addHostKeyVerifier(
         TOFUHostKeyVerifier(host, pin) { presented -> onPinHostKey(host, presented) },
     )

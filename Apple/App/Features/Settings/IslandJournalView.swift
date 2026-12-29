@@ -6,7 +6,7 @@ struct IslandJournalView: View {
     @ObservedObject private var journal = IslandJournal.shared
 
     var body: some View {
-        List {
+        GroupedList {
             if journal.entries.isEmpty {
                 Text("Nothing recorded yet.")
                     .foregroundStyle(.secondary)

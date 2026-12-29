@@ -8,3 +8,13 @@ public enum ServerCardSize: String, Codable, Sendable, CaseIterable, Identifiabl
 
     public var id: String { rawValue }
 }
+
+/// How much one server's card shows
+public enum ServerCardDensity: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// Every reading on its own row, traffic underneath
+    case large
+    /// Four readings side by side
+    case small
+
+    public var id: String { rawValue }
+}

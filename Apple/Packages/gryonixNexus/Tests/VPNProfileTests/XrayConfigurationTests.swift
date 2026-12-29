@@ -52,6 +52,15 @@ final class XrayConfigurationTests: XCTestCase {
         XCTAssertEqual(realityBlock["shortId"] as? String, "9a3f")
     }
 
+    func testAQuantumSafeLinkReachesTheCoreAsTheUsersEncryption() throws {
+        let key = "mlkem768x25519plus.native.0rtt.CLIENTKEY"
+        let outbound = try outbound(
+            reality.replacingOccurrences(of: "encryption=none", with: "encryption=\(key)"), .vless)
+        let user = try XCTUnwrap((try settings(outbound, "vnext")["users"] as? [[String: Any]])?.first)
+        XCTAssertEqual(user["encryption"] as? String, key)
+        XCTAssertEqual(user["flow"] as? String, "xtls-rprx-vision", "Vision stays on top of the encryption")
+    }
+
     func testARealityLinkWithNoFingerprintStillImitatesABrowser() throws {
         let outbound = try outbound(
             "vless://u@h.example.com:443?security=reality&pbk=k&sid=1", .vless)

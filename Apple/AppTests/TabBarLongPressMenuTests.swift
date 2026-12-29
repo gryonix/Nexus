@@ -5,21 +5,12 @@ import XCTest
 
 @MainActor
 final class TabBarLongPressMenuTests: XCTestCase {
-    private var previousStyle: BarStyle = .custom
-
     override func setUp() async throws {
         try await super.setUp()
-        previousStyle = TabBarSettings.shared.barStyle
-        TabBarSettings.shared.barStyle = .system
         let deadline = Date().addingTimeInterval(20)
         while MenuInstaller.tabBar() == nil, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(100))
         }
-    }
-
-    override func tearDown() async throws {
-        TabBarSettings.shared.barStyle = previousStyle
-        try await super.tearDown()
     }
 
     func testTheInstallerFindsTheTabBarOfTheRunningApp() {

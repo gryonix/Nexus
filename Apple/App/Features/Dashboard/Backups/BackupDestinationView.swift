@@ -2,7 +2,7 @@ import ServerControl
 import SwiftUI
 
 struct BackupDestinationView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var draft = BackupDestinationSettings()
     @State private var secret = ""
@@ -26,7 +26,7 @@ struct BackupDestinationView: View {
             saveSection
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -99,9 +99,7 @@ struct BackupDestinationView: View {
             field("User", prompt: "backups", text: $draft.user)
             field("Folder", prompt: "/srv/backups", text: $draft.path)
         } header: {
-            Text("Where to copy to")
-        } footer: {
-            Text("This server's own name is added to the folder, so several servers can share one destination without landing on each other.")
+            InfoSectionHeader("Where to copy to", note: "This server's own name is added to the folder, so several servers can share one destination without landing on each other.")
         }
 
         if !viewModel.backupDestination.publicKey.isEmpty {
@@ -144,6 +142,7 @@ struct BackupDestinationView: View {
                     Text(verbatim: draft.keep == 0 ? UIL10n.string("Everything") : "\(draft.keep)")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
         } footer: {
@@ -174,7 +173,7 @@ struct BackupDestinationView: View {
                          ? UIL10n.string("The last copy failed.")
                          : viewModel.backupDestination.lastError)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                 }
             } else if draft.kind != .none {
                 Text("Nothing has been copied yet.")
@@ -213,7 +212,7 @@ struct BackupDestinationView: View {
             .disabled(viewModel.backupDestinationBusy || !isComplete)
         } footer: {
             if let error = viewModel.backupDestinationError {
-                Text(verbatim: error).foregroundStyle(.red)
+                Text(verbatim: error).foregroundStyle(StatusColor.critical)
             }
         }
     }

@@ -17,15 +17,13 @@ struct SpeedTestView: View {
                     await model.testInternet()
                 }
             } header: {
-                Text("Internet")
-            } footer: {
-                Text("Downloads 50 MB and uploads 25 MB through Cloudflare's speed server.")
+                InfoSectionHeader("Internet", note: "Downloads 50 MB and uploads 25 MB through Cloudflare's speed server.")
             }
             ForEach(model.locations, id: \.self) { location in
                 diskSection(location)
             }
             if let error = model.errorMessage {
-                Section { Text(verbatim: error).foregroundStyle(.red) }
+                Section { Text(verbatim: error).foregroundStyle(StatusColor.critical) }
             }
             if !model.records.isEmpty {
                 Section("Past tests") {
@@ -83,7 +81,7 @@ private struct SpeedResultRows: View {
             if disk.cached {
                 Label("Direct disk access is refused here, so the numbers include the memory cache.",
                       systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         } else {
             Text("Not tested yet.").foregroundStyle(.secondary)

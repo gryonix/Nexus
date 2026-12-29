@@ -206,7 +206,7 @@ object XrayConfiguration {
     /** The VLESS user */
     private fun user(vless: ProxyLinkConfig.Credential.Vless): JsonObject = buildJsonObject {
         put("id", vless.uuid)
-        put("encryption", "none")
+        put("encryption", vless.encryption)
         if (vless.flow.isNotEmpty()) put("flow", vless.flow)
     }
 

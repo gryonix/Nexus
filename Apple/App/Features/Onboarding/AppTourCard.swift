@@ -3,7 +3,6 @@ import SwiftUI
 /// One step's explanation and its buttons
 struct AppTourCard: View {
     let step: AppTourStep
-    @ObservedObject var bars: TabBarSettings
     let onBack: () -> Void
     let onNext: () -> Void
     let onSkip: () -> Void
@@ -36,7 +35,8 @@ struct AppTourCard: View {
         .padding(20)
         .background {
             if framed {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.regularMaterial)
+                Color.clear
+                    .glassPanel(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .shadow(color: .black.opacity(0.2), radius: 20, y: 8)
             }
         }
@@ -52,31 +52,8 @@ struct AppTourCard: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            extra
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private var extra: some View {
-        switch step {
-        case .tabBarStyle:
-            styleRow("Bottom tab bar", selection: $bars.barStyle, identifier: "tour.barStyle")
-        case .stripStyle:
-            styleRow("Server section strip", selection: $bars.sectionStripStyle, identifier: "tour.stripStyle")
-        default: EmptyView()
-        }
-    }
-
-    private func styleRow(_ title: LocalizedStringKey, selection: Binding<BarStyle>,
-                          identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Color.secondary)
-            Picker(title, selection: selection) {
-                ForEach(BarStyle.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier(identifier)
-        }
     }
 
     @ViewBuilder private var footer: some View {

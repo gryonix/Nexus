@@ -26,6 +26,7 @@ class InstallRegistry(
         val tunnel: TunnelSetup? = null,
         /** The saved Tailscale join key */
         val tailscaleKey: () -> String? = { null },
+        val removeContainer: suspend (Deployment, String) -> Unit = { _, _ -> },
     )
 
     private class Entry(val deploymentID: String, val fingerprint: Int, val model: InstallViewModel)
@@ -64,6 +65,7 @@ class InstallRegistry(
             homeAddress = homeAddress,
             tunnel = agent?.tunnel,
             tailscaleKey = agent?.tailscaleKey ?: { null },
+            removeContainer = agent?.removeContainer ?: { _, _ -> },
         )
         current = Entry(deployment.id, fingerprint, model)
         return model

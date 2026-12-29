@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The service's web address, changeable, with its DNS record
 struct SiteAddressRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
     let onUpdate: (Deployment) -> Void
     @State private var typed = ""
@@ -20,7 +20,7 @@ struct SiteAddressRow: View {
                 if !asked.isEmpty && !SiteAddress.isValid(asked) {
                     Text("Use letters, digits, hyphens and dots, like music.example.com.")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                 }
                 Text("A name ending in .local works only at home. A new name installs the service again under it and moves its DNS record.")
                     .font(.caption)

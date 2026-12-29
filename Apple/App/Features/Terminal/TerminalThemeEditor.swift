@@ -6,7 +6,7 @@ struct TerminalThemeEditor: View {
     @State var theme: TerminalTheme
     let onSave: (TerminalTheme) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
         Form {
@@ -21,7 +21,7 @@ struct TerminalThemeEditor: View {
             Section("Bright colours") { ForEach(8..<16, id: \.self, content: ansiPicker) }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle("Edit theme")
         .toolbar {

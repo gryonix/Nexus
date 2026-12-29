@@ -4,7 +4,7 @@ import SwiftUI
 struct WelcomeSheet: View {
     /// Opens the configurator
     let onConfigure: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
         #if os(macOS)
@@ -13,7 +13,7 @@ struct WelcomeSheet: View {
             onConfigure()
         }, onDismiss: { dismiss() })
         #else
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 WelcomeContent(onConfigure: {
                     dismiss()

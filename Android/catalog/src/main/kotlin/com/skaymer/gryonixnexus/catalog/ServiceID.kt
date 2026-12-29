@@ -13,6 +13,7 @@ value class ServiceID(val rawValue: String) : Comparable<ServiceID> {
         val MAILCOW = ServiceID("mailcow")
         val MAILU = ServiceID("mailu")
         val DOCKER_MAILSERVER = ServiceID("docker-mailserver")
+        val STALWART = ServiceID("stalwart")
         val VAULTWARDEN = ServiceID("vaultwarden")
         val PSONO = ServiceID("psono")
         val PASSBOLT = ServiceID("passbolt")

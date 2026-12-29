@@ -1,6 +1,7 @@
 package com.skaymer.gryonixnexus.app.ui
 
 import android.content.Context
+import com.skaymer.gryonixnexus.app.shell.SettingsStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,36 @@ const val PROBLEM_SUMMARY_KEY = "servers.problemSummary"
 
 /** Settings key for the tiles switched off */
 const val PROBLEM_SUMMARY_HIDDEN_KEY = "servers.problemSummary.hidden"
+
+/** Settings key for when the tiles are shown */
+const val PROBLEM_SUMMARY_MODE_KEY = "servers.problemSummary.mode"
+
+/** When the problem tiles above the servers are shown */
+enum class ProblemSummaryMode(val raw: String) {
+    ALWAYS("always"), PROBLEMS("problems"), NEVER("never");
+
+    /** Tiles drawn for this mode */
+    fun tiles(enabled: List<ServerProblem>, counts: Map<ServerProblem, Int>, selection: ServerProblem?): List<ServerProblem> =
+        when (this) {
+            ALWAYS -> enabled
+            NEVER -> emptyList()
+            PROBLEMS -> enabled.filter { (counts[it] ?: 0) > 0 || it == selection }
+        }
+
+    companion object {
+        /** Stored choice, else the old on/off switch, else problems */
+        fun resolve(raw: String?, legacyShown: Boolean?): ProblemSummaryMode =
+            entries.firstOrNull { it.raw == raw } ?: when (legacyShown) {
+                true -> ALWAYS
+                false -> NEVER
+                null -> PROBLEMS
+            }
+    }
+}
+
+/** The mode saved in settings */
+fun storedProblemSummaryMode(store: SettingsStore): ProblemSummaryMode =
+    ProblemSummaryMode.resolve(store.string(PROBLEM_SUMMARY_MODE_KEY), store.boolean(PROBLEM_SUMMARY_KEY))
 
 /** Tiles switched on, in enum order */
 fun visibleProblemTiles(hiddenRaw: String?): List<ServerProblem> {

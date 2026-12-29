@@ -36,6 +36,23 @@ extension DashboardViewModel {
         return await installService(service)
     }
 
+    /// Re-applies Spotify Connect on another sound card
+    func setSpotifyOutput(_ output: String, mixer: String, reinstalling service: any ManagedService) async -> Deployment? {
+        var changed = deployment
+        changed.serviceSettings.spotifyOutput = output
+        changed.serviceSettings.spotifyMixer = mixer
+        replaceDeployment(changed)
+        return await installService(service)
+    }
+
+    /// Re-applies a packaged player with other speaker power switches
+    func setPowerOptions(_ options: String, reinstalling service: any ManagedService) async -> Deployment? {
+        var changed = deployment
+        changed.serviceSettings.powerOptions = options
+        replaceDeployment(changed)
+        return await installService(service)
+    }
+
     /// Re-applies the AirPlay screen under another name
     func setAirPlayScreen(name: String) async -> Deployment? {
         var changed = deployment

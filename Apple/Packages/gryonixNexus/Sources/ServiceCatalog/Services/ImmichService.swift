@@ -11,6 +11,9 @@ public struct ImmichService: ManagedService {
 
     public let id = ServiceID.immich
     public let displayName = "Immich"
+    public let adminPath: String? = "/admin"
+    public let companionApps = [CompanionApp(name: "Immich", appStoreID: "1613945652",
+        iosURLScheme: nil, androidPackage: "app.alextran.immich")]
     public let systemImage = "photo.on.rectangle.angled"
     public let category = ServiceCategory.photos
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -42,7 +45,7 @@ public struct ImmichService: ManagedService {
                   DB_PASSWORD: ${DB_PASSWORD}
                   DB_DATABASE_NAME: immich
                   REDIS_HOSTNAME: redis
-                  IMMICH_SERVER_URL: https://\(hostname(context))
+                  IMMICH_SERVER_URL: https://\(hostname(context))\(AppSettingEnvLines.immich(context.settings))
                 volumes:
                   - \(path)/library:/usr/src/app/upload
                   - /etc/localtime:/etc/localtime:ro

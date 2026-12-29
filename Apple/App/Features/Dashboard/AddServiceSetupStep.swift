@@ -46,7 +46,8 @@ struct AddServiceSetupStep: View {
                 Section {
                     ServiceAdvancedFields(viewModel: config, id: id)
                 } header: {
-                    Label(config.serviceDisplayName(id), systemImage: config.serviceSystemImage(id))
+                    ServiceFieldsHeader(name: config.serviceDisplayName(id),
+                                        systemImage: config.serviceSystemImage(id), id: id)
                 }
             }
             if withFields.isEmpty && questions.isEmpty {
@@ -58,7 +59,7 @@ struct AddServiceSetupStep: View {
             installSection
             scriptsSection
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Settings")
         .licenseAsk($asking)
         .task { prepare() }
@@ -106,16 +107,14 @@ struct AddServiceSetupStep: View {
         if !scripts.isEmpty {
             Section {
                 ForEach(scripts) { artifact in
-                    NavigationLink {
+                    PaneLink {
                         ArtifactDetailView(artifact: artifact)
                     } label: {
                         SimpleArtifactRow(artifact: artifact)
                     }
                 }
             } header: {
-                Text("Or run the scripts yourself")
-            } footer: {
-                Text("Or run the script yourself on the server — open it to copy or share the file.")
+                InfoSectionHeader("Or run the scripts yourself", note: "Or run the script yourself on the server — open it to copy or share the file.")
             }
         }
     }

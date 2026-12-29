@@ -6,6 +6,8 @@ import ServiceCatalog
 
 struct InstallReportView: View {
     let deployment: Deployment
+    /// Home names the agent reports, by public host
+    var homeNames: [String: String] = [:]
 
     @AppStorage(SecuritySettings.gateRevealKey) private var gateReveal = true
     @State private var reports: [StoredInstallReport] = []
@@ -87,20 +89,20 @@ struct InstallReportView: View {
                 Label("This device has been signed out of the server, so its saved passwords were cleared. Open Paired Devices to sign in again.",
                       systemImage: "lock.trianglebadge.exclamationmark")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         case .unidentified:
             Section {
                 Label("The server will not answer this device, because it cannot say which device it is. Nothing was cleared: for now these values are local to this device.",
                       systemImage: "questionmark.circle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         case .failed(let message):
             Section {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         }
     }
@@ -120,6 +122,10 @@ struct InstallReportView: View {
         let a = account.wrappedValue
         if let website = a.website {
             displayRow(label: UIL10n.string("Website"), value: website, id: a.id + "site")
+            if let home = homeName(of: website) {
+                displayRow(label: UIL10n.string("Address at home"),
+                           value: "https://\(home)", id: a.id + "home")
+            }
         }
         editableRow(label: a.isVaultwarden ? UIL10n.string("Email") : UIL10n.string("Login"),
                     text: account.login, id: a.id + "login", secure: false)
@@ -129,6 +135,12 @@ struct InstallReportView: View {
             editableRow(label: UIL10n.string("Admin token"),
                         text: account.token, id: a.id + "token", secure: true)
         }
+    }
+
+    /// The home name the agent reports for this site
+    private func homeName(of website: String) -> String? {
+        guard let host = URL(string: website)?.host?.lowercased() else { return nil }
+        return homeNames[host]
     }
 
     /// Read-only row (the site URL) with a copy button
@@ -226,6 +238,7 @@ struct InstallReportView: View {
                     ))
                 }
             }
+            accounts += Self.savedOnlyAccounts(overrides, excluding: Set(accounts.map(\.id)))
             return (reports, accounts)
         }.value
         reports = built.reports
@@ -272,6 +285,22 @@ struct InstallReportView: View {
         }
         accounts = Self.merged(local: accounts, remote: fetched.entries, deployment: deployment)
         syncState = .synced
+    }
+
+    /// Saved logins that no install report lists
+    nonisolated static func savedOnlyAccounts(_ overrides: [String: AccessCredential],
+                                  excluding known: Set<String>) -> [EditableAccount] {
+        overrides.keys.sorted().compactMap { key in
+            guard !known.contains(key), let split = key.firstIndex(of: "|"),
+                  let credential = overrides[key] else { return nil }
+            return EditableAccount(
+                host: String(key[..<split]), title: String(key[key.index(after: split)...]), website: nil,
+                reportLogin: "", reportPassword: "", reportToken: "",
+                login: credential.login ?? "", password: credential.password ?? "",
+                token: credential.token ?? "", hasToken: false, isVaultwarden: false,
+                updatedAt: credential.updatedAt.map { Int64($0.timeIntervalSince1970 * 1000) } ?? 0,
+                updatedBy: credential.updatedBy ?? "")
+        }
     }
 
     static func merged(local: [EditableAccount],

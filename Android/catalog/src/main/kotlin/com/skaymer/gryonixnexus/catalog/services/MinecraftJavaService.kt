@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnv
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
@@ -61,6 +62,7 @@ class MinecraftJavaService : ManagedService {
                 add("""      MODRINTH_PROJECTS: "$mods"""")
                 add("""      MODRINTH_DOWNLOAD_DEPENDENCIES: "required"""")
             }
+            addAll(AppSettingEnv.lines(context, AppSettingEnv.JAVA))
         }
         return ComposeFile(
             directory = path,

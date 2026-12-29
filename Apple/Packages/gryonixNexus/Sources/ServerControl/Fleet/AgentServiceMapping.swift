@@ -9,6 +9,7 @@ public enum AgentServiceMapping {
             case "mailcow": result.insert(.mailcow)
             case "mailu": result.insert(.mailu)
             case "docker-mailserver": result.insert(.dockerMailserver)
+            case "stalwart": result.insert(.stalwart)
             case "vaultwarden": result.insert(.vaultwarden)
             case "nextcloud": result.insert(.nextcloud)
             case "seafile": result.insert(.seafile)
@@ -86,11 +87,21 @@ public enum AgentServiceMapping {
         serviceIDs(forAgentIDs: services.filter { !$0.outside && $0.id != "vpn" }.map(\.id))
     }
 
+    /// Local services missing from the agent's record
+    public static func goneFromServer(_ local: Set<ServiceID>, reported: [String]) -> Set<ServiceID> {
+        guard !reported.isEmpty else { return [] }
+        let listed = Set(reported)
+        return local.filter { service in
+            guard let id = agentID(for: service), id != "vpn" else { return false }
+            return !listed.contains(id)
+        }
+    }
+
     public static func agentID(for serviceID: ServiceID) -> String? {
         if serviceID == .vpnPanel || ServiceID.vpnProtocols.contains(serviceID) { return "vpn" }
 
         switch serviceID {
-        case .mailcow, .mailu, .dockerMailserver, .vaultwarden, .nextcloud, .seafile, .psono, .passbolt,
+        case .mailcow, .mailu, .dockerMailserver, .stalwart, .vaultwarden, .nextcloud, .seafile, .psono, .passbolt,
              .immich, .forgejo, .gitlab, .jellyfin, .photoprism, .adguardHome, .pihole, .headscale,
              .cloudflared, .tailscaleNode, .homepage, .authelia,
              .minecraftJava, .minecraftBedrock, .craftyController,

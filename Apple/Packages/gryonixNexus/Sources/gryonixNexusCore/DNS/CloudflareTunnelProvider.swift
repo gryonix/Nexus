@@ -94,11 +94,6 @@ public struct CloudflareTunnelProvider: Sendable {
                            body: ["config": ["ingress": ingress]])
     }
 
-    /// Remove a tunnel
-    public func deleteTunnel(id: String) async throws {
-        _ = try await send(.delete, path: "accounts/\(accountID)/cfd_tunnel/\(id)")
-    }
-
     // MARK: - The names
 
     @discardableResult

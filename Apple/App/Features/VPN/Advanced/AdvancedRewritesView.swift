@@ -27,7 +27,7 @@ struct AdvancedRewritesView: View {
             }
             newSection
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Host rewrites")
     }
 

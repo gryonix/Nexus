@@ -2,8 +2,8 @@ import AgentClient
 import SwiftUI
 
 struct DynamicDNSSheet: View {
-    @ObservedObject var viewModel: DashboardViewModel
-    @Environment(\.dismiss) private var dismissSheet
+    var viewModel: DashboardViewModel
+    @PaneDismiss private var dismissSheet
     @Environment(\.sidePaneClose) private var paneClose
 
     @State private var zone = ""

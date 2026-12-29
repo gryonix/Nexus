@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Changes the installed screen's name
 struct AirPlayScreenRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onUpdate: (Deployment) -> Void
     @State private var name: String
 

@@ -690,8 +690,12 @@ private fun TunnelRow(
                 trailing = { TunnelRowAction(current, onConnect = connectHere, onDisconnect = tunnel::disconnect) },
             ) {
                 RowLabel(
-                    if (current is VpnTunnel.State.Up) stringResource(R.string.vpn_connected_as, current.device)
-                    else stringResource(R.string.vpn_working),
+                    when {
+                        current is VpnTunnel.State.Up && current.answering ->
+                            stringResource(R.string.vpn_connected_as, current.device)
+                        current is VpnTunnel.State.Up -> stringResource(R.string.vpn_no_answer, current.device)
+                        else -> stringResource(R.string.vpn_working)
+                    },
                 )
             }
             else -> ActionRow(

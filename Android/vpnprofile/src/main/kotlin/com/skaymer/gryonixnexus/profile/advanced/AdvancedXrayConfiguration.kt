@@ -126,7 +126,7 @@ object AdvancedXrayConfiguration {
                     ServerKind.VLESS -> putJsonArray("vnext") {
                         add(vnext(address, server.port, buildJsonObject {
                             put("id", fields["uuid"].orEmpty())
-                            put("encryption", "none")
+                            put("encryption", fields["encryption"] ?: "none")
                             fields["flow"]?.let { put("flow", it) }
                         }))
                     }

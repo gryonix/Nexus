@@ -8,7 +8,7 @@ struct DiskManageView: View {
 
     @ObservedObject var model: StorageViewModel
     let disk: ServerDisk
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var task = Work.blink
     @State private var filesystem = DiskFormatPlan.Filesystem.ext4
     @State private var confirmation = ""

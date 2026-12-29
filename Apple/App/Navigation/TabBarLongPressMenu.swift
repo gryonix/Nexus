@@ -120,6 +120,7 @@ final class MenuInstaller {
 @MainActor
 final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
     private var anchor: AnchorButton?
+    private weak var bar: UITabBar?
 
     private func makeAnchor() -> AnchorButton {
         let button = AnchorButton(type: .custom)
@@ -130,15 +131,23 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
     }
 
     /// Puts the gesture on the bar
-    func attach(to bar: UITabBar) {
+    func attach(to bar: UITabBar) { attach(to: bar, of: bar) }
+
+    /// `view` is what is touched
+    func attach(to view: UIView, of bar: UITabBar) {
+        self.bar = bar
         let press = UILongPressGestureRecognizer(target: self, action: #selector(handlePress))
         press.minimumPressDuration = 0.35
         press.delegate = self
-        bar.addGestureRecognizer(press)
+        view.addGestureRecognizer(press)
     }
 
     @objc private func handlePress(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, let bar = gesture.view as? UITabBar else { return }
+        guard gesture.state == .began, let bar else { return }
+        if #available(iOS 26.0, *), let sections = SectionBar.shown(in: bar) {
+            sections.held(at: gesture.location(in: sections))
+            return
+        }
         present(in: bar, at: gesture.location(in: bar))
     }
 
@@ -150,11 +159,22 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
     /// Opens the menu for the tab under `point`
     func present(in bar: UITabBar, at point: CGPoint) {
         let slots = Self.tabSlots(in: bar)
-        let tab = Self.tab(at: point, slots: slots)
+        open(for: Self.tab(at: point, slots: slots),
+             at: Self.anchorFrame(in: bar.bounds, slots: slots.map(\.frame), pressedAt: point), in: bar)
+    }
+
+    /// Opens a section's menu over its button
+    func open(for tab: AppTab, over box: CGRect, in bar: UITabBar) {
+        // Beside the button where the bar stands at the side
+        guard bar.bounds.height < bar.bounds.width else { return open(for: tab, at: box, in: bar) }
+        open(for: tab, at: Self.anchorFrame(in: bar.bounds, slots: [box],
+                                            pressedAt: CGPoint(x: box.midX, y: box.midY)), in: bar)
+    }
+
+    private func open(for tab: AppTab?, at frame: CGRect, in bar: UITabBar) {
         anchor?.removeFromSuperview()
         let button = makeAnchor()
-        button.frame = Self.anchorFrame(in: bar.bounds, slots: slots.map(\.frame),
-                                        pressedAt: point)
+        button.frame = frame
         bar.addSubview(button)
         anchor = button
         button.menu = Self.menu(for: tab)
@@ -183,8 +203,6 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
                       children: actions(for: tab) + [barVisibility()])
     }
 
-    static func customBarMenu(for tab: AppTab) -> UIMenu { menu(for: tab) }
-
     /// What each section offers
     private static func actions(for tab: AppTab) -> [UIMenuElement] {
         let fleet = fleet()
@@ -202,7 +220,7 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
             ])]
         case .metrics:
             return [servers(fleet) { AppNavigator.shared.showServer($0.id, in: .metrics) }]
-        case .ai:
+        case .ai, .events:
             return []
         case .configurator:
             return [UIMenu(title: "", options: .displayInline,
@@ -220,10 +238,12 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
                     AppNavigator.shared.showSettingsPage(.sections)
                 },
             ])]
+        #if !STORE_EDITION
         case .vpn:
             return [servers(VPNSectionView.manageable(in: fleet)) {
                 AppNavigator.shared.showServer($0.id, in: .vpn)
             }]
+        #endif
         case .containers:
             return [servers(fleet) { AppNavigator.shared.showServer($0.id, in: .containers) }]
         case .terminal:
@@ -293,19 +313,9 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
     }
 
     static func barSections() -> [AppTab] {
-        let tabs = TabBarSettings.shared
-        let defaults = UserDefaults.standard
-        let visible = ShellSections.visible(
-            order: tabs.visibleTabs,
-            metricsRaw: defaults.string(forKey: MetricsDisplaySettings.placementKey)
-                ?? MetricsPlacement.both.rawValue,
-            vpnRaw: defaults.string(forKey: VPNDisplaySettings.placementKey)
-                ?? VPNPlacement.both.rawValue,
-            containersRaw: defaults.string(forKey: ContainersDisplaySettings.placementKey)
-                ?? ContainersPlacement.server.rawValue,
-            terminalRaw: defaults.string(forKey: TerminalDisplaySettings.placementKey)
-                ?? TerminalPlacement.server.rawValue)
-        return ShellSections.onBar(visible)
+        let visible = ShellSections.visibleNow()
+        return ShellSections.onBar(
+            visible, aside: ShellSections.aside(in: visible, chosen: TabBarSettings.shared.aside))
     }
 
     struct Slot {
@@ -314,6 +324,7 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
     }
 
     static func tabSlots(in bar: UITabBar) -> [Slot] {
+        if #available(iOS 26.0, *), let strip = SectionBar.shown(in: bar) { return strip.slots }
         var groups: [ObjectIdentifier: [UIView]] = [:]
         var order: [ObjectIdentifier] = []
         var queue: [UIView] = bar.subviews
@@ -330,15 +341,15 @@ final class TabBarMenuPresenter: NSObject, UIGestureRecognizerDelegate {
             queue.append(contentsOf: view.subviews)
         }
         let best = order.max(by: { (groups[$0]?.count ?? 0) < (groups[$1]?.count ?? 0) })
-        let buttons = best.flatMap { groups[$0] } ?? []
+        var buttons = best.flatMap { groups[$0] } ?? []
+        let end = buttons.map { $0.convert($0.bounds, to: bar).maxX }.max() ?? 0
+        if let apart = order.lazy.filter({ $0 != best }).compactMap({ groups[$0] })
+            .first(where: { $0.count == 1 && $0[0].convert($0[0].bounds, to: bar).minX >= end - 1 }) {
+            buttons += apart
+        }
         return buttons
             .map { Slot(frame: $0.convert($0.bounds, to: bar), title: Self.title(of: $0)) }
             .sorted { $0.frame.midX < $1.frame.midX }
-    }
-
-    /// Kept for the callers that only need geometry
-    static func tabButtonFrames(in bar: UITabBar) -> [CGRect] {
-        tabSlots(in: bar).map(\.frame)
     }
 
     /// The text drawn inside a bar button

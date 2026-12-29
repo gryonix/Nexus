@@ -45,6 +45,11 @@ class FleetSnapshotStore(private val file: File) {
 
     fun writeTunnel(tunnel: TunnelSnapshot): Boolean = edit { it.copy(tunnel = tunnel) }
 
+    /** Keeps only the given servers */
+    fun keepServers(ids: Set<String>): Boolean = edit { snapshot ->
+        snapshot.copy(servers = snapshot.servers.filter { it.id in ids })
+    }
+
     fun forgetServer(id: String): Boolean = edit { snapshot ->
         snapshot.copy(servers = snapshot.servers.filter { it.id != id })
     }

@@ -10,10 +10,13 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
     case servers
     case metrics
     case containers
+    #if !STORE_EDITION
     case vpn
+    #endif
     case terminal
     case ai
     case configurator
+    case events
     case settings
 
     var id: String { rawValue }
@@ -24,10 +27,13 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .servers: return "Servers"
         case .containers: return "Containers"
         case .metrics: return "Metrics"
+        #if !STORE_EDITION
         case .vpn: return "VPN"
+        #endif
         case .terminal: return "Terminal"
         case .ai: return "AI"
         case .configurator: return "Configurator"
+        case .events: return "Events"
         case .settings: return "Settings"
         }
     }
@@ -42,10 +48,13 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .servers: return "server.rack"
         case .containers: return "shippingbox"
         case .metrics: return "chart.xyaxis.line"
+        #if !STORE_EDITION
         case .vpn: return "lock.shield"
+        #endif
         case .terminal: return "apple.terminal"
         case .ai: return "sparkles"
         case .configurator: return "doc.badge.gearshape"
+        case .events: return "bell"
         case .settings: return "gearshape"
         }
     }
@@ -53,16 +62,20 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
     /// The section's picture, as ONE property
     var icon: Image {
         switch self {
+        #if !STORE_EDITION
         case .vpn: return Image("TabIconLogo")
-        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .settings:
+        #endif
+        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .events, .settings:
             return Image(systemName: systemImage)
         }
     }
 
     func icon(tunnelActive: Bool) -> Image {
         switch self {
+        #if !STORE_EDITION
         case .vpn: return Image(tunnelActive ? "TabIconLogo" : "TabIconGlobe")
-        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .settings:
+        #endif
+        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .events, .settings:
             return icon
         }
     }
@@ -74,39 +87,56 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
             .environment(\.symbolVariants, .none)
     }
 
+    /// How UI tests find the section's button
+    var barIdentifier: String { "shell.section.\(rawValue)" }
+
     #if os(iOS) || os(tvOS)
     var uiIcon: UIImage? {
         switch self {
+        #if !STORE_EDITION
         case .vpn: return UIImage(named: "TabIconLogo")?.withRenderingMode(.alwaysTemplate)
-        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .settings:
+        #endif
+        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .events, .settings:
             return UIImage(systemName: systemImage)
         }
     }
 
     func barIconName(tunnelActive: Bool) -> String {
         switch self {
+        #if !STORE_EDITION
         case .vpn: return tunnelActive ? "TabIconLogo" : "TabIconGlobe"
-        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .settings:
+        #endif
+        case .servers, .containers, .metrics, .terminal, .ai, .configurator, .events, .settings:
             return systemImage
         }
     }
     #endif
 
     var canBeHidden: Bool { self != .settings }
+
+    /// Sections that start off the bar until switched on
+    static let hiddenUntilChosen: [AppTab] = [.events]
 }
 
 enum SectionLabels: String, CaseIterable, Identifiable, Hashable {
-    case text
     case icons
+    case text
+    case beside
+    case below
 
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
         switch self {
-        case .text: return "Text"
         case .icons: return "Icons"
+        case .text: return "Text"
+        case .beside: return "Icons with text at the side"
+        case .below: return "Icons with text below"
         }
     }
+
+    var showsIcon: Bool { self != .text }
+    var showsTitle: Bool { self != .icons }
 }
 
 enum BarStyle: String, CaseIterable, Identifiable, Hashable {
@@ -131,12 +161,14 @@ final class TabBarSettings: ObservableObject {
         static let order = "tabs.order"
         static let orderRevision = "tabs.orderRevision"
         static let hidden = "tabs.hidden"
+        static let offered = "tabs.offered"
         static let start = "tabs.start"
+        static let aside = "tabs.aside"
         static let sitesCollapsible = "dashboard.sitesCollapsible"
         static let sitesExpanded = "dashboard.sitesExpanded"
         static let groupServicesByCategory = "dashboard.groupServicesByCategory"
+        /// Style that strips without their own choice follow
         static let barStyle = "tabs.barStyle"
-        static let sectionStripStyle = "dashboard.stripStyle"
         static let sectionLabels = "dashboard.sectionLabels"
         static let groupStripStyle = "fleet.groupsStyle"
         static let periodStripStyle = "metrics.periodStyle"
@@ -146,11 +178,7 @@ final class TabBarSettings: ObservableObject {
     @Published var hidden: Set<AppTab> { didSet { persistHidden() } }
     @Published var startTab: AppTab { didSet { defaults.set(startTab.rawValue, forKey: Keys.start) } }
 
-    @Published var barStyle: BarStyle { didSet { defaults.set(barStyle.rawValue, forKey: Keys.barStyle) } }
-
-    @Published var sectionStripStyle: BarStyle {
-        didSet { defaults.set(sectionStripStyle.rawValue, forKey: Keys.sectionStripStyle) }
-    }
+    @Published var aside: AppTab? { didSet { defaults.set(aside?.rawValue, forKey: Keys.aside) } }
 
     @Published var sectionLabels: SectionLabels {
         didSet { defaults.set(sectionLabels.rawValue, forKey: Keys.sectionLabels) }
@@ -206,33 +234,42 @@ final class TabBarSettings: ObservableObject {
         let stored = (defaults.array(forKey: Keys.order) as? [String] ?? [])
             .compactMap(AppTab.init(rawValue:))
         order = Self.reconcile(stored: stored, defaults: defaults)
-        hidden = Set((defaults.array(forKey: Keys.hidden) as? [String] ?? [])
-            .compactMap(AppTab.init(rawValue:))
-            .filter(\.canBeHidden))
+        hidden = Self.hiddenWithNewSections(defaults)
         startTab = (defaults.string(forKey: Keys.start).flatMap(AppTab.init(rawValue:))) ?? .servers
+        aside = defaults.string(forKey: Keys.aside).flatMap(AppTab.init(rawValue:))
         sitesCollapsible = defaults.object(forKey: Keys.sitesCollapsible) as? Bool ?? true
         sitesExpanded = defaults.object(forKey: Keys.sitesExpanded) as? Bool ?? true
         groupServicesByCategoryOverride = defaults.object(forKey: Keys.groupServicesByCategory) as? Bool
         Self.startFreshInstallOnSystemBars(defaults)
         let storedBarStyle = defaults.string(forKey: Keys.barStyle).flatMap(BarStyle.init(rawValue:)) ?? .custom
         let forced = Self.forcedStyle
-        barStyle = forced ?? storedBarStyle
-        sectionStripStyle = forced ?? defaults.string(forKey: Keys.sectionStripStyle)
-            .flatMap(BarStyle.init(rawValue:)) ?? storedBarStyle
         sectionLabels = defaults.string(forKey: Keys.sectionLabels)
-            .flatMap(SectionLabels.init(rawValue:)) ?? .text
+            .flatMap(SectionLabels.init(rawValue:)) ?? .below
         groupStripStyle = forced ?? defaults.string(forKey: Keys.groupStripStyle)
             .flatMap(BarStyle.init(rawValue:)) ?? storedBarStyle
         periodStripStyle = forced ?? defaults.string(forKey: Keys.periodStripStyle)
             .flatMap(BarStyle.init(rawValue:)) ?? storedBarStyle
     }
 
+    /// Stored hidden sections, plus new ones never offered before
+    static func hiddenWithNewSections(_ defaults: UserDefaults) -> Set<AppTab> {
+        var hidden = Set((defaults.array(forKey: Keys.hidden) as? [String] ?? [])
+            .compactMap(AppTab.init(rawValue:))
+            .filter(\.canBeHidden))
+        let offered = Set(defaults.array(forKey: Keys.offered) as? [String] ?? [])
+        for tab in AppTab.hiddenUntilChosen where !offered.contains(tab.rawValue) {
+            hidden.insert(tab)
+        }
+        defaults.setIfChanged(AppTab.allCases.map(\.rawValue), forKey: Keys.offered)
+        defaults.setIfChanged(hidden.map(\.rawValue).sorted(), forKey: Keys.hidden)
+        return hidden
+    }
+
     /// A fresh install starts on Apple's own bars
     private static func startFreshInstallOnSystemBars(_ defaults: UserDefaults) {
         guard forcedStyle == nil, defaults.string(forKey: Keys.barStyle) == nil,
               !WelcomeState.hasBeenShown(in: defaults) else { return }
-        for key in [Keys.barStyle, Keys.sectionStripStyle, Keys.groupStripStyle,
-                    Keys.periodStripStyle] {
+        for key in [Keys.barStyle, Keys.groupStripStyle, Keys.periodStripStyle] {
             defaults.set(BarStyle.system.rawValue, forKey: key)
         }
     }
@@ -240,8 +277,7 @@ final class TabBarSettings: ObservableObject {
     #if DEBUG
     /// Forgets every bar style, as on a new install
     nonisolated static func forgetBarStyles(_ defaults: UserDefaults = .standard) {
-        for key in [Keys.barStyle, Keys.sectionStripStyle, Keys.groupStripStyle,
-                    Keys.periodStripStyle] {
+        for key in [Keys.barStyle, Keys.groupStripStyle, Keys.periodStripStyle] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -278,11 +314,21 @@ final class TabBarSettings: ObservableObject {
     /// Every order this app has ever shipped as its default
     private static let shippedDefaults: [[AppTab]] = [
         [.servers, .metrics, .configurator, .settings],
-        [.servers, .metrics, .configurator, .vpn, .settings],
-        [.servers, .metrics, .configurator, .settings, .vpn],
-        [.servers, .metrics, .vpn, .configurator, .settings],
         AppTab.allCases
-    ]
+    ] + withVPN
+
+    private static var withVPN: [[AppTab]] {
+        #if STORE_EDITION
+        []
+        #else
+        [
+            [.servers, .metrics, .configurator, .vpn, .settings],
+            [.servers, .metrics, .configurator, .settings, .vpn],
+            [.servers, .metrics, .vpn, .configurator, .settings],
+            [.servers, .metrics, .containers, .vpn, .terminal, .ai, .configurator, .settings]
+        ]
+        #endif
+    }
 
     /// The sections to actually show, in the user's order
     var visibleTabs: [AppTab] {

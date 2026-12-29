@@ -45,7 +45,7 @@ fun SpeedTestScreen(server: Deployment, host: SSHHostID) {
         verticalArrangement = GroupedSpacing,
     ) {
         item {
-            GroupedSection(header = stringResource(R.string.speed_internet), footer = stringResource(R.string.speed_internet_note)) {
+            GroupedSection(header = stringResource(R.string.speed_internet), note = stringResource(R.string.speed_internet_note),) {
                 ResultRows(state.latest(null))
                 RunRow(stringResource(R.string.speed_test_internet), state, "") { model.testInternet(server, host) }
             }

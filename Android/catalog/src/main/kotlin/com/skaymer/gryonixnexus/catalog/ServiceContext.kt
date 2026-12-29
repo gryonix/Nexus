@@ -48,6 +48,9 @@ data class ServiceSettings(
 
     val dockerMailserverPath: String = "/opt/docker-mailserver",
 
+    /** Where Stalwart keeps its configuration and data */
+    val stalwartPath: String = "/opt/stalwart",
+
     // Vaultwarden
     val vaultwardenContainer: String = "vaultwarden",
     val vaultwardenDataPath: String = "/opt/vaultwarden/data",
@@ -56,6 +59,8 @@ data class ServiceSettings(
     val vaultwardenHostname: String = "",
     /** Open registration; off — access only by invitation from /admin */
     val vaultwardenAllowSignups: Boolean = false,
+    /** App settings by key, without a typed field */
+    val appSettings: Map<String, String> = emptyMap(),
 
     val psonoPath: String = "/opt/psono",
     /** Full hostname; empty — psono.<domain> */
@@ -162,6 +167,10 @@ data class ServiceSettings(
     val uxplayName: String = "gryonix TV",
     /** Packaged speakers' name on the phones; empty: the machine's */
     val speakerName: String = "",
+    val spotifyOutput: String = "",
+    val spotifyMixer: String = "",
+    /** A player's speaker power switches, `key=value;` pairs */
+    val powerOptions: String = "",
     val odioPath: String = "/opt/odio",
     /** Full hostname; empty — odio.<domain> */
     val odioHostname: String = "",
@@ -247,6 +256,8 @@ data class ServiceSettings(
     val xrayRealityPath: String = "/opt/xray",
     val xrayRealityPort: Int = 8443,
     val xrayRealitySNI: String = "www.apple.com",
+    /** VLESS encryption (ML-KEM-768 with X25519) on top of Reality */
+    val xrayRealityPostQuantum: Boolean = false,
 
     // OpenVPN (kylemanna/openvpn) — classic UDP VPN with an EasyRSA PKI.
     val openVPNPath: String = "/opt/openvpn",

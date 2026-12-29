@@ -5,7 +5,7 @@ import SwiftUI
 /// Builds a new array from free disks
 struct StorageBuildView: View {
     @ObservedObject var model: StorageViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var choice = StorageChoice()
 
     private var candidates: [ServerDisk] { model.hardware.map(RaidPlan.candidates(in:)) ?? [] }
@@ -101,7 +101,7 @@ struct StorageRunSection: View {
             }
             .disabled(step == nil || model.runningStep != nil)
         } footer: {
-            if let failure = model.stepFailure { Text(verbatim: failure).foregroundStyle(.red) }
+            if let failure = model.stepFailure { Text(verbatim: failure).foregroundStyle(StatusColor.critical) }
         }
     }
 }

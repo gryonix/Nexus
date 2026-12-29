@@ -18,6 +18,22 @@ final class AccessVaultTests: XCTestCase {
         XCTAssertEqual(changed.password, "two")
     }
 
+    func testServiceUserEntryIsNamedAfterTheServiceAndLogin() {
+        let entry = AccessVaultEntry.serviceUser(host: "single", serviceName: "Nextcloud", login: " anna ",
+                                                 password: "pw", at: Date(timeIntervalSince1970: 3), writer: "phone")
+        XCTAssertEqual(entry.id, "single|Nextcloud: anna")
+        XCTAssertEqual(entry.login, "anna")
+        XCTAssertEqual(entry.password, "pw")
+    }
+
+    func testSavedLoginsWithoutAReportAreListed() {
+        let saved = AccessCredential(login: "anna", password: "pw", token: nil, updatedAt: nil, updatedBy: nil)
+        let rows = InstallReportView.savedOnlyAccounts(["single|Nextcloud: anna": saved, "single|Known": saved],
+                                                       excluding: ["single|Known"])
+        XCTAssertEqual(rows.map(\.id), ["single|Nextcloud: anna"])
+        XCTAssertEqual(rows.first?.password, "pw")
+    }
+
     private func remote(_ id: String, host: String = "single", title: String = "Vaultwarden",
                         login: String = "admin@example.com", password: String,
                         at: Int64, by: String = "phone-b",

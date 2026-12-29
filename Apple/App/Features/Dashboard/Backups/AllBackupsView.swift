@@ -38,7 +38,7 @@ struct AllBackupsView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .bottomBarClearance()
         .screenTitle("All backups")
@@ -50,7 +50,7 @@ struct AllBackupsView: View {
         .refreshable { await model.load() }
         .task { if !model.hasLoaded { await model.load() } }
         .shareSheet(isPresented: $showingShareSheet, items: shareURLs)
-        .sheet(item: $restoring) { row in
+        .paneSheet(item: $restoring) { row in
             RestoreBackupSheet(row: row, model: model) { restoring = nil }
         }
         .alert(pendingDeletion.count == 1 ? "Delete this backup?" : "Delete permanently?",
@@ -82,7 +82,7 @@ struct AllBackupsView: View {
         ForEach([shareError, model.actionError].compactMap { $0 }, id: \.self) { message in
             Label(message, systemImage: HealthLevel.critical.systemImageName)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         }
     }
 

@@ -138,6 +138,8 @@ class InstallViewModel(
     private val tunnel: TunnelSetup? = null,
     /** The saved Tailscale join key */
     private val tailscaleKey: () -> String? = { null },
+    /** Deletes a container that is not ours, by name */
+    private val removeContainer: suspend (Deployment, String) -> Unit = { _, _ -> },
 ) {
     fun interface Installing {
         fun install(
@@ -365,6 +367,22 @@ class InstallViewModel(
         this.skipDNSCheck = skipDNSCheck
         _state.value = _state.value.copy(phase = InstallState.Phase.Installing)
         run()
+    }
+
+    /** Removes the container that blocks the install, then resumes */
+    fun removeContainerAndRetry(name: String, onFailure: () -> Unit) {
+        if (_state.value.phase !is InstallState.Phase.Failed) return
+        scope.launch {
+            try {
+                removeContainer(deployment, name)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onFailure()
+                return@launch
+            }
+            retry()
+        }
     }
 
     fun stopFollowing() {
@@ -625,7 +643,7 @@ class InstallViewModel(
 
     /** Fetches DKIM after mail; throws for missed services */
     private suspend fun finishPlan(plan: AgentInstallPlan, client: AgentClient, gate: AgentChannelGate?) {
-        val mail = setOf(ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER).map { it.rawValue }
+        val mail = setOf(ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.STALWART).map { it.rawValue }
         if (plan.items.any { it.state == AgentInstallPlan.State.DONE && it.agentServiceID in mail }) {
             runCatching { AgentDkimOperations(client, gate).fetchRecords() }
         }

@@ -4,10 +4,10 @@ import SwiftUI
 struct LicenseLockSheet: View {
     let reason: LicenseGate.Reason
     @ObservedObject private var license = LicenseStore.shared
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             LicenseView(reason: reason)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -60,7 +60,7 @@ struct LockCard: View {
                 .accessibilityIdentifier("license.lock.buy")
             }
             .padding(24)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .glassPanel(in: RoundedRectangle(cornerRadius: 20))
         }
         .licenseAsk($asking)
     }
@@ -71,7 +71,7 @@ struct LicenseAskModifier: ViewModifier {
     @Binding var reason: LicenseGate.Reason?
 
     func body(content: Content) -> some View {
-        content.sheet(item: $reason) { LicenseLockSheet(reason: $0) }
+        content.paneSheet(item: $reason) { LicenseLockSheet(reason: $0) }
     }
 }
 
@@ -82,10 +82,10 @@ struct LicensePromptHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $prompt.reason) { reason in
+            .paneSheet(item: $prompt.reason) { reason in
                 LicenseLockSheet(reason: reason)
             }
-            .sheet(isPresented: Binding(get: { approval.nonce != nil },
+            .paneSheet(isPresented: Binding(get: { approval.nonce != nil },
                                         set: { if !$0 { approval.nonce = nil } })) {
                 PairApprovalSheet()
             }

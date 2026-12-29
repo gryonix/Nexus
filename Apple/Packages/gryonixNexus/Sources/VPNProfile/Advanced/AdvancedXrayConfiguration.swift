@@ -107,7 +107,7 @@ public enum AdvancedXrayConfiguration {
         var result: [String: Any] = ["tag": tag, "protocol": server.kind.rawValue]
         switch server.kind {
         case .vless:
-            var user: [String: Any] = ["id": fields["uuid"] ?? "", "encryption": "none"]
+            var user: [String: Any] = ["id": fields["uuid"] ?? "", "encryption": fields["encryption"] ?? "none"]
             if let flow = fields["flow"] { user["flow"] = flow }
             result["settings"] = ["vnext": [["address": address, "port": server.port, "users": [user]]]]
         case .vmess:

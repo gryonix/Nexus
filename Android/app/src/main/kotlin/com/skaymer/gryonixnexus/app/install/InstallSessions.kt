@@ -50,7 +50,7 @@ class InstallSessions(private val secrets: SecretStore) {
         target: InstallTarget,
     ): SSHClient = withContext(Dispatchers.IO) {
         SSHClients.redialing {
-            val client = SSHClients.create()
+            val client = SSHClients.create(host = address.host)
             client.addHostKeyVerifier(
                 TOFUHostKeyVerifier(
                     hostLabel = target.address,

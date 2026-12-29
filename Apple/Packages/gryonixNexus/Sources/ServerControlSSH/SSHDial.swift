@@ -44,7 +44,7 @@ public enum SSHDial {
             try? await link.channel.close()
             throw error
         }
-        var dialled = settings
+        var dialled = PostQuantumKex.applied(to: settings)
         dialled.host = "127.0.0.1"
         dialled.port = door.port
         do {

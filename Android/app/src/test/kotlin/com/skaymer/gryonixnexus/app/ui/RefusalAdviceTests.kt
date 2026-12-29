@@ -1,6 +1,8 @@
 package com.skaymer.gryonixnexus.app.ui
 
 import com.skaymer.gryonixnexus.R
+import com.skaymer.gryonixnexus.agentclient.AgentRefusal
+import com.skaymer.gryonixnexus.agentclient.AgentRefusals
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -10,7 +12,7 @@ class RefusalAdviceTests {
     private val advised = listOf(
         "install.machine_not_at_home", "install.incompatible", "install.hub_has_player", "install.player_in_hub",
         "install.needs_home_assistant", "install.no_reverse_proxy", "install.zigbee_no_stick", "install.stick_missing",
-        "install.site_name_taken", "install.already_running", "install.ports_in_use", "install.docker_unavailable",
+        "install.site_name_taken", "install.already_running", "install.ports_in_use", "install.container_name_taken", "install.container_name_in_project", "install.docker_unavailable",
         "host.docker_unavailable", "security.not_installed", "mesh.not_installed", "models.no_engine",
         "audio.hub_not_installed", "host.needs_repair", "vpn.no_panel", "vpn.protocol_not_installed",
         "vpn.panel_not_running", "vpn.login_refused", "jobs.cannot_stop", "containers.backup_required",
@@ -44,6 +46,20 @@ class RefusalAdviceTests {
         }
         assertEquals(RefusalAdviceValue.Words("CrowdSec"), refusalAdviceValue("security.not_installed"))
         assertEquals(RefusalAdviceValue.FirstArgument, refusalAdviceValue("install.hub_has_player"))
+        for (reason in listOf("install.container_name_taken", "install.container_name_in_project")) {
+            assertEquals(RefusalAdviceValue.FirstArgument, refusalAdviceValue(reason), reason)
+        }
         assertNull(refusalAdviceValue("sites.caddy_refused"))
+    }
+
+    @Test
+    fun `only a hand-started container name offers removal`() {
+        val taken = AgentRefusal("install.container_name_taken", listOf("web"), "a container named 'web' exists")
+        val held = AgentRefusal("install.container_name_in_project", listOf("db", "stack"), "the name 'db' is used by 'stack'")
+        AgentRefusals.remember(taken)
+        AgentRefusals.remember(held)
+        assertEquals("web", blockingContainer(taken.message))
+        assertNull(blockingContainer(held.message))
+        assertNull(blockingContainer(null))
     }
 }

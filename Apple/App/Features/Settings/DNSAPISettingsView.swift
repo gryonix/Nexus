@@ -67,7 +67,7 @@ struct DNSAPISettingsView: View {
             }
         }
         .task { await refresh() }
-        .sheet(item: $editing) { edit in
+        .paneSheet(item: $editing) { edit in
             DNSCredentialEditor(credential: edit.credential) { Task { await refresh() } }
         }
     }
@@ -149,7 +149,7 @@ private struct DNSCredentialEditor: View {
     let onSave: () -> Void
 
     @ObservedObject private var credentials = DNSCredentials.shared
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var name: String
     @State private var kind: DNSProviderKind
     @State private var draft = ""
@@ -167,7 +167,7 @@ private struct DNSCredentialEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("Name", text: $name)

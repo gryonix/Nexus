@@ -54,7 +54,7 @@ fun InstallMethodSheet(
         if (scripts.isNotEmpty()) {
             GroupedSection(
                 header = stringResource(R.string.install_method_scripts),
-                footer = stringResource(R.string.install_method_scripts_note),
+                note = stringResource(R.string.install_method_scripts_note),
             ) {
                 scripts.forEachIndexed { index, artifact ->
                     ActionRow(

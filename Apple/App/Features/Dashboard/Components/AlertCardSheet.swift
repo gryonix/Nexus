@@ -3,10 +3,10 @@ import SwiftUI
 /// A tapped alert with its advice, over the server
 struct AlertCardSheet: View {
     let card: AlertCard
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     Text(verbatim: card.title).font(.headline)
@@ -16,7 +16,7 @@ struct AlertCardSheet: View {
                     Section { adviceRows(advice) }
                 }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .screenTitle("Error")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

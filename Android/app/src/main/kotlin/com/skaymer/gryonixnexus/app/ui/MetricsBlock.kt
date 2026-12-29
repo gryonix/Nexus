@@ -277,7 +277,7 @@ private fun Ring(reading: Reading, diameter: Float) {
             strokeCap = StrokeCap.Round,
             modifier = Modifier.size(diameter.dp)
         )
-        Text(
+        com.skaymer.gryonixnexus.app.ui.design.LiveText(
             reading.fraction?.let { MetricsFormat.percent(it * 100) }
                 ?: stringResource(R.string.metrics_no_reading),
             style = if (diameter >= 60f) {
@@ -285,7 +285,6 @@ private fun Ring(reading: Reading, diameter: Float) {
             } else {
                 MaterialTheme.typography.labelSmall
             },
-            maxLines = 1
         )
     }
 }
@@ -295,11 +294,10 @@ private fun Minimal(reading: Reading) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(reading.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            Text(
+            com.skaymer.gryonixnexus.app.ui.design.LiveText(
                 reading.fraction?.let { MetricsFormat.percent(it * 100) }
                     ?: stringResource(R.string.metrics_no_reading),
                 style = MaterialTheme.typography.titleSmall,
-                maxLines = 1
             )
         }
         HorizontalDivider()

@@ -7,13 +7,27 @@ class MetricsPreferences(private val store: SettingsStore) {
     object Keys {
         const val RANGES = "metrics.offeredRanges"
         const val METRICS = "metrics.offeredMetrics"
+        const val SWAP_SPLIT = "metrics.swapSplit"
     }
 
     val ranges: List<HistoryRange>
         get() = load(Keys.RANGES, HistoryRange.entries) { it.rawValue }
 
     val metrics: List<HistoryMetric>
-        get() = load(Keys.METRICS, HistoryMetric.entries) { it.key }
+        get() {
+            offerSwapBesideMemoryOnce()
+            return load(Keys.METRICS, HistoryMetric.entries) { it.key }
+        }
+
+    /** Offers swap once wherever memory is already offered */
+    private fun offerSwapBesideMemoryOnce() {
+        if (store.boolean(Keys.SWAP_SPLIT) == true) return
+        store.setBoolean(Keys.SWAP_SPLIT, true)
+        val stored = store.stringList(Keys.METRICS) ?: return
+        if (HistoryMetric.MEMORY.key in stored && HistoryMetric.SWAP.key !in stored) {
+            store.setStringList(Keys.METRICS, stored + HistoryMetric.SWAP.key)
+        }
+    }
 
     fun setRange(range: HistoryRange, offered: Boolean) =
         save(Keys.RANGES, ranges, range, offered, HistoryRange.entries) { it.rawValue }

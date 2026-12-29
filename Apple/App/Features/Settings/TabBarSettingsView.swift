@@ -8,8 +8,10 @@ struct TabBarSettingsView: View {
     private var terminalPlacementRaw = TerminalPlacement.server.rawValue
     @AppStorage(ContainersDisplaySettings.placementKey)
     private var containersPlacementRaw = ContainersPlacement.server.rawValue
+    #if !STORE_EDITION
     @AppStorage(VPNDisplaySettings.placementKey)
     private var vpnPlacementRaw = VPNPlacement.both.rawValue
+    #endif
 
     var body: some View {
         ReorderableList {
@@ -37,6 +39,17 @@ struct TabBarSettingsView: View {
                         Label { Text(tab.title) } icon: { tab.icon }.tag(tab)
                     }
                 }
+                if ShellSections.canSetAside {
+                    WrappingPicker("Button on the right", selection: Binding(
+                        get: { ShellSections.aside(in: ShellSections.visibleNow(), chosen: tabs.aside) },
+                        set: { tabs.aside = $0 }
+                    )) {
+                        Text("None").tag(AppTab?.none)
+                        ForEach(ShellSections.visibleNow()) { tab in
+                            Label { Text(tab.title) } icon: { tab.icon }.tag(AppTab?.some(tab))
+                        }
+                    }
+                }
             }
 
             Section {
@@ -46,12 +59,14 @@ struct TabBarSettingsView: View {
                         Text(placement.title).tag(placement)
                     }
                 }
+                #if !STORE_EDITION
                 WrappingPicker("Show VPN devices in", selection: placement(
                     $vpnPlacementRaw, VPNDisplaySettings.placement(from:))) {
                     ForEach(VPNPlacement.allCases) { placement in
                         Text(placement.title).tag(placement)
                     }
                 }
+                #endif
                 WrappingPicker("Show containers in", selection: placement(
                     $containersPlacementRaw, ContainersDisplaySettings.placement(from:))) {
                     ForEach(ContainersPlacement.allCases) { placement in
@@ -65,13 +80,21 @@ struct TabBarSettingsView: View {
                     }
                 }
             } header: {
-                InfoSectionHeader("Where things appear", note: "The Metrics, VPN, Containers and Terminal tabs show every server at once; inside a server is the same thing for that one machine. Choosing one place hides the tab — it changes nothing on the servers themselves. Containers and Terminal start inside the server only.")
+                InfoSectionHeader("Where things appear", note: Self.placementNote)
             }
         }
         .screenTitle("Sections")
         #if os(iOS) || os(tvOS)
         .navigationBarTitleDisplayMode(.inline)
         .environment(\.editMode, .constant(.active))
+        #endif
+    }
+
+    private static var placementNote: LocalizedStringKey {
+        #if STORE_EDITION
+        "The Metrics, Containers and Terminal tabs show every server at once; inside a server is the same thing for that one machine. Choosing one place hides the tab — it changes nothing on the servers themselves. Containers and Terminal start inside the server only."
+        #else
+        "The Metrics, VPN, Containers and Terminal tabs show every server at once; inside a server is the same thing for that one machine. Choosing one place hides the tab — it changes nothing on the servers themselves. Containers and Terminal start inside the server only."
         #endif
     }
 
@@ -124,5 +147,5 @@ struct TabBarSettingsView: View {
 }
 
 #Preview {
-    NavigationStack { TabBarSettingsView() }
+    PaneStack { TabBarSettingsView() }
 }

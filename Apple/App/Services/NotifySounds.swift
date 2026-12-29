@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The kinds of alert a sound can be chosen for
 enum NotifySoundGroup: String, CaseIterable, Identifiable {
-    case disks, services, backups, agent, operations, ssh
+    case disks, services, backups, agent, operations, ssh, resources
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum NotifySoundGroup: String, CaseIterable, Identifiable {
         case .agent: return "A new agent version"
         case .operations: return "A long operation finished"
         case .ssh: return "Someone signed in over SSH"
+        case .resources: return "The server stays overloaded"
         }
     }
 }

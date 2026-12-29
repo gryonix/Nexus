@@ -25,7 +25,7 @@ struct AIProviderSettingsView: View {
         .screenTitle("AI provider")
         .task { servers = ((try? FileDeploymentStore().load()) ?? []).filter { $0.services.contains(.ollama) } }
         .task(id: settings.ollamaServerID) { await loadInstalled() }
-        .sheet(item: Binding(get: { pendingProvider.map(Pending.init) }, set: { _ in pendingProvider = nil })) { item in
+        .paneSheet(item: Binding(get: { pendingProvider.map(Pending.init) }, set: { _ in pendingProvider = nil })) { item in
             notice(for: item.id)
         }
     }

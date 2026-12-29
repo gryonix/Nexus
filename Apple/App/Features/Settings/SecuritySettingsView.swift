@@ -10,7 +10,7 @@ struct SecuritySettingsView: View {
 
     @State private var unlocked = false
     @State private var failed = false
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
         CardList {
@@ -23,8 +23,8 @@ struct SecuritySettingsView: View {
                     InfoSectionHeader("Require unlock", note: "Face ID, Touch ID or your device passcode guards these actions.")
                 }
                 Section {
-                    NavigationLink("Known hosts") { KnownHostsView() }
-                    NavigationLink("SSH keys") { SSHKeysView() }
+                    PaneLink("Known hosts") { KnownHostsView() }
+                    PaneLink("SSH keys") { SSHKeysView() }
                 }
             } else {
                 Section {
@@ -60,5 +60,5 @@ struct SecuritySettingsView: View {
 }
 
 #Preview {
-    NavigationStack { SecuritySettingsView() }
+    PaneStack { SecuritySettingsView() }
 }

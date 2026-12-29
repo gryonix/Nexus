@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.skaymer.gryonixnexus.R
 import com.skaymer.gryonixnexus.app.agent.AgentHealthText
+import com.skaymer.gryonixnexus.app.ui.design.Gryonix
 import com.skaymer.gryonixnexus.app.ui.design.ValueRow
 import gryonixnexusd.v1.AgentHealth
 import gryonixnexusd.v1.AgentModule
@@ -69,7 +70,7 @@ private fun AgentModuleRow(module: AgentModule, size: (Long) -> String) {
     ) {
         Box(
             Modifier.size(8.dp).clip(CircleShape)
-                .background(if (module.running) Color(0xFF34C759) else Color.Gray.copy(alpha = 0.5f)),
+                .background(if (module.running) Gryonix.colors.success else Gryonix.colors.tertiaryLabel),
         )
         Text(module.name, Modifier.weight(1f))
         Text(

@@ -2,6 +2,7 @@ package com.skaymer.gryonixnexus.catalog
 
 import com.skaymer.gryonixnexus.catalog.services.MailcowService
 import com.skaymer.gryonixnexus.catalog.services.N8NService
+import com.skaymer.gryonixnexus.catalog.services.StalwartService
 import com.skaymer.gryonixnexus.catalog.services.VaultwardenService
 
 /** Paths of a service's apps, opened together */
@@ -21,6 +22,9 @@ object ServiceAPIGroups {
         )
         ServiceID.MAILCOW -> listOf(
             ServiceAPIGroup("mail-sync", "Mail apps", "Calendars, contacts and ActiveSync in mail apps.", MailcowService.SYNC_PATHS),
+        )
+        ServiceID.STALWART -> listOf(
+            ServiceAPIGroup("mail-sync", "Mail apps", "Mail, calendars and contacts in mail apps.", StalwartService.SYNC_PATHS),
         )
         ServiceID.N8N -> listOf(
             ServiceAPIGroup("webhooks", "Webhooks", "Other services start your workflows.", N8NService.WEBHOOK_PATHS),

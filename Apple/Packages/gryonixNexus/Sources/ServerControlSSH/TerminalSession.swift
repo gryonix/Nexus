@@ -339,9 +339,9 @@ public actor TerminalSession {
             do {
                 var through = outermost
                 for hop in route.hops.dropFirst() {
-                    through = try await through.jump(to: try self.hopSettings(hop))
+                    through = try await through.jump(to: PostQuantumKex.applied(to: try self.hopSettings(hop)))
                 }
-                let target = try await through.jump(to: settings)
+                let target = try await through.jump(to: PostQuantumKex.applied(to: settings))
                 bastion = outermost
                 return target
             } catch {

@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -21,6 +22,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class OpenVPNService : ManagedService {
     override val id = ServiceID.OPEN_VPN
     override val displayName = "OpenVPN"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("OpenVPN Connect", "590379981", null, "net.openvpn.openvpn"))
     override val systemImage = "lock.shield"
     override val category = ServiceCategory.VPN
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -145,7 +147,7 @@ class OpenVPNService : ManagedService {
         cert /etc/openvpn/pki/issued/$host.crt
         key /etc/openvpn/pki/private/$host.key
         dh none
-        ecdh-curve prime256v1
+        tls-groups X25519MLKEM768:X25519:prime256v1
         tls-crypt /etc/openvpn/tc.key
         crl-verify /etc/openvpn/crl.pem
         keepalive 10 60

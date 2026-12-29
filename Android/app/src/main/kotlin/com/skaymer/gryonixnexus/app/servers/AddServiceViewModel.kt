@@ -13,6 +13,7 @@ import com.skaymer.gryonixnexus.catalog.ManagedService
 import com.skaymer.gryonixnexus.catalog.ServiceCategory
 import com.skaymer.gryonixnexus.catalog.ServiceID
 import com.skaymer.gryonixnexus.catalog.ServiceRegistry
+import com.skaymer.gryonixnexus.recipe.AgentVersion
 import com.skaymer.gryonixnexus.servercontrol.ANSIStripper
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.OutputTail
@@ -50,8 +51,12 @@ class AddServiceViewModel(
     private val afterInstall: suspend (Deployment, ManagedService, Boolean) -> List<String> = { _, _, _ -> emptyList() },
     /** Settings a service needs minted just before it installs */
     private val beforeInstall: suspend (Deployment, ManagedService) -> Map<String, String> = { _, _ -> emptyMap() },
+    /** Removes a hand-made container by name */
+    private val removeContainer: suspend (Deployment, String) -> Unit = { _, _ -> },
     /** The whole list to the agent; what it installed */
     private val plans: (suspend (Deployment, List<Pair<ServiceID, AgentInstallContext>>, AgentPlanPurpose, (String) -> Unit, (String) -> Unit) -> Set<ServiceID>)? = null,
+    /** The agent's version on the server, or null */
+    private val agentVersion: suspend (Deployment) -> String? = { null },
 ) {
     private val _state = MutableStateFlow(AddServiceState())
     val state: StateFlow<AddServiceState> = _state.asStateFlow()
@@ -67,8 +72,27 @@ class AddServiceViewModel(
         run(deployment, ServiceRegistry.services(deployment.services), null, purpose)
     }
 
+    private var lastAdd: Triple<Deployment, List<ManagedService>, String?>? = null
+
+    /** Removes the container that blocks the install, then installs again */
+    fun removeContainerAndRetry(name: String, onFailure: () -> Unit) {
+        val (deployment, services, mount) = lastAdd ?: return
+        scope.launch {
+            try {
+                removeContainer(deployment, name)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onFailure()
+                return@launch
+            }
+            install(deployment, services, mount)
+        }
+    }
+
     private fun run(deployment: Deployment, services: List<ManagedService>, dataMount: String?, purpose: AgentPlanPurpose) {
         if (services.isEmpty()) return
+        if (purpose == AgentPlanPurpose.ADD) lastAdd = Triple(deployment, services, dataMount)
         val rerun = purpose != AgentPlanPurpose.ADD
         scope.launch {
             _state.value = AddServiceState(
@@ -146,11 +170,14 @@ class AddServiceViewModel(
         return steps.map { step ->
             val service = step.service
             val onHost = hostServices + record.services + step.alsoProtocols
+            val pinned = ServiceDefaultHostnames.pinningSiblings(
+                service.id, record.serviceSettings, record.services, record.domain,
+            )
             val planned = record.copy(
                 services = record.services + installedServices(service) + step.alsoProtocols,
-                serviceSettings = ServiceDefaultHostnames.pinningSiblings(
-                    service.id, record.serviceSettings, record.services, record.domain,
-                ),
+                serviceSettings = if (service.id != ServiceID.XRAY_REALITY || ServiceID.XRAY_REALITY in record.services) pinned
+                // A first VLESS install is quantum-safe if the agent allows.
+                else pinned.copy(xrayRealityPostQuantum = AgentVersion.appliesRealityPostQuantum(runCatching { agentVersion(record) }.getOrNull())),
             )
             var context = contexts(planned, service.id)
             AgentInstallSettings.vpnProtocolList(service.id, onHost)?.let { protocols ->
@@ -180,7 +207,10 @@ class AddServiceViewModel(
         service: ManagedService,
         once: Map<String, String> = emptyMap(),
         afterwards: suspend () -> Unit = {},
+        /** Shown at once, put back if the install fails */
+        revertTo: Deployment? = null,
     ) {
+        if (revertTo != null) persist(deployment)
         scope.launch {
             _state.value = AddServiceState(AddServiceRun(queue = listOf(service.id), current = service.id))
             val notice = OperationNotices.start(
@@ -198,6 +228,7 @@ class AddServiceViewModel(
                 throw cancelled
             } catch (failure: Exception) {
                 val message = failure.message ?: failure::class.simpleName
+                revertTo?.let(persist)
                 finish { it.copy(isFinished = true, current = null, errorMessage = message) }
                 notice.finish("", message)
             }
@@ -209,6 +240,13 @@ class AddServiceViewModel(
         val service = ServiceRegistry.service(ServiceID.XRAY_REALITY) ?: return
         val settings = deployment.serviceSettings.copy(xrayRealitySNI = site)
         reapply(deployment.copy(serviceSettings = settings), service)
+    }
+
+    /** Turns quantum-safe VLESS on or off; devices keep their ids */
+    fun setRealityPostQuantum(deployment: Deployment, on: Boolean, afterwards: suspend () -> Unit = {}) {
+        val service = ServiceRegistry.service(ServiceID.XRAY_REALITY) ?: return
+        val settings = deployment.serviceSettings.copy(xrayRealityPostQuantum = on)
+        reapply(deployment.copy(serviceSettings = settings), service, afterwards = afterwards)
     }
 
     /** Gives Reality a new key pair; devices keep their ids */

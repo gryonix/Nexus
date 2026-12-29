@@ -16,6 +16,12 @@ enum SystemTabBarMetrics {
         return overlap + breathingRoom
     }
 
+    /// At the side the bar takes nothing from the bottom
+    static var isAtSide: Bool {
+        guard let window = keyWindow, let bar = tabBar(in: window) else { return false }
+        return bar.bounds.height > bar.bounds.width
+    }
+
     private static var keyWindow: UIWindow? {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -33,15 +39,20 @@ enum SystemTabBarMetrics {
 }
 
 struct SystemBarClearance: ViewModifier {
+    @ObservedObject private var overflow = ShellOverflow.shared
     @State private var clearance = SystemTabBarMetrics.fallback + SystemTabBarMetrics.breathingRoom
 
     func body(content: Content) -> some View {
         content
             .bottomBarClearanceEverywhere()
-            .environment(\.barClearance, clearance)
+            .environment(\.barClearance, overflow.screensOwningBottom > 0 ? 0 : clearance)
             .task { await measure() }
             .onReceive(NotificationCenter.default.publisher(
                 for: UIDevice.orientationDidChangeNotification)) { _ in
+                Task { await measure() }
+            }
+            // Folding turns nothing.
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
                 Task { await measure() }
             }
     }
@@ -49,6 +60,10 @@ struct SystemBarClearance: ViewModifier {
     @MainActor
     private func measure() async {
         for _ in 0..<10 {
+            if SystemTabBarMetrics.isAtSide {
+                clearance = 0
+                return
+            }
             let measured = SystemTabBarMetrics.clearance()
             if measured > 0 {
                 clearance = measured

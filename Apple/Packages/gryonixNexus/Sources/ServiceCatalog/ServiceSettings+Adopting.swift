@@ -7,6 +7,7 @@ extension ServiceSettings {
         for id in ids {
             if let keyPath = Self.hostnameSettings[id] { merged[keyPath: keyPath] = edited[keyPath: keyPath] }
             merged.copyAppFields(of: id, from: edited)
+            merged.copyAppSettings(of: id, from: edited)
             merged.copyGameFields(of: id, from: edited)
             merged.copyVPNFields(of: id, from: edited)
         }
@@ -27,7 +28,15 @@ extension ServiceSettings {
             shairportMode = edited.shairportMode
             shairportName = edited.shairportName
         case .uxplay: uxplayName = edited.uxplayName
-        case .raspotify, .bluealsa, .upmpdcli: speakerName = edited.speakerName
+        case .raspotify:
+            speakerName = edited.speakerName
+            spotifyOutput = edited.spotifyOutput
+            spotifyMixer = edited.spotifyMixer
+            powerOptions = edited.powerOptions
+        case .bluealsa, .upmpdcli:
+            speakerName = edited.speakerName
+            powerOptions = edited.powerOptions
+        case .snapclient, .odio: powerOptions = edited.powerOptions
         default: break
         }
     }
@@ -58,6 +67,7 @@ extension ServiceSettings {
         case .xrayReality:
             xrayRealityPort = edited.xrayRealityPort
             xrayRealitySNI = edited.xrayRealitySNI
+            xrayRealityPostQuantum = edited.xrayRealityPostQuantum
         case .openVPN: openVPNPort = edited.openVPNPort
         default: break
         }

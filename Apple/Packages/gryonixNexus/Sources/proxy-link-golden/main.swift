@@ -28,7 +28,11 @@ let cases: [(ProxyLinkConfig.Kind, String)] = [
     (.vless, "vless://u@h.example.com:443?security=tls&type=grpc&serviceName=gun"),
     (.vless, "vless://u@h.example.com:443?security=tls&type=quic"),
     (.vless, "vless://u@h.example.com:443?security=xtls"),
+    // The quantum-safe encryption string is kept.
     (.vless, "vless://u@h.example.com:443?security=none&flow=xtls-rprx-vision"),
+    (.vless, "vless://u@h.example.com:443?encryption=mlkem768x25519plus.native.0rtt.A0L4phrDRa7GdTbMeL_k3AnQkOLcHfZPOPcMQVypfS4"
+        + "&security=reality&sni=www.microsoft.com&fp=chrome&pbk=k&sid=1&flow=xtls-rprx-vision#pq"),
+    (.vless, "vless://u@h.example.com:443?encryption=aes-128-gcm&security=reality&pbk=k&sid=1"),
     // A plugin the datapath cannot run: refused, never dropped silently.
     (.shadowsocks, "ss://YWVzLTI1Ni1nY206c2VjcmV0@h.example.com:8388?plugin=v2ray-plugin%3Btls#p"),
 ]
@@ -48,7 +52,7 @@ for (kind, text) in cases {
         case .vless(let vless):
             credential = ["vless", vless.uuid, vless.security, vless.sni, vless.fingerprint,
                           vless.publicKey, vless.shortID, vless.flow,
-                          vless.network, vless.path, vless.host, vless.serviceName]
+                          vless.network, vless.path, vless.host, vless.serviceName, vless.encryption]
                 .joined(separator: "\t")
         }
         answer = "ok\t\(link.endpoint)\t\(link.label)\t\(credential)"

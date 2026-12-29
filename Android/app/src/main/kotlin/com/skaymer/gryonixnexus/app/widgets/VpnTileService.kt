@@ -64,7 +64,7 @@ class VpnTileService : TileService() {
 /** The widget's word for the tunnel's state */
 object TunnelFeedState {
     fun of(state: VpnTunnel.State?): TunnelSnapshot.State = when (state) {
-        is VpnTunnel.State.Up -> TunnelSnapshot.State.CONNECTED
+        is VpnTunnel.State.Up -> if (state.answering) TunnelSnapshot.State.CONNECTED else TunnelSnapshot.State.CONNECTING
         is VpnTunnel.State.Working -> TunnelSnapshot.State.CONNECTING
         is VpnTunnel.State.Failed -> TunnelSnapshot.State.FAILED
         else -> TunnelSnapshot.State.OFF

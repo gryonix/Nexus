@@ -11,7 +11,7 @@ struct TerminalFleetView: View {
     @State private var path: [Deployment] = []
     @State private var directPath: TerminalDirectHost?
     @State private var addingDirect = false
-    @ObservedObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     @State private var pendingDirectID: UUID?
     @State private var editingDirect: TerminalDirectHost?
     @State private var duplicates: [(host: TerminalDirectHost, deployment: Deployment)] = []
@@ -62,21 +62,21 @@ struct TerminalFleetView: View {
                 .navigationDestination(for: Deployment.self) { deployment in
                     TerminalServerView(deployment: deployment)
                 }
-                .navigationDestination(item: $directPath) { host in
+                .paneDestination(item: $directPath) { host in
                     TerminalDirectHostView(host: host)
                 }
-                .sheet(isPresented: $addingDirect) {
+                .paneSheet(isPresented: $addingDirect) {
                     TerminalDirectHostSheet { host, login in
                         direct.add(host, login: login)
                     }
                 }
-                .sheet(item: $editingDirect) { host in
+                .paneSheet(item: $editingDirect) { host in
                     TerminalDirectHostSheet(editing: host) { updated, _ in
                         direct.update(updated)
                     }
                 }
                 #if DEBUG
-                .navigationDestination(item: $debugScreen) { profile in
+                .paneDestination(item: $debugScreen) { profile in
                     if let first = servers.deployments.first {
                         TerminalScreen(deployment: first, profile: profile)
                     }
@@ -121,15 +121,11 @@ struct TerminalFleetView: View {
                     #endif
                 }
         }
-        .popToRootOnReselect(.terminal) {
-            path = []
-            directPath = nil
-        }
     }
 
     @ViewBuilder
     private var fleetList: some View {
-        List {
+        GroupedList {
             if servers.deployments.isEmpty && direct.hosts.isEmpty {
                 Section {
                     Text("Nothing to connect to yet. Add a connection to reach any machine over SSH.")
@@ -155,7 +151,7 @@ struct TerminalFleetView: View {
             }
             directSection
             Section {
-                NavigationLink { TerminalDesignView() } label: {
+                PaneLink { TerminalDesignView() } label: {
                     Label("Terminal design", systemImage: "paintpalette")
                 }
             }

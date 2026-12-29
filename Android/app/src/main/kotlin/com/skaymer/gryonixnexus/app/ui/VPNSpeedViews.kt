@@ -146,7 +146,7 @@ private fun AmneziaKernel(facts: VpnSpeedFacts, onSet: (Boolean) -> Unit) {
 
 @Composable
 private fun Server(facts: VpnSpeedFacts, sinceOpened: Long, onReadAgain: () -> Unit) {
-    GroupedSection(header = stringResource(R.string.vpn_speed_server), footer = stringResource(R.string.vpn_speed_drops_note)) {
+    GroupedSection(header = stringResource(R.string.vpn_speed_server), note = stringResource(R.string.vpn_speed_drops_note),) {
         GroupedRow(trailing = { Text("${facts.cpu_cores}", color = Gryonix.colors.secondaryLabel) }) {
             RowLabel(stringResource(R.string.vpn_speed_cores))
         }

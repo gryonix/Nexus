@@ -35,7 +35,7 @@ extension ServiceSettings {
     }
 
     public static let fixedHostnameServices: Set<ServiceID> = [
-        .mailcow, .mailu, .dockerMailserver, .vpnPanel,
+        .mailcow, .mailu, .dockerMailserver, .stalwart, .vpnPanel,
     ]
 
     public mutating func applyHostnames(_ hostnames: [ServiceID: String]) {

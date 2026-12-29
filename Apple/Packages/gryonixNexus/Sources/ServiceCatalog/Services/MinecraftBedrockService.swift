@@ -6,6 +6,8 @@ public struct MinecraftBedrockService: ManagedService {
 
     public let id = ServiceID.minecraftBedrock
     public let displayName = "Minecraft (Bedrock)"
+    public let companionApps = [CompanionApp(name: "Minecraft", appStoreID: "479516143",
+        iosURLScheme: nil, androidPackage: "com.mojang.minecraftpe")]
     public let systemImage = "gamecontroller.fill"
     public let category = ServiceCategory.games
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -24,6 +26,7 @@ public struct MinecraftBedrockService: ManagedService {
         if !version.isEmpty {
             environment.append(#"      VERSION: "\#(version)""#)
         }
+        environment += AppSettingEnv.lines(context, AppSettingEnv.bedrock)
         return ComposeFile(
             directory: path,
             composeContents: """

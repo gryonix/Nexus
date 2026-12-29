@@ -11,6 +11,7 @@ public struct ServiceID: RawRepresentable, Sendable, Hashable, Codable, Comparab
     public static let mailcow = ServiceID(rawValue: "mailcow")
     public static let mailu = ServiceID(rawValue: "mailu")
     public static let dockerMailserver = ServiceID(rawValue: "docker-mailserver")
+    public static let stalwart = ServiceID(rawValue: "stalwart")
     public static let vaultwarden = ServiceID(rawValue: "vaultwarden")
     public static let psono = ServiceID(rawValue: "psono")
     public static let passbolt = ServiceID(rawValue: "passbolt")

@@ -12,17 +12,12 @@ struct GlassSegmentStrip: UIViewRepresentable {
     /// Tapped the item that is ALREADY selected
     var onReselect: ((String) -> Void)?
     var hugsContent = false
-    var tabBarStyle = false
-    /// The colour the selected section is painted in, for `tabBarStyle`
-    var selectedTint: Color?
     var dragToSwitch = false
 
     func makeUIView(context: Context) -> SegmentStripView {
         let strip = SegmentStripView()
         strip.hugsContent = hugsContent
-        strip.tabBarStyle = tabBarStyle
         strip.dragToSwitch = dragToSwitch
-        strip.selectedTint = selectedTint.map(UIColor.init)
         strip.onSelect = { id in
             selection = id
         }
@@ -35,17 +30,14 @@ struct GlassSegmentStrip: UIViewRepresentable {
 
     func updateUIView(_ strip: SegmentStripView, context: Context) {
         strip.hugsContent = hugsContent
-        strip.tabBarStyle = tabBarStyle
         strip.dragToSwitch = dragToSwitch
-        strip.selectedTint = selectedTint.map(UIColor.init)
         strip.apply(items: items, selection: selection)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: SegmentStripView,
                       context: Context) -> CGSize? {
         let offered = proposal.width ?? UIView.layoutFittingExpandedSize.width
-        let hugs = hugsContent || tabBarStyle
-        let width = hugs ? min(uiView.naturalContentWidth, offered) : offered
+        let width = hugsContent ? min(uiView.naturalContentWidth, offered) : offered
         return CGSize(width: width, height: uiView.preferredHeight)
     }
 }
@@ -65,17 +57,8 @@ final class SegmentStripView: UIView {
 
     /// Content-width instead of full-width — see `GlassSegmentStrip.hugsContent`
     var hugsContent = false
-    /// Tab-bar drawing: stacked icon, system height, small label — see `GlassSegmentStrip.tabBarStyle`
-    var tabBarStyle = false
     /// Drag along the strip to switch — see `GlassSegmentStrip.dragToSwitch`
     var dragToSwitch = false
-    /// The selected section's colour for `tabBarStyle` — see `GlassSegmentStrip.selectedTint`
-    var selectedTint: UIColor? {
-        didSet {
-            guard selectedTint != oldValue, !items.isEmpty else { return }
-            applyFonts()
-        }
-    }
 
     var naturalContentWidth: CGFloat {
         items.map { widthOfSection(of: $0) }.reduce(0, +) + Self.inset * 2
@@ -91,38 +74,29 @@ final class SegmentStripView: UIView {
     private static let capsuleInset: CGFloat = 1
 
     /// The resting capsule's inset from its section box
-    private var restingInset: CGVector {
-        CGVector(dx: Self.capsuleInset, dy: tabBarStyle ? 0 : Self.capsuleInset)
-    }
-    private var labelPadding: CGFloat { tabBarStyle ? 9 : 14 }
+    private let restingInset = CGVector(dx: capsuleInset, dy: capsuleInset)
+    private static let labelPadding: CGFloat = 14
     private static let baseHeight: CGFloat = 44
     private static let baseLabelSize: CGFloat = 15
     private static let travel: TimeInterval = 0.5
 
-    /// `baseHeight` covers the per-server strips
-    private static let tabBarHeight: CGFloat = 62
-
     var preferredHeight: CGFloat {
         UIFontMetrics(forTextStyle: .subheadline)
-            .scaledValue(for: tabBarStyle ? Self.tabBarHeight : Self.baseHeight)
+            .scaledValue(for: Self.baseHeight)
     }
 
-    private var stacksIcon: Bool { tabBarStyle }
-    private var labelSize: CGFloat { tabBarStyle ? 10 : Self.baseLabelSize }
-
-    private var restColor: UIColor { tabBarStyle ? .label : .secondaryLabel }
-
+    private let restColor = UIColor.secondaryLabel
     /// The colour of the section UNDER the lens
-    private var selectedColor: UIColor { tabBarStyle ? (selectedTint ?? tintColor) : .label }
+    private let selectedColor = UIColor.label
 
     private var labelFont: UIFont {
         UIFontMetrics(forTextStyle: .subheadline)
-            .scaledFont(for: .systemFont(ofSize: labelSize, weight: .medium))
+            .scaledFont(for: .systemFont(ofSize: Self.baseLabelSize, weight: .medium))
     }
 
     private var inkFont: UIFont {
         UIFontMetrics(forTextStyle: .subheadline)
-            .scaledFont(for: .systemFont(ofSize: labelSize, weight: .semibold))
+            .scaledFont(for: .systemFont(ofSize: Self.baseLabelSize, weight: .semibold))
     }
 
     // MARK: - The pieces
@@ -135,7 +109,7 @@ final class SegmentStripView: UIView {
 
     private var items: [StripItem] = []
     private var selection: String?
-    /// Set in `layoutSubviews` — `tabBarStyle` and everything on screen
+    /// Set in `layoutSubviews` — everything on screen
     private var dragSwitchesSections = false
     private var isDragging = false
     /// The section the finger is currently over during a drag
@@ -240,7 +214,7 @@ final class SegmentStripView: UIView {
         for item in items {
             let grey = UILabel()
             grey.attributedText = rowText(item, tint: restColor, font: labelFont)
-            grey.numberOfLines = stacksIcon ? 2 : 1
+            grey.numberOfLines = 1
             grey.textAlignment = .center
             grey.textColor = restColor
             grey.lineBreakMode = .byClipping
@@ -252,7 +226,7 @@ final class SegmentStripView: UIView {
 
             let ink = UILabel()
             ink.attributedText = rowText(item, tint: selectedColor, font: inkFont)
-            ink.numberOfLines = stacksIcon ? 2 : 1
+            ink.numberOfLines = 1
             ink.textAlignment = .center
             ink.textColor = selectedColor
             ink.lineBreakMode = .byClipping
@@ -284,19 +258,12 @@ final class SegmentStripView: UIView {
         }
     }
 
-    override func tintColorDidChange() {
-        super.tintColorDidChange()
-        if tabBarStyle { applyFonts() }
-    }
-
     private func rowText(_ item: StripItem, tint: UIColor, font: UIFont) -> NSAttributedString {
         let text = NSMutableAttributedString(
             string: item.showsTitle ? item.title : "",
             attributes: [.font: font, .foregroundColor: tint])
         guard let name = item.iconName else { return text }
-        let pointSize = stacksIcon
-            ? UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 24)
-            : font.pointSize
+        let pointSize = font.pointSize
         let config = UIImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
         let base = UIImage(systemName: name)?.applyingSymbolConfiguration(config)
             ?? UIImage(named: name)?.applyingSymbolConfiguration(config)
@@ -305,22 +272,12 @@ final class SegmentStripView: UIView {
         let attachment = NSTextAttachment()
         attachment.image = image
         let glyphHeight = min(image.size.height, pointSize * 1.15)
-        attachment.bounds = CGRect(x: 0, y: stacksIcon ? -2 : font.descender * 0.6,
+        attachment.bounds = CGRect(x: 0, y: font.descender * 0.6,
                                    width: image.size.width * (glyphHeight / max(image.size.height, 1)),
                                    height: glyphHeight)
         let run = NSMutableAttributedString(attachment: attachment)
-        if stacksIcon {
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.alignment = .center
-            paragraph.lineSpacing = 1
-            run.append(NSAttributedString(string: "\n"))
-            run.append(text)
-            run.addAttribute(.paragraphStyle, value: paragraph,
-                             range: NSRange(location: 0, length: run.length))
-        } else {
-            if item.showsTitle { run.append(NSAttributedString(string: "\u{2009}\u{2009}")) }
-            run.append(text)
-        }
+        if item.showsTitle { run.append(NSAttributedString(string: "\u{2009}\u{2009}")) }
+        run.append(text)
         return run
     }
 
@@ -348,7 +305,7 @@ final class SegmentStripView: UIView {
         let natural = items.map { widthOfSection(of: $0) }
         let naturalTotal = natural.reduce(0, +)
         let fills = naturalTotal + Self.inset * 2 <= bounds.width
-        let columns = tabBarStyle || !fills ? nil
+        let columns = !fills ? nil
             : Self.filledColumns(natural: natural, available: bounds.width - Self.inset * 2)
         let contentWidth = fills ? bounds.width : naturalTotal + Self.inset * 2
         dragSwitchesSections = dragToSwitch && fills
@@ -361,8 +318,7 @@ final class SegmentStripView: UIView {
         scrollView.contentSize = CGSize(width: contentWidth, height: bounds.height)
         maskFlightLayer()
 
-        let leftover = tabBarStyle && fills ? max(0, bounds.width - Self.inset * 2 - naturalTotal) : 0
-        var x = Self.inset + leftover / 2
+        var x = Self.inset
         itemFrames = [:]
         for (index, item) in items.enumerated() {
             let width = columns?[index] ?? natural[index]
@@ -451,19 +407,9 @@ final class SegmentStripView: UIView {
         CATransaction.commit()
     }
 
-    private static let minimumTabWidth: CGFloat = 64
-
     private func widthOfSection(of item: StripItem) -> CGFloat {
-        if stacksIcon {
-            let label = (item.title as NSString)
-                .size(withAttributes: [.font: inkFont]).width
-            let icon: CGFloat = item.iconName == nil ? 0
-                : UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 25)
-            let content = ceil(max(label, icon)) + labelPadding * 2
-            return max(content, Self.minimumTabWidth)
-        }
         let width = rowText(item, tint: .label, font: inkFont).size().width
-        return ceil(width) + labelPadding * 2
+        return ceil(width) + Self.labelPadding * 2
     }
 
     private func revealSelection(animated: Bool) {

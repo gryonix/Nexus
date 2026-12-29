@@ -48,14 +48,14 @@ struct VPNProtocolInfo: Identifiable {
 
 struct VPNProtocolInfoView: View {
     let info: VPNProtocolInfo
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     private var displayName: String {
         ServiceRegistry.service(info.serviceID)?.displayName ?? info.serviceID.rawValue
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     Text(info.summary)
@@ -115,23 +115,12 @@ struct VPNProtocolInfoView: View {
                          ?? row.serviceID.rawValue)
                         .font(.callout.weight(row.id == info.id ? .semibold : .regular))
                         .lineLimit(1)
-                    dots(row.speed)
-                    dots(row.stealth)
-                    dots(row.simplicity)
+                    RatingDots(value: row.speed)
+                    RatingDots(value: row.stealth)
+                    RatingDots(value: row.simplicity)
                 }
                 .foregroundStyle(row.id == info.id ? AnyShapeStyle(.primary)
                                                    : AnyShapeStyle(.secondary))
-            }
-        }
-    }
-
-    /// "●●○" rating, language-independent by design
-    private func dots(_ value: Int) -> some View {
-        HStack(spacing: 2) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(index < value ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
-                    .frame(width: 7, height: 7)
             }
         }
     }

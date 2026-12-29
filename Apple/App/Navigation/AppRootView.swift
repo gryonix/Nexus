@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Root navigation: scenario selection → step-by-step setup → result
 struct AppRootView: View {
-    @StateObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     /// Bumped to rebuild the stack at its root
     @State private var stackID = UUID()
     /// The open setup, if any
@@ -64,9 +64,6 @@ struct AppRootView: View {
             #endif
             resetStack()
         }
-        #if os(iOS) || os(tvOS)
-        .popToRootOnReselect(.configurator) { resetStack() }
-        #endif
     }
 
     #if DEBUG

@@ -170,6 +170,15 @@ class SectionReorderTests {
         store.setStringList(TabBarSettings.Keys.HIDDEN, listOf(AppTab.SETTINGS.key))
         val tabs = TabBarSettings(store)
 
-        assertEquals(AppTab.entries.toList(), tabs.visibleTabs)
+        assertEquals(AppTab.entries - AppTab.HIDDEN_UNTIL_CHOSEN.toSet(), tabs.visibleTabs)
+    }
+
+    @Test
+    fun `events start hidden and stay shown once switched on`() {
+        val store = InMemorySettingsStore()
+        val first = TabBarSettings(store)
+        assertFalse(first.isVisible(AppTab.EVENTS))
+        first.setVisible(true, AppTab.EVENTS)
+        assertTrue(TabBarSettings(store).isVisible(AppTab.EVENTS))
     }
 }

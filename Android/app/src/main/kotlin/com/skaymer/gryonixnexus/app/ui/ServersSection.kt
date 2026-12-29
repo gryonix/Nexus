@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.app.ui
 
+import com.skaymer.gryonixnexus.app.servers.ServerSearch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +63,7 @@ import com.skaymer.gryonixnexus.app.servers.WakeOnLANViewModel
 import com.skaymer.gryonixnexus.app.servers.LocalNetworkCheck
 import com.skaymer.gryonixnexus.app.servers.WakeButtonSettings
 import com.skaymer.gryonixnexus.app.servers.MetricsDisplaySettings
+import com.skaymer.gryonixnexus.app.servers.CardDensity
 import com.skaymer.gryonixnexus.app.servers.ServerCardColumns
 import com.skaymer.gryonixnexus.app.servers.ServerCardLayout
 import com.skaymer.gryonixnexus.app.servers.ServerTint
@@ -69,6 +71,7 @@ import com.skaymer.gryonixnexus.app.shell.SettingsStore
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.MetricsIndicatorStyle
 import com.skaymer.gryonixnexus.servercontrol.SSHHostID
+import com.skaymer.gryonixnexus.servercontrol.ServerCardDensity
 import com.skaymer.gryonixnexus.servercontrol.ServerCardSize
 import com.skaymer.gryonixnexus.servercontrol.ServerGroups
 import kotlinx.coroutines.delay
@@ -105,13 +108,17 @@ fun ServersSection(
             store.string(MetricsDisplaySettings.INDICATOR_STYLE_KEY)
         )
     }
+    val appDensity = remember(revision) {
+        MetricsDisplaySettings.cardDensity(store.string(MetricsDisplaySettings.CARD_DENSITY_KEY))
+    }
     var group by remember { mutableStateOf<String?>(null) }
     var warning by remember { mutableStateOf<Deployment?>(null) }
     val guard = rememberGuard()
     val exportSeveralReason = stringResource(R.string.export_several_unlock_reason)
     var connectionFor by remember { mutableStateOf<Deployment?>(null) }
-    var accessFor by remember { mutableStateOf<Deployment?>(null) }
     var reordering by remember { mutableStateOf(false) }
+    var editingLook by remember { mutableStateOf(false) }
+    var showingEvents by remember { mutableStateOf(false) }
     var choosingExports by remember { mutableStateOf(false) }
     var choosingForQr by remember { mutableStateOf(false) }
     var quickSending by remember { mutableStateOf<List<Deployment>?>(null) }
@@ -127,21 +134,28 @@ fun ServersSection(
     )
     val offline by metrics.offline.collectAsState()
     var problemFilter by remember { mutableStateOf<ServerProblem?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val app = context.applicationContext as com.skaymer.gryonixnexus.app.GryonixApplication
+    val quickAction: (String, com.skaymer.gryonixnexus.app.shell.ServerQuickAction) -> Unit = { id, action ->
+        app.navigator.open(id, action)
+    }
     val facts = remember(deployments, offline) { healthFacts(context, deployments, metrics, offline) }
     val inGroup = remember(deployments, group) {
         group?.let { name -> ServerGroups.members(name, deployments) } ?: deployments
     }
+    LaunchedEffect(facts) { app.events.observe(facts, deployments.associate { it.id to it.name }) }
     val groupFacts = remember(inGroup, facts) {
         val ids = inGroup.map { it.id }.toSet()
         facts.filter { it.id in ids }
     }
     val settingsRevision by store.revision.collectAsState()
-    val showSummary = remember(settingsRevision) { store.boolean(PROBLEM_SUMMARY_KEY) ?: true }
+    val summaryMode = remember(settingsRevision) { storedProblemSummaryMode(store) }
     val summaryTiles = remember(settingsRevision) { visibleProblemTiles(store.string(PROBLEM_SUMMARY_HIDDEN_KEY)) }
-    val shown = remember(inGroup, offline, problemFilter, facts) {
+    val shown = remember(inGroup, offline, problemFilter, facts, query) {
         val wanted = problemFilter?.let { ServerProblems.ids(it, facts) }
-        val filtered = if (wanted == null) inGroup else inGroup.filter { it.id in wanted }
+        val searched = inGroup.filter { ServerSearch.matches(it, query) }
+        val filtered = if (wanted == null) searched else searched.filter { it.id in wanted }
         ServerListOrdering.ordered(filtered) { it.id in offline }
     }
     LaunchedEffect(deployments.size) {
@@ -159,6 +173,8 @@ fun ServersSection(
             FleetBarCommands.Command.IMPORT -> askingImportWay = true
             FleetBarCommands.Command.EXPORT_SEVERAL -> askingExportWay = true
             FleetBarCommands.Command.REORDER -> reordering = true
+            FleetBarCommands.Command.LOOK -> editingLook = true
+            FleetBarCommands.Command.EVENTS -> showingEvents = true
             null -> Unit
         }
         if (bar.pending != null) bar.taken()
@@ -202,10 +218,13 @@ fun ServersSection(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp)
         ) {
+            item(key = "search") {
+                ServerSearchField(query) { query = it }
+                if (query.isNotBlank() && shown.isEmpty()) NoServersFound(query)
+            }
             item(key = "problem-cards") {
-                if (showSummary) {
-                    ServerProblemCards(ServerProblems.counts(groupFacts), summaryTiles, problemFilter) { problemFilter = it }
-                }
+                val counts = ServerProblems.counts(groupFacts)
+                ServerProblemCards(counts, summaryMode.tiles(summaryTiles, counts, problemFilter), problemFilter) { problemFilter = it }
                 problemFilter?.let { chosen ->
                     val title = stringResource(title(chosen))
                     AiExplainButton(context = {
@@ -225,10 +244,12 @@ fun ServersSection(
                             onWake = { onWake(deployment) },
                             wakeAfter = wakeAfter,
                             style = ServerCardLayout.indicatorStyle(deployment, defaultStyle),
+                            small = MetricsDisplaySettings.isSmall(deployment, appDensity),
                             onOpen = { onOpen(deployment.id) },
                             compact = row.size > 1 ||
                                 ServerCardLayout.size(deployment, fallback) == ServerCardSize.COMPACT,
                             onSize = { fleet.setCardSize(deployment.id, it) },
+                            onDensity = { fleet.setCardDensity(deployment.id, it) },
                             onIndicator = { fleet.setIndicatorStyle(deployment.id, it) },
                             onTint = { fleet.setTint(deployment.id, it) },
                             onIcon = { fleet.setIcon(deployment.id, it) },
@@ -239,7 +260,8 @@ fun ServersSection(
                                 }
                             },
                             onConnection = { connectionFor = deployment },
-                            onAccess = { accessFor = deployment },
+                            reachable = deployment.id !in offline,
+                            onQuick = { action -> quickAction(deployment.id, action) },
                             modifier = Modifier.weight(1f).fillMaxHeight().then(
                                 if (deployment.id == rows.first().first().id) {
                                     Modifier.appTourTarget(AppTourTarget.SERVER_CARD)
@@ -328,17 +350,15 @@ fun ServersSection(
         ReorderServersDialog(fleet) { reordering = false }
     }
 
-    connectionFor?.let { deployment ->
-        ServerSettingsDialog(deployment, fleet, secrets, store) { connectionFor = null }
+    if (editingLook) {
+        LookSettingsSheet(LookSettings.CARDS, store) { editingLook = false }
+    }
+    if (showingEvents) {
+        FleetEventsSheet(onOpen = { id -> showingEvents = false; onOpen(id) }) { showingEvents = false }
     }
 
-    accessFor?.let { deployment ->
-        ServerAccessDialog(
-            deployment = deployment,
-            secrets = secrets,
-            onCredentialsChanged = { fleet.reload() },
-            onClose = { accessFor = null },
-        )
+    connectionFor?.let { deployment ->
+        ServerSettingsDialog(deployment, fleet, secrets, store) { connectionFor = null }
     }
 
     QuickTransferSendDialogs(
@@ -366,16 +386,19 @@ private fun ServerCard(
     onWake: () -> Unit,
     wakeAfter: Int,
     style: MetricsIndicatorStyle,
+    small: Boolean,
     onOpen: () -> Unit,
     compact: Boolean,
     onSize: (ServerCardSize?) -> Unit,
+    onDensity: (ServerCardDensity?) -> Unit,
     onIndicator: (MetricsIndicatorStyle?) -> Unit,
     onTint: (String?) -> Unit,
     onIcon: (String?) -> Unit,
     onForget: () -> Unit,
     onExport: () -> Unit,
     onConnection: () -> Unit,
-    onAccess: () -> Unit,
+    reachable: Boolean = true,
+    onQuick: (com.skaymer.gryonixnexus.app.shell.ServerQuickAction) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -394,18 +417,20 @@ private fun ServerCard(
         ) {
             val readings by metrics.card(deployment.id).collectAsState()
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CardReadings(deployment, readings, style = style, compact = compact, onWake = onWake, wakeAfter = wakeAfter)
+                CardReadings(deployment, readings, style, small, compact, onWake, wakeAfter)
             }
         }
         ServerCardMenu(
             expanded = menu,
             name = deployment.name,
             size = deployment.cardSize,
+            density = deployment.cardDensity,
             style = deployment.metricsIndicatorStyle,
             tint = deployment.tintName,
             icon = deployment.iconSymbol,
             onDismiss = { menu = false },
             onSize = onSize,
+            onDensity = onDensity,
             onIndicator = onIndicator,
             onTint = onTint,
             onIcon = onIcon,
@@ -413,7 +438,8 @@ private fun ServerCard(
             onForget = onForget,
             onExport = onExport,
             onConnection = onConnection,
-            onAccess = onAccess,
+            reachable = reachable,
+            onQuick = onQuick,
         )
     }
 }
@@ -424,6 +450,9 @@ private fun CardReadings(
     deployment: Deployment,
     readings: Map<SSHHostID, HostMetricsState>,
     style: MetricsIndicatorStyle,
+    /** Four readings side by side */
+    small: Boolean,
+    /** Half the row wide */
     compact: Boolean,
     onWake: () -> Unit,
     wakeAfter: Int,
@@ -461,6 +490,8 @@ private fun CardReadings(
             tint = tint,
             embedded = machines.size > 1,
             compact = compact,
+            small = small,
+            style = style,
             otherGauges = if (style == MetricsIndicatorStyle.BARS) null else ({ block(true) }),
             offline = { block(false) },
         )

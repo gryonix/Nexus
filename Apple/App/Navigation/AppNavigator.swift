@@ -40,11 +40,20 @@ final class AppNavigator: ObservableObject {
         let tab: DashboardTab
     }
 
+    /// The service whose own screen should open
+    @Published var serviceScreen: ServiceScreen?
+
+    struct ServiceScreen: Equatable, Sendable {
+        let deploymentID: UUID
+        let service: ServiceID
+    }
+
     /// The service whose log a server should open
     private var serverService: (deploymentID: UUID, service: ServiceID)?
 
     /// The alert a server should show
     private var serverAlert: (deploymentID: UUID, card: AlertCard)?
+    private var serverQuickAction: (deploymentID: UUID, action: ServerQuickAction)?
 
     @Published var terminalDirectHostID: UUID?
 
@@ -57,7 +66,9 @@ final class AppNavigator: ObservableObject {
         case add, importServer, export
     }
 
+    #if !STORE_EDITION
     @Published private(set) var focusTunnel = false
+    #endif
 
     @Published var configuratorResetToken = UUID()
 
@@ -77,10 +88,28 @@ final class AppNavigator: ObservableObject {
         openServer(id)
     }
 
+    /// Opens a server on one service's own screen
+    func openService(_ service: ServiceID, on id: UUID) {
+        serviceScreen = ServiceScreen(deploymentID: id, service: service)
+        openServer(id, at: .operations)
+    }
+
     /// Opens a server with a tapped alert over it
     func openServer(_ id: UUID, at tab: DashboardTab, showing card: AlertCard) {
         serverAlert = (id, card)
         openServer(id, at: tab)
+    }
+
+    /// Opens a server and starts one action there
+    func openServer(_ id: UUID, for action: ServerQuickAction) {
+        serverQuickAction = (id, action)
+        openServer(id, at: action == .terminal ? .terminal : .general)
+    }
+
+    func takeServerQuickAction(for id: UUID) -> ServerQuickAction? {
+        guard let asked = serverQuickAction, asked.deploymentID == id else { return nil }
+        serverQuickAction = nil
+        return asked.action
     }
 
     func takeServerAlert(for id: UUID) -> AlertCard? {
@@ -110,19 +139,27 @@ final class AppNavigator: ObservableObject {
         switch destination {
         case .server(let id): openServer(id)
         case .tunnel:
+            #if STORE_EDITION
+            show(.servers)
+            #else
             focusTunnel = true
             show(.vpn)
+            #endif
         case .app: break
         case .operation(let id):
             if !RunningOperationsRegistry.shared.present(cardOf: id) { openServer(id) }
         case .job(let id):
             Task { await RunningJobsWatcher.shared.follow(jobID: id) }
+        case .section(let name):
+            if let tab = AppTab(rawValue: name) { show(tab) }
         }
     }
 
+    #if !STORE_EDITION
     func clearTunnelFocus() {
         focusTunnel = false
     }
+    #endif
 
     func noteServersTabOpened() {
         serversTabOpened = UUID()
@@ -177,4 +214,11 @@ final class AppNavigator: ObservableObject {
         #endif
         configuratorResetToken = UUID()
     }
+}
+
+/// What a long press on a server card can start
+enum ServerQuickAction: Equatable {
+    case terminal
+    case updates
+    case reboot(SSHHostID)
 }

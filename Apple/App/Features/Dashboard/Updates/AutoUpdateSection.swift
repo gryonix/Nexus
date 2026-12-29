@@ -2,13 +2,12 @@ import ServerControl
 import ServiceCatalog
 import SwiftUI
 
-/// Opens the updates hub
-struct AutoUpdateSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+/// The updates hub as one row
+struct AutoUpdateRow: View {
+    var viewModel: DashboardViewModel
 
     var body: some View {
-        Section {
-            NavigationLink {
+            PaneLink {
                 UpdatesHubView(viewModel: viewModel)
             } label: {
                 LabeledContent {
@@ -20,7 +19,6 @@ struct AutoUpdateSection: View {
                 }
             }
             .accessibilityIdentifier("dashboard.updates")
-        }
     }
 }
 

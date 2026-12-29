@@ -5,7 +5,7 @@ import SwiftUI
 struct SSHKeyDetailView: View {
     let keyID: UUID
     @ObservedObject private var store = UserSSHKeyStore.shared
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var installing = false
     @State private var confirmingDelete = false
     @State private var sharing = false
@@ -24,7 +24,7 @@ struct SSHKeyDetailView: View {
             }
         }
         .screenTitle(key?.name ?? "SSH key")
-        .sheet(isPresented: $installing) {
+        .paneSheet(isPresented: $installing) {
             if let key { SSHKeyInstallSheet(key: key) }
         }
         .shareSheet(isPresented: $sharing, items: shareItems)
@@ -79,7 +79,7 @@ struct SSHKeyDetailView: View {
     private func copyPlain(_ text: String) {
         #if os(iOS)
         UIPasteboard.general.string = text
-        #else
+        #elseif os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #endif

@@ -13,11 +13,13 @@ object InstalledDeploymentRecord {
             iconSymbol = existing.iconSymbol,
             tintName = existing.tintName,
             cardSize = existing.cardSize,
+            cardDensity = existing.cardDensity,
             timeouts = existing.timeouts,
             wgInterface = existing.wgInterface,
             storedNodes = existing.storedNodes,
             placement = existing.placement,
             vpnOnRelay = existing.vpnOnRelay,
+            postQuantumSsh = existing.postQuantumSsh,
             wakeOnLANMAC = existing.wakeOnLANMAC,
             wakeOnLANBroadcast = existing.wakeOnLANBroadcast,
         )

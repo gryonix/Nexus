@@ -18,7 +18,7 @@ struct NotifyChannelDefault: Equatable {
     static func current(_ defaults: UserDefaults = .standard) -> NotifyChannelDefault {
         var choice = NotifyChannelDefault()
         choice.channel = channel(named: defaults.string(forKey: Key.channel))
-        choice.relayURL = nonEmpty(defaults.string(forKey: Key.relayURL)) ?? choice.relayURL
+        choice.relayURL = nonEmpty(defaults.string(forKey: Key.relayURL)).map(NotifyDraft.currentRelay) ?? choice.relayURL
         choice.ntfyURL = nonEmpty(defaults.string(forKey: Key.ntfyURL)) ?? choice.ntfyURL
         choice.ntfyTopic = nonEmpty(defaults.string(forKey: Key.ntfyTopic)) ?? NotifyDraft.randomTopic()
         if defaults.string(forKey: Key.ntfyTopic) == nil { defaults.set(choice.ntfyTopic, forKey: Key.ntfyTopic) }
@@ -69,10 +69,9 @@ struct NotifyChannelDefault: Equatable {
         return own
     }
 
-    /// The public relay, on any port
     static func isOurRelay(_ settings: Gryonixnexusd_V1_NotifySettings) -> Bool {
         guard settings.channel == .relay else { return false }
-        return URL(string: settings.relayURL)?.host == URL(string: NotifyDraft.defaultRelayURL)?.host
+        return URL(string: NotifyDraft.currentRelay(settings.relayURL))?.host == URL(string: NotifyDraft.defaultRelayURL)?.host
     }
 
     private static func channel(named name: String?) -> Gryonixnexusd_V1_NotifyChannel {

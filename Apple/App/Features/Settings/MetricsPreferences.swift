@@ -9,6 +9,7 @@ final class MetricsPreferences: ObservableObject {
     private enum Key {
         static let ranges = "metrics.offeredRanges"
         static let metrics = "metrics.offeredMetrics"
+        static let swapSplit = "metrics.swapSplit"
     }
 
     static let defaultRanges: [HistoryRange] =
@@ -25,6 +26,14 @@ final class MetricsPreferences: ObservableObject {
                                   all: HistoryRange.allCases, fallback: Self.defaultRanges)
         offeredMetrics = Self.load(from: defaults, key: Key.metrics,
                                    all: HistoryMetric.allCases, fallback: Self.defaultMetrics)
+        offerSwapBesideMemoryOnce()
+    }
+
+    /// Offers swap once wherever memory is already offered
+    private func offerSwapBesideMemoryOnce() {
+        guard !defaults.bool(forKey: Key.swapSplit) else { return }
+        defaults.set(true, forKey: Key.swapSplit)
+        if offeredMetrics.contains(.memory) { setMetric(.swap, offered: true) }
     }
 
     @Published var offeredRanges: [HistoryRange] {

@@ -7,6 +7,9 @@ public struct JellyfinService: ManagedService {
 
     public let id = ServiceID.jellyfin
     public let displayName = "Jellyfin"
+    public let adminPath: String? = "/web/#/dashboard"
+    public let companionApps = [CompanionApp(name: "Jellyfin", appStoreID: "1480192618",
+        iosURLScheme: nil, androidPackage: "org.jellyfin.mobile")]
     public let systemImage = "play.rectangle"
     public let category = ServiceCategory.media
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -33,7 +36,7 @@ public struct JellyfinService: ManagedService {
                 restart: unless-stopped
                 environment:
                   # Jellyfin builds absolute URLs for clients from this.
-                  JELLYFIN_PublishedServerUrl: "https://\(hostname(context))"
+                  JELLYFIN_PublishedServerUrl: "\(AppSettingEnvLines.jellyfinURL(context.settings, hostname: hostname(context)))"
                 volumes:
                   - \(path)/config:/config
                   - \(path)/cache:/cache

@@ -34,7 +34,9 @@ struct TVRootView: View {
     private func content(for tab: TVTab) -> some View {
         switch tab {
         case .servers: TVServersView()
+        #if !STORE_EDITION
         case .vpn: VPNSectionView().licenseLocked()
+        #endif
         case .metrics: MetricsDashboardView().licenseLocked()
         case .containers: ContainersSection().licenseLocked()
         }

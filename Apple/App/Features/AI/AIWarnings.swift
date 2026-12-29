@@ -78,7 +78,7 @@ struct AINoticeSheet<Extra: View>: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Image(systemName: icon).font(.largeTitle).foregroundStyle(.tint)

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Server packages: now, by schedule, at start or stop
 struct SystemUpdatePage: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @StateObject private var model: SystemUpdateModel
     #if !os(tvOS)
     @StateObject private var edits = PendingRowEdits()
@@ -77,13 +77,13 @@ private struct SystemUpdateRows: View {
             }
             #endif
         }
-        if let error = model.errors[host] { Text(verbatim: error).font(.caption).foregroundStyle(.red) }
+        if let error = model.errors[host] { Text(verbatim: error).font(.caption).foregroundStyle(StatusColor.critical) }
     }
 
     /// The notice, and the switch that restarts the machine
     @ViewBuilder private var restartRows: some View {
         Label("A restart finishes the update.", systemImage: "arrow.clockwise.circle")
-            .foregroundStyle(.orange)
+            .foregroundStyle(StatusColor.warning)
         Toggle("Reboot to finish updating", isOn: Binding(get: { confirmingReboot },
                                                           set: { if $0 { confirmingReboot = true } }))
             .alert("Reboot this machine?", isPresented: $confirmingReboot) {
@@ -99,7 +99,7 @@ private struct SystemUpdateRows: View {
         if status?.isRunning == true {
             HStack { ProgressView().controlSize(.small); Text("Updating the system…") }
         } else if let code = status?.exitCode, code != 0 {
-            Text("The last update failed. See the log below.").foregroundStyle(.red)
+            Text("The last update failed. See the log below.").foregroundStyle(StatusColor.critical)
         } else if let finished = status?.finished, status?.exitCode != nil {
             Text("Last update: \(finished.formatted(date: .abbreviated, time: .shortened))")
                 .foregroundStyle(.secondary)

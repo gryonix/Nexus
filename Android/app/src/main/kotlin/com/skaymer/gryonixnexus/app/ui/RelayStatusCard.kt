@@ -152,7 +152,7 @@ private fun <T> StatusRow(
                 is RelayRead.Loaded<T> -> Text(
                     text(read.value),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (healthy(read.value)) Color(0xFF34C759) else Gryonix.colors.danger,
+                    color = if (healthy(read.value)) Gryonix.colors.success else Gryonix.colors.danger,
                 )
             }
         },

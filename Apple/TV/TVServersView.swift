@@ -78,6 +78,7 @@ struct TVServersView: View {
         Menu {
             ServerAppearanceChoices(deployment: { current(deployment) },
                                     setCardSize: { size in restyle(deployment) { $0.cardSize = size } },
+                                    setCardDensity: { density in restyle(deployment) { $0.cardDensity = density } },
                                     setIndicatorStyle: { style in restyle(deployment) { $0.metricsIndicatorStyle = style } },
                                     setTint: { tint in restyle(deployment) { $0.tintName = tint } })
         } label: {

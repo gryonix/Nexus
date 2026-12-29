@@ -202,20 +202,6 @@ public enum L10nServices {
         ])
     }
 
-    public static func mailcowSelfSignedNote(_ l: AppLanguage) -> String {
-        l.pick([
-            .en: "Mail (SMTP/IMAPS) currently uses Mailcow's self-signed certificate.",
-            .de: "Mail (SMTP/IMAPS) verwendet derzeit das selbstsignierte Zertifikat von Mailcow.",
-            .fr: "La messagerie (SMTP/IMAPS) utilise pour le moment le certificat auto-signé de Mailcow.",
-            .es: "El correo (SMTP/IMAPS) usa por ahora el certificado autofirmado de Mailcow.",
-            .ru: "Почта (SMTP/IMAPS) пока использует самоподписанный сертификат Mailcow.",
-            .uk: "Пошта (SMTP/IMAPS) поки що використовує самопідписаний сертифікат Mailcow.",
-            .it: "La posta (SMTP/IMAPS) usa per ora il certificato autofirmato di Mailcow.",
-            .ja: "メール（SMTP/IMAPS）は現在、Mailcow の自己署名証明書を使用しています。",
-            .zh: "邮件（SMTP/IMAPS）目前使用 Mailcow 的自签名证书。"
-        ])
-    }
-
     public static func mailcowAutoCertNote(_ l: AppLanguage) -> String {
         l.pick([
             .en: "SMTP/IMAPS use a trusted TLS certificate automatically (synced from Caddy and refreshed on renewal). Right after setup it may briefly be self-signed until Caddy issues the certificate — usually a few minutes.",
@@ -227,21 +213,6 @@ public enum L10nServices {
             .it: "SMTP/IMAPS usano automaticamente un certificato TLS attendibile (preso da Caddy e aggiornato al rinnovo). Subito dopo l'installazione può essere autofirmato per poco, finché Caddy non emette il certificato — di solito pochi minuti.",
             .ja: "SMTP/IMAPS は信頼された TLS 証明書を自動的に使用します（Caddy から同期し、更新時にも反映）。設定直後は Caddy が証明書を発行するまで一時的に自己署名になることがあります（通常は数分）。",
             .zh: "SMTP/IMAPS 会自动使用受信任的 TLS 证书（从 Caddy 同步，续期时刷新）。刚安装后，在 Caddy 签发证书之前可能短暂为自签名——通常几分钟。"
-        ])
-    }
-
-    public static func mailcowTrustedCertHint(_ l: AppLanguage, domain: String, path: String) -> String {
-        let ssl = "\(path)/data/assets/ssl"
-        return l.pick([
-            .en: "For a trusted certificate, copy the Caddy certificate for mail.\(domain) to \(ssl)/cert.pem and key.pem, then restart Mailcow.",
-            .de: "Für ein vertrauenswürdiges Zertifikat kopieren Sie das Caddy-Zertifikat für mail.\(domain) nach \(ssl)/cert.pem und key.pem und starten Sie Mailcow danach neu.",
-            .fr: "Pour un certificat de confiance, copiez le certificat Caddy de mail.\(domain) vers \(ssl)/cert.pem et key.pem, puis redémarrez Mailcow.",
-            .es: "Para un certificado de confianza, copie el certificado Caddy de mail.\(domain) a \(ssl)/cert.pem y key.pem, y luego reinicie Mailcow.",
-            .ru: "Для доверенного скопируйте сертификат Caddy для mail.\(domain) в \(ssl)/cert.pem и key.pem, затем перезапустите Mailcow.",
-            .uk: "Для довіреного скопіюйте сертифікат Caddy для mail.\(domain) у \(ssl)/cert.pem і key.pem, потім перезапустіть Mailcow.",
-            .it: "Per un certificato attendibile, copia il certificato Caddy di mail.\(domain) in \(ssl)/cert.pem e key.pem, poi riavvia Mailcow.",
-            .ja: "信頼された証明書にするには、mail.\(domain) 用の Caddy 証明書を \(ssl)/cert.pem と key.pem にコピーし、その後 Mailcow を再起動してください。",
-            .zh: "如需受信任的证书，请将 mail.\(domain) 的 Caddy 证书复制到 \(ssl)/cert.pem 和 key.pem，然后重启 Mailcow。"
         ])
     }
 
@@ -377,20 +348,6 @@ public enum L10nServices {
     }
 
     // MARK: - WireGuard VPN
-
-    public static func vpnEndpointLabel(_ l: AppLanguage) -> String {
-        l.pick([
-            .en: "VPN endpoint for clients",
-            .de: "VPN-Endpunkt für Clients",
-            .fr: "Point de terminaison VPN pour les clients",
-            .es: "Punto de conexión VPN para clientes",
-            .ru: "VPN-endpoint для клиентов",
-            .uk: "VPN-endpoint для клієнтів",
-            .it: "Endpoint VPN per i client",
-            .ja: "クライアント用 VPN エンドポイント",
-            .zh: "客户端 VPN 接入点"
-        ])
-    }
 
     public static func vpnClientsNote(_ l: AppLanguage) -> String {
         l.pick([
@@ -1392,6 +1349,34 @@ public enum L10nServices {
             .it: "non ancora pronto: apri Domini nel pannello di Mailu per vedere il record DKIM",
             .ja: "まだ準備できていません — Mailu の管理画面の Domains で DKIM レコードを確認してください",
             .zh: "尚未就绪 — 请在 Mailu 管理界面的 Domains 中查看 DKIM 记录"
+        ])
+    }
+
+    public static func stalwartDKIMPendingNote(_ l: AppLanguage) -> String {
+        l.pick([
+            .en: "not ready yet — open Domains in the Stalwart admin UI to see the DKIM record",
+            .de: "noch nicht bereit — öffnen Sie Domains in der Stalwart-Admin-UI, um den DKIM-Eintrag zu sehen",
+            .fr: "pas encore prêt — ouvrez Domaines dans l'interface d'administration Stalwart pour voir l'enregistrement DKIM",
+            .es: "aún no está listo: abre Dominios en el panel de Stalwart para ver el registro DKIM",
+            .ru: "ещё не готово — откройте Domains в админке Stalwart, чтобы увидеть DKIM-запись",
+            .uk: "ще не готово — відкрийте Domains в адмінці Stalwart, щоб побачити DKIM-запис",
+            .it: "non ancora pronto: apri Domini nel pannello di Stalwart per vedere il record DKIM",
+            .ja: "まだ準備できていません — Stalwart の管理画面の Domains で DKIM レコードを確認してください",
+            .zh: "尚未就绪 — 请在 Stalwart 管理界面的 Domains 中查看 DKIM 记录"
+        ])
+    }
+
+    public static func stalwartAgentInstalls(_ l: AppLanguage) -> String {
+        l.pick([
+            .en: "install it from the app once the agent is running",
+            .de: "installieren Sie es aus der App, sobald der Agent läuft",
+            .fr: "installez-le depuis l'application une fois l'agent démarré",
+            .es: "instálalo desde la app cuando el agente esté en marcha",
+            .ru: "установите его из приложения, когда агент заработает",
+            .uk: "встановіть його із застосунку, коли агент запрацює",
+            .it: "installalo dall'app quando l'agente è in esecuzione",
+            .ja: "エージェントが動いたら、アプリからインストールしてください",
+            .zh: "代理运行后，请在应用中安装"
         ])
     }
 

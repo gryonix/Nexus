@@ -13,6 +13,13 @@ final class ServerAccessRevoker {
 
     let deployment: Deployment
     private let model: DashboardViewModel
+
+    #if STORE_EDITION
+    init(deployment: Deployment) {
+        self.deployment = deployment
+        self.model = DashboardViewModel(deployment: deployment)
+    }
+    #else
     private let tunnels: TunnelController
 
     init(deployment: Deployment, tunnels: TunnelController? = nil) {
@@ -20,6 +27,7 @@ final class ServerAccessRevoker {
         self.model = DashboardViewModel(deployment: deployment)
         self.tunnels = tunnels ?? .shared
     }
+    #endif
 
     private var keyBody: String? {
         let identity = try? KeychainSSHIdentityStore(deploymentID: deployment.id).load()
@@ -48,7 +56,11 @@ final class ServerAccessRevoker {
 
     /// Removes own VPN entries and the key, returns failures
     func revoke(keepingKeyOn kept: Set<UUID>) async -> [String] {
+        #if STORE_EDITION
+        var failures: [String] = []
+        #else
         var failures = await removeOwnVPNDevices()
+        #endif
         if let body = keyBody, let runner = try? await model.session() {
             for node in AppKeyRevocation.removalOrder(deployment.nodes) where !kept.contains(node.id) {
                 let result = try? await runner.run(AppKeyRevocation.removeScript(keyBody: body),
@@ -65,6 +77,7 @@ final class ServerAccessRevoker {
         node.name.isEmpty ? deployment.name : node.name
     }
 
+    #if !STORE_EDITION
     private func removeOwnVPNDevices() async -> [String] {
         guard deployment.usesAgent else { return [] }
         let own = tunnels.profiles.filter {
@@ -77,4 +90,5 @@ final class ServerAccessRevoker {
         }
         return failures
     }
+    #endif
 }

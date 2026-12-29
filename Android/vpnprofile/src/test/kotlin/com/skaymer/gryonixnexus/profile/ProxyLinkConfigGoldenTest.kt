@@ -55,7 +55,7 @@ class ProxyLinkConfigGoldenTest {
             is ProxyLinkConfig.Credential.Vless -> listOf(
                 "vless", c.uuid, c.security, c.sni, c.fingerprint,
                 c.publicKey, c.shortID, c.flow,
-                c.network, c.path, c.host, c.serviceName,
+                c.network, c.path, c.host, c.serviceName, c.encryption,
             )
         }
 

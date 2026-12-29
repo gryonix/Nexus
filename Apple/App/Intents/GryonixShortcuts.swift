@@ -2,6 +2,7 @@ import AppIntents
 
 struct GryonixShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        #if !STORE_EDITION
         AppShortcut(intent: ConnectTunnelIntent(),
                     phrases: ["Connect \(.applicationName)"],
                     shortTitle: "Connect", systemImageName: "lock.shield.fill")
@@ -11,6 +12,7 @@ struct GryonixShortcuts: AppShortcutsProvider {
         AppShortcut(intent: ToggleVPNIntent(),
                     phrases: ["Toggle VPN in \(.applicationName)"],
                     shortTitle: "Toggle VPN", systemImageName: "arrow.left.arrow.right")
+        #endif
         AppShortcut(intent: ServerStatusIntent(),
                     phrases: ["Status of \(\.$server) in \(.applicationName)"],
                     shortTitle: "Server status", systemImageName: "server.rack")

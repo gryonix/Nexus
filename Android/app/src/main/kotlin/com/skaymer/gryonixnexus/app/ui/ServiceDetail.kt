@@ -54,6 +54,7 @@ import com.skaymer.gryonixnexus.app.ui.design.ValueRow
 import com.skaymer.gryonixnexus.catalog.ManagedService
 import com.skaymer.gryonixnexus.catalog.ServiceID
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
+import com.skaymer.gryonixnexus.catalog.services.PackagedAudioPower
 import com.skaymer.gryonixnexus.catalog.services.PackagedAudioService
 import com.skaymer.gryonixnexus.servercontrol.BackupEntry
 import com.skaymer.gryonixnexus.servercontrol.Deployment
@@ -68,10 +69,15 @@ class ServiceTools(
     val updates: UpdatesViewModel,
     val homeOnly: HomeOnlyController? = null,
     val reapply: ((Deployment, ManagedService) -> Unit)? = null,
+    val reapplyOnce: ((Deployment, ManagedService, Map<String, String>) -> Unit)? = null,
     val audioOutputs: (suspend (Deployment) -> List<gryonixnexusd.v1.AudioOutput>)? = null,
     val odio: (suspend (Deployment, String, String, String) -> String)? = null,
     val names: ServiceOwnNames? = null,
     val rename: ((Deployment, ServiceID, String) -> Unit)? = null,
+    val users: (suspend (Deployment) -> com.skaymer.gryonixnexus.agentcontrol.AgentServiceUsers)? = null,
+    val savePassword: (suspend (Deployment, String, String, String, String) -> Boolean)? = null,
+    val dohAddress: (suspend (Deployment, String) -> String?)? = null,
+    val persist: ((Deployment) -> Unit)? = null,
 )
 
 val LocalServiceTools = compositionLocalOf<ServiceTools?> { null }
@@ -128,8 +134,13 @@ private fun ServiceSettingsRows(
     onAccess: (() -> Unit)?,
 ) {
     ServiceName(service, deployment, tools)
+    ServiceUsersRows(service.id.rawValue, serviceTitles(deployment.id)(service), deployment, tools?.users, tools?.savePassword)
+    CompanionAppRow(service, deployment)
+    ServiceAdminRow(service, deployment)
     onAccess?.let { ValueRow(stringResource(R.string.api_access_row), null, it, leading = { RowIcon(Icons.Outlined.Hub) }) }
     tools?.reapply?.let { reapply ->
+        AppSettingRows(service, deployment, tools.reapplyOnce ?: { changed, target, _ -> reapply(changed, target) })
+        tools.dohAddress?.let { DohAddressRow(service, deployment, it, tools.persist) }
         if (service.id == ServiceID.SHAIRPORT_SYNC && deployment.usesAgent) {
             AirPlaySpeakerRows(service, deployment, reapply, tools.audioOutputs)
         }
@@ -139,13 +150,18 @@ private fun ServiceSettingsRows(
         if (service.id in PackagedAudioService.NAMED && deployment.usesAgent) {
             SpeakerNameRows(service, deployment, reapply)
         }
+        if (service.id == ServiceID.RASPOTIFY && deployment.usesAgent) {
+            SpotifyOutputRows(service, deployment, tools.audioOutputs, reapply)
+        }
+        if (service.id in PackagedAudioPower.POWERING && deployment.usesAgent) {
+            ServicePowerRows(service, deployment, reapply)
+        }
     }
     tools?.odio?.let { odio ->
-        if (service.id == ServiceID.ODIO && deployment.usesAgent) AudioHubRow(deployment, odio)
+        if (service.id == ServiceID.ODIO && deployment.usesAgent) AudioHubRow(deployment, odio, tools.audioOutputs)
     }
     SiteAddressRow(service, deployment, tools)
     HomeOnlyRow(service, deployment, tools?.homeOnly)
-    InternalCertificateRow(service, deployment, tools?.homeOnly)
 }
 
 /** The name row, wired to the store */

@@ -37,7 +37,7 @@ struct VPNClientNameSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("Device name", text: $name)
@@ -62,7 +62,7 @@ struct VPNClientNameSheet: View {
                 if dns.isEmpty { dns = defaultDNS }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 420, minHeight: 260)
             #endif
             .screenTitle("New device")
@@ -94,17 +94,23 @@ struct VPNClientConfigSheet: View {
     var onChangeDNS: (([String]) -> Void)?
     let onClose: () -> Void
 
-    @ObservedObject private var tunnel = TunnelController.shared
+    #if !STORE_EDITION
+    private var tunnel = TunnelController.shared
+    @State private var adoptionError: String?
+    @State private var handoffNote: LocalizedStringKey?
+    #endif
     @State private var sharing = false
     @State private var fileURL: URL?
     @State private var copied = false
-    @State private var adoptionError: String?
-    @State private var handoffNote: LocalizedStringKey?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
+                #if STORE_EDITION
+                openInAppSection
+                #else
                 thisDeviceSection
+                #endif
 
                 if configuration.qrIsUseful, let qr = VPNConfigQR.image(from: configuration.text) {
                     Section {
@@ -153,9 +159,7 @@ struct VPNClientConfigSheet: View {
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                 } header: {
-                    Text("Configuration")
-                } footer: {
-                    Text("This contains the device's keys. Anyone holding it can connect as this device — hand it over the way you would a password, and remove the device here if it leaks.")
+                    InfoSectionHeader("Configuration", note: "This contains the device's keys. Anyone holding it can connect as this device — hand it over the way you would a password, and remove the device here if it leaks.")
                 }
             }
             #if os(macOS)
@@ -174,6 +178,26 @@ struct VPNClientConfigSheet: View {
         }
     }
 
+    #if STORE_EDITION
+    /// The link, for the protocol's own app
+    @ViewBuilder
+    private var openInAppSection: some View {
+        #if !os(tvOS)
+        if case .openIn(let url) = VPNConfigurationHandoff.route(protocolID: protocolID,
+                                                                 text: configuration.text,
+                                                                 platform: .current) {
+            Section {
+                Button {
+                    open(url)
+                } label: {
+                    Label("Open in the protocol's app…", systemImage: "arrow.up.forward.app")
+                }
+                .rowActionButtonStyle()
+            }
+        }
+        #endif
+    }
+    #else
     // MARK: - This device
 
     @ViewBuilder
@@ -225,12 +249,21 @@ struct VPNClientConfigSheet: View {
         #else
         switch handoff {
         case .configurationProfile:
-            Button {
-                installProfile()
-            } label: {
-                Label("Install as a system profile…", systemImage: "gear.badge")
+            if let storeURL = missingHandlerStoreURL {
+                Button {
+                    open(storeURL)
+                } label: {
+                    Label("Get the WireGuard app first…", systemImage: "arrow.down.app")
+                }
+                .rowActionButtonStyle()
+            } else {
+                Button {
+                    installProfile()
+                } label: {
+                    Label("Install as a system profile…", systemImage: "gear.badge")
+                }
+                .rowActionButtonStyle()
             }
-            .rowActionButtonStyle()
         case .openIn(let url):
             Button {
                 open(url)
@@ -272,12 +305,23 @@ struct VPNClientConfigSheet: View {
         }
     }
 
+    /// Store page when the profile's handler app is missing
+    private var missingHandlerStoreURL: URL? {
+        #if os(macOS)
+        guard let bundleID = VPNConfigurationProfile.handlerBundleID(for: protocolID, on: .macOS),
+              NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) == nil
+        else { return nil }
+        return VPNConfigurationProfile.handlerStoreURL(for: protocolID, on: .macOS)
+        #else
+        return nil
+        #endif
+    }
+
     private func installProfile() {
         handoffNote = nil
         Task {
             do {
-                let data = try profileData()
-                let step = try await ProfileInstaller.install(data, fileName: profileFileName)
+                let step = try await ProfileInstaller.install(try profileData(), fileName: profileFileName)
                 handoffNote = step == .openSettings
                     ? "Finish installing it in Settings › General › VPN & Device Management."
                     : "Confirm the install in the prompt that just opened."
@@ -306,6 +350,8 @@ struct VPNClientConfigSheet: View {
         DeviceConfigurationOffers.profileFileName(from: configuration.fileName,
                                                    deviceName: device.name)
     }
+
+    #endif
 
     private func open(_ url: URL) {
         #if os(iOS) || os(tvOS)

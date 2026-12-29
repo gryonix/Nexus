@@ -44,6 +44,7 @@ import com.skaymer.gryonixnexus.app.ui.design.SymbolIcons
 import com.skaymer.gryonixnexus.catalog.ServiceRegistry
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.HostMetricsSnapshot
+import com.skaymer.gryonixnexus.servercontrol.MetricsIndicatorStyle
 import com.skaymer.gryonixnexus.servercontrol.SSHHostID
 
 /** One machine's strip on a server card: header, gauges, traffic */
@@ -54,38 +55,61 @@ fun MachineCardBlock(
     state: HostMetricsState,
     tint: Color,
     embedded: Boolean,
+    /** Half the row wide */
     compact: Boolean,
+    /** Four readings side by side */
+    small: Boolean,
+    style: MetricsIndicatorStyle,
     /** Rings, track or minimal; null draws the segmented bars */
     otherGauges: (@Composable () -> Unit)?,
     offline: @Composable () -> Unit,
 ) {
     val snapshot = state.snapshot.takeIf { state.errorMessage == null }
-    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (embedded) {
-                HostBadge(hostTitle(deployment, host), tint)
-            } else {
-                LeadingBadge(deployment, snapshot?.osID, tint)
-                Text(
-                    deployment.name,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = Gryonix.colors.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 220.dp),
-                )
+    val failed = state.errorMessage != null || state.snapshot == null && !state.isConnecting
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact || small) 6.dp else 10.dp)) {
+        MachineHeader(deployment, host, state, snapshot, tint, embedded, compact || small,
+            netInHeader = small && compact && embedded)
+        when {
+            failed -> offline()
+            small -> SmallReadings(snapshot, style, wide = !compact, netLine = compact && !embedded)
+            else -> {
+                if (otherGauges != null) otherGauges() else Gauges(snapshot, if (compact) 12 else 24)
+                TrafficGrid(snapshot)
             }
-            Box(Modifier.weight(1f)) {
-                if (!compact && host == deployment.servicesHost) ServiceIcons(deployment)
-            }
-            HeaderStatus(state, compact)
         }
-        if (state.errorMessage != null || state.snapshot == null && !state.isConnecting) {
-            offline()
+    }
+}
+
+/** The machine's name or badge, then its status */
+@Composable
+private fun MachineHeader(
+    deployment: Deployment,
+    host: SSHHostID,
+    state: HostMetricsState,
+    snapshot: HostMetricsSnapshot?,
+    tint: Color,
+    embedded: Boolean,
+    compact: Boolean,
+    netInHeader: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (embedded) {
+            HostBadge(hostTitle(deployment, host), tint)
         } else {
-            if (otherGauges != null) otherGauges() else Gauges(snapshot, if (compact) 12 else 24)
-            TrafficGrid(snapshot)
+            LeadingBadge(deployment, snapshot?.osID, tint)
+            Text(
+                deployment.name,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = Gryonix.colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
         }
+        Box(Modifier.weight(1f)) {
+            if (!compact && host == deployment.servicesHost) ServiceIcons(deployment)
+        }
+        if (netInHeader && state.snapshot != null) CompactNetLine(snapshot) else HeaderStatus(state, compact)
     }
 }
 
@@ -268,7 +292,7 @@ private fun GaugeRow(label: String, detail: String?, percent: Double?, fraction:
             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Gryonix.colors.label, maxLines = 1)
             Text(detail ?: "—", fontSize = 13.sp, color = Gryonix.colors.secondaryLabel, maxLines = 1,
                 modifier = Modifier.weight(1f))
-            Text(percent?.let { MetricsFormat.percent(it) } ?: "—", fontSize = 13.sp, color = Gryonix.colors.label, maxLines = 1)
+            com.skaymer.gryonixnexus.app.ui.design.LiveText(percent?.let { MetricsFormat.percent(it) } ?: "—", fontSize = 13.sp, color = Gryonix.colors.label)
         }
         SegmentedBar(fraction ?: 0.0, segments)
     }

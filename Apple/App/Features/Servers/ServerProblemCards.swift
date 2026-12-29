@@ -8,7 +8,7 @@ struct ServerProblemCards: View {
     @Binding var selection: ServerProblem?
     var explain: ((ServerProblem) -> Void)?
     @ObservedObject private var modules = ModuleSettings.shared
-    @AppStorage(Self.shownKey) private var shown = true
+    @AppStorage(ProblemSummaryMode.key) private var modeRaw = ""
     @AppStorage(Self.hiddenKey) private var hiddenRaw = ""
 
     static let shownKey = "servers.problemSummary"
@@ -28,14 +28,16 @@ struct ServerProblemCards: View {
     }
 
     var body: some View {
-        let tiles = Self.visible(hiddenRaw: hiddenRaw)
-        if shown, !tiles.isEmpty {
+        let tiles = ProblemSummaryMode.stored(modeRaw).tiles(
+            enabled: Self.visible(hiddenRaw: hiddenRaw), counts: counts, selection: selection)
+        if !tiles.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(tiles, id: \.self) { problem in
                         card(problem)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 if modules.isOn(.ai), let explain, let selection {
                     Button { explain(selection) } label: {
                         Label("Explain", systemImage: "sparkles")
@@ -59,10 +61,11 @@ struct ServerProblemCards: View {
                     .minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .tileFrame()
             .padding(10)
-            .background(chosen ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 12))
+            .glassPanel(in: RoundedRectangle(cornerRadius: 12),
+                        fallback: chosen ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12),
+                        tint: chosen ? Color.accentColor.opacity(0.25) : nil)
             .foregroundStyle(count > 0 ? Self.tint(problem) : Color.secondary)
         }
         .buttonStyle(.plain)
@@ -93,5 +96,17 @@ struct ServerProblemCards: View {
         case .diskAlmostFull: return .orange
         case .updatesPending: return .blue
         }
+    }
+}
+
+private extension View {
+    /// Equal tiles; on the Mac, sized by their own text
+    @ViewBuilder
+    func tileFrame() -> some View {
+        #if os(macOS)
+        frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
+        #else
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #endif
     }
 }

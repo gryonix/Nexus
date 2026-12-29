@@ -1,6 +1,8 @@
 public struct WireGuardVPNService: ManagedService {
     public let id = ServiceID.wireguardVPN
     public let displayName = "WireGuard"
+    public let companionApps = [CompanionApp(name: "WireGuard", appStoreID: "1441195209",
+        iosURLScheme: nil, androidPackage: "com.wireguard.android")]
     public let systemImage = "network.badge.shield.half.filled"
     public let category = ServiceCategory.vpn
     public let runtime = ServiceRuntime.docker(composeProject: VPNPanelService.composeProject)

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Key-only login, per account on the host
 struct SSHAccessView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var confirming: PendingChange?
 
     /// What the tapped switch would do

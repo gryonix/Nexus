@@ -8,7 +8,8 @@ import SwiftUI
 extension DashboardViewModel {
     /// A service's given name here, or the catalog one
     func title(of service: any ManagedService) -> String {
-        ServiceOwnNames.shared.title(service, server: deployment.id)
+        _ = serviceNamesRevision
+        return ServiceOwnNames.shared.title(service, server: deployment.id)
     }
 
     func title(of id: ServiceID) -> String {
@@ -28,7 +29,7 @@ extension DashboardViewModel {
             }
         }
         store.adopt(server: server, names: names)
-        objectWillChange.send()
+        serviceNamesRevision &+= 1
     }
 
     /// Names a service on the server, or only here
@@ -41,7 +42,7 @@ extension DashboardViewModel {
         } else {
             store.set(name, service: service, server: server, sent: !deployment.usesAgent)
         }
-        objectWillChange.send()
+        serviceNamesRevision &+= 1
     }
 
     private func serverNames(afterNaming service: ServiceID, _ name: String) async -> [String: String]? {

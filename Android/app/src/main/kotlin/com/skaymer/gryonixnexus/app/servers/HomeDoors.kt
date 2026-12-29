@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 class HomeDoors(
     private val scope: CoroutineScope,
     private val client: suspend (Deployment) -> AgentClient,
-    private val addServices: (String, Set<ServiceID>) -> Unit = { _, _ -> },
+    private val syncServices: (String, Set<ServiceID>, List<String>) -> Unit = { _, _, _ -> },
 ) {
     private val _doors = MutableStateFlow<Map<String, Map<String, Int>>>(emptyMap())
     val doors: StateFlow<Map<String, Map<String, Int>>> = _doors.asStateFlow()
@@ -44,7 +44,7 @@ class HomeDoors(
             _mesh.value = if (state.mesh_address.isEmpty()) _mesh.value - key else _mesh.value + (key to state.mesh_address)
             _health.value = state.agent_health?.let { _health.value + (key to it) } ?: (_health.value - key)
             val found = AgentServiceMapping.installedByApp(state.services.map { it.id to it.installed_outside })
-            if (found.isNotEmpty()) addServices(key, found)
+            syncServices(key, found, state.services.map { it.id })
         }
     }
 

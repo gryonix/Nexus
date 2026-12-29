@@ -5,7 +5,7 @@ import SwiftUI
 
 @available(macOS 15.0, *)
 struct ModelsView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var listing = LocalModels.Listing()
     @State private var loading = true

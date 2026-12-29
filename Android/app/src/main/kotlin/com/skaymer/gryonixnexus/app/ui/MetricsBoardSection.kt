@@ -106,6 +106,7 @@ fun MetricsSection(
     var adding by rememberSaveable { mutableStateOf(false) }
     var exploring by rememberSaveable { mutableStateOf<String?>(null) }
     var arranging by rememberSaveable { mutableStateOf(false) }
+    var editingCharts by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(deployments) { panels.prune(deployments) }
     LaunchedEffect(stored, deployments) { board.update(stored, deployments) }
@@ -146,6 +147,7 @@ fun MetricsSection(
             when (bar.pending) {
                 MetricsBarCommands.Command.ADD_PANEL -> adding = true
                 MetricsBarCommands.Command.ARRANGE -> arranging = true
+                MetricsBarCommands.Command.CHARTS -> editingCharts = true
                 null -> Unit
             }
             if (bar.pending != null) bar.taken()
@@ -209,6 +211,11 @@ fun MetricsSection(
         }
     }
 
+    if (editingCharts) {
+        val appStore = (androidx.compose.ui.platform.LocalContext.current.applicationContext
+            as com.skaymer.gryonixnexus.app.GryonixApplication).store
+        LookSettingsSheet(LookSettings.CHARTS, appStore) { editingCharts = false }
+    }
     if (arranging) {
         ArrangePanelsDialog(
             panels = panels,
@@ -375,6 +382,7 @@ private fun PanelHeader(
 private fun metricSymbol(metric: HistoryMetric): String = when (metric) {
     HistoryMetric.CPU -> "cpu"
     HistoryMetric.MEMORY -> "memorychip"
+    HistoryMetric.SWAP -> "memorychip"
     HistoryMetric.DISK -> "internaldrive"
     HistoryMetric.NETWORK -> "network"
     HistoryMetric.DISK_IO -> "arrow.up.arrow.down.circle"
@@ -387,6 +395,7 @@ private fun metricSymbol(metric: HistoryMetric): String = when (metric) {
 private fun metricKey(metric: HistoryMetric): String = when (metric) {
     HistoryMetric.CPU -> "cpu"
     HistoryMetric.MEMORY -> "mem"
+    HistoryMetric.SWAP -> "swap"
     HistoryMetric.DISK -> "disk"
     HistoryMetric.NETWORK -> "net"
     HistoryMetric.DISK_IO -> "io"

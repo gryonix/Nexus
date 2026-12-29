@@ -202,7 +202,7 @@ struct PermissionsOnboardingModifier: ViewModifier {
             PermissionsOnboardingView(onFinish: finish)
         }
         #else
-        content.sheet(isPresented: presented) {
+        content.paneSheet(isPresented: presented) {
             PermissionsOnboardingView(onFinish: finish)
                 .frame(minWidth: 480, minHeight: 560)
         }

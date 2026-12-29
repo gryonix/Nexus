@@ -6,7 +6,7 @@ import SwiftUI
 struct BackupPartsView: View {
     typealias Scope = BackupPartScope
 
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let scope: Scope
 
     var body: some View {
@@ -23,11 +23,11 @@ struct BackupPartsView: View {
             if let error = viewModel.backupPartsError {
                 Label(error, systemImage: HealthLevel.critical.systemImageName)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .bottomBarClearance()
         .screenTitle(scope == .regular ? "What to copy" : "Copy before updating")

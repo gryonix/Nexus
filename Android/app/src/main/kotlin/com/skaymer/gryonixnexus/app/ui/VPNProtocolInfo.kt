@@ -123,7 +123,7 @@ private val CELL = 64.dp
 
 /** "●●○", the same in every language */
 @Composable
-private fun Dots(value: Int) {
+internal fun Dots(value: Int) {
     Row(Modifier.width(CELL), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         repeat(3) { index ->
             Box(

@@ -17,6 +17,7 @@ public struct N8NService: ManagedService {
 
     public let id = ServiceID.n8n
     public let displayName = "n8n"
+    public let adminPath: String? = "/settings"
     public let systemImage = "arrow.triangle.branch"
     public let category = ServiceCategory.automation
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)
@@ -34,6 +35,11 @@ public struct N8NService: ManagedService {
     public func baseURL(_ context: ServiceContext) -> String {
         "https://\(hostname(context))/"
     }
+
+    static let smtpNames = SMTPNames(
+        service: "n8n", fixed: [("N8N_EMAIL_MODE", "smtp")], host: "N8N_SMTP_HOST", port: "N8N_SMTP_PORT",
+        security: "N8N_SMTP_SSL", securityValues: ["false", "true", "false"], username: "N8N_SMTP_USER",
+        password: "N8N_SMTP_PASS", from: "N8N_SMTP_SENDER")
 
     public func composeFile(_ context: ServiceContext) -> ComposeFile? {
         let path = context.settings.n8nPath
@@ -79,7 +85,7 @@ public struct N8NService: ManagedService {
                   # UTC rather than the server's, which on a rented VPS is
                   # whatever the provider set: a fixed, stated zone is one the
                   # owner can convert from, and it is changed in the workflow.
-                  GENERIC_TIMEZONE: UTC
+                  GENERIC_TIMEZONE: \(AppSettingEnvLines.n8nTimezone(context.settings))\(AppSettingEnvLines.n8n(context.settings))\(SMTPEnvironment.lines(context, Self.smtpNames))
                 volumes:
                   - \(path)/data:/home/node/.n8n
                 ports:

@@ -38,9 +38,7 @@ struct DataPlacementSection: View {
                 Text("Main disk").tag(false)
             }
         } header: {
-            Text("Where should the data go?")
-        } footer: {
-            Text("This server has a RAID array. Files, photos and other data of the new services can live on it instead of the main disk.")
+            InfoSectionHeader("Where should the data go?", note: "This server has a RAID array. Files, photos and other data of the new services can live on it instead of the main disk.")
         }
     }
 }
@@ -255,9 +253,7 @@ private struct ExistingArraysSection: View {
                 }
             }
         } header: {
-            Text("RAID arrays on this server")
-        } footer: {
-            Text("Arrays found on the disks are brought back as they are — assembled and mounted, never formatted. Their disks are not offered for a new array.")
+            InfoSectionHeader("RAID arrays on this server", note: "Arrays found on the disks are brought back as they are — assembled and mounted, never formatted. Their disks are not offered for a new array.")
         }
     }
 

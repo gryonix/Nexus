@@ -79,7 +79,7 @@ struct WidgetGalleryView: View {
         guard let snapshot = entry.snapshot else {
             return UIL10n.string("No snapshot has been written yet — open a server's VPN devices and come back.")
         }
-        let age = TunnelPresentation.age(of: snapshot.generatedAt)
+        let age = ReadingAge.text(of: snapshot.generatedAt)
         return UIL10n.string("Snapshot from %@ — %lld servers, %lld devices.",
                              age, snapshot.servers.count, snapshot.deviceCount)
     }
@@ -92,7 +92,11 @@ struct WidgetGalleryView: View {
     }
 
     private func gallery(_ family: WidgetFamily, label: String) -> some View {
+        #if STORE_EDITION
+        sized(DevicesWidgetView(entry: shown, familyOverride: family), family, label: label)
+        #else
         sized(VPNStatusWidgetView(entry: shown, familyOverride: family), family, label: label)
+        #endif
     }
 
     /// One widget at the size WidgetKit would give it

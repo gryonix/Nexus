@@ -26,6 +26,8 @@ public struct FleetSnapshot: Codable, Sendable, Equatable {
         public var backups: BackupsSummary?
         /// How many services have something to pull
         public var updates: UpdatesSummary?
+        /// Each machine of a multi-machine deployment
+        public var machines: [Machine]?
 
         public init(id: UUID, name: String, protocols: [ProtocolDevices] = [],
                     failure: String? = nil, metrics: Reading? = nil,
@@ -49,11 +51,53 @@ public struct FleetSnapshot: Codable, Sendable, Equatable {
 
         public var deviceCount: Int { protocols.reduce(0) { $0 + $1.deviceCount } }
 
+        public var newestReadingDate: Date? {
+            [metrics?.takenAt, services?.takenAt, security?.takenAt,
+             backups?.takenAt, updates?.takenAt].compactMap { $0 }.max()
+        }
+
+        /// Has nothing been heard for longer than a push round?
+        public func isSilent(now: Date = Date()) -> Bool {
+            guard let newest = newestReadingDate else { return false }
+            return now.timeIntervalSince(newest) > FleetSnapshot.silentAfter
+        }
+
+        /// Lists the deployment's machines, keeping their readings
+        public mutating func expectMachines(_ labels: [String]) {
+            guard labels.count > 1 else { machines = nil; return }
+            let known = machines ?? []
+            machines = labels.map { label in
+                Machine(label: label, reading: known.first { $0.label == label }?.reading)
+            }
+        }
+
+        /// Stores one machine's reading
+        public mutating func record(_ reading: Reading, isServicesMachine: Bool) {
+            if isServicesMachine || machines == nil { metrics = reading }
+            guard var list = machines else { return }
+            if let index = list.firstIndex(where: { $0.label == reading.machineLabel }) {
+                list[index].reading = reading
+            } else {
+                list.append(Machine(label: reading.machineLabel, reading: reading))
+            }
+            machines = list
+        }
+
         /// "WireGuard · OpenVPN" — the protocols that actually hold devices
         public var protocolSummary: String {
             protocols.filter { $0.deviceCount > 0 }
                 .map(\.protocolID.displayName)
                 .joined(separator: " · ")
+        }
+    }
+
+    public struct Machine: Codable, Sendable, Equatable {
+        public var label: String
+        public var reading: Reading?
+
+        public init(label: String, reading: Reading? = nil) {
+            self.label = label
+            self.reading = reading
         }
     }
 
@@ -89,6 +133,10 @@ public struct FleetSnapshot: Codable, Sendable, Equatable {
         }
 
         public var age: TimeInterval { Date().timeIntervalSince(takenAt) }
+
+        public func isSilent(now: Date = Date()) -> Bool {
+            now.timeIntervalSince(takenAt) > FleetSnapshot.silentAfter
+        }
     }
 
     public struct ServicesSummary: Codable, Sendable, Equatable {
@@ -96,11 +144,14 @@ public struct FleetSnapshot: Codable, Sendable, Equatable {
         /// Services with at least one container that is not healthy
         public var needingAttention: Int
         public var takenAt: Date
+        /// Ids of the services needing attention, when known
+        public var down: [String]?
 
-        public init(total: Int, needingAttention: Int, takenAt: Date) {
+        public init(total: Int, needingAttention: Int, takenAt: Date, down: [String]? = nil) {
             self.total = total
             self.needingAttention = needingAttention
             self.takenAt = takenAt
+            self.down = down
         }
 
         public var allWell: Bool { needingAttention == 0 && total > 0 }
@@ -191,7 +242,12 @@ public struct FleetSnapshot: Codable, Sendable, Equatable {
 
     // MARK: - The fleet at a glance
 
-    public var serversWithServiceReadings: [Server] { servers.filter { $0.services != nil } }
+    /// Past the slowest push round of six hours
+    public static let silentAfter: TimeInterval = 7 * 3600
+
+    public var serversWithServiceReadings: [Server] {
+        servers.filter { $0.services != nil && !$0.isSilent() }
+    }
 
     public var totalServices: Int {
         serversWithServiceReadings.reduce(0) { $0 + ($1.services?.total ?? 0) }
@@ -201,16 +257,14 @@ public struct FleetSnapshot: Codable, Sendable, Equatable {
         serversWithServiceReadings.reduce(0) { $0 + ($1.services?.needingAttention ?? 0) }
     }
 
-    /// Machines whose last reading failed
-    public var unreachableServerCount: Int { servers.filter { $0.failure != nil }.count }
+    /// Machines whose last reading failed or that went quiet
+    public var unreachableServerCount: Int { servers.filter { $0.failure != nil || $0.isSilent() }.count }
 
+    /// The stalest of the servers still reporting
     public var oldestReadingAge: TimeInterval? {
-        let dates = servers.compactMap { server -> Date? in
-            [server.metrics?.takenAt, server.services?.takenAt,
-             server.security?.takenAt, server.backups?.takenAt,
-             server.updates?.takenAt].compactMap { $0 }.max()
-        }
-        guard let oldest = dates.min() else { return nil }
+        let dates = servers.compactMap(\.newestReadingDate)
+        let fresh = dates.filter { Date().timeIntervalSince($0) <= Self.silentAfter }
+        guard let oldest = fresh.min() ?? dates.max() else { return nil }
         return Date().timeIntervalSince(oldest)
     }
 
@@ -369,6 +423,16 @@ public struct FleetSnapshotStore: Sendable {
         return file.write(snapshot)
     }
 
+    /// Keeps only the given servers
+    @discardableResult
+    public func keepServers(_ ids: Set<UUID>) -> Bool {
+        guard var snapshot = file.read() else { return false }
+        let before = snapshot.servers.count
+        snapshot.servers.removeAll { !ids.contains($0.id) }
+        guard snapshot.servers.count != before else { return false }
+        return file.write(snapshot)
+    }
+
     @discardableResult
     public func forgetServer(id: UUID) -> Bool {
         guard var snapshot = file.read() else { return false }
@@ -393,6 +457,8 @@ public enum AppLink {
         case operation(UUID)
         /// A server job, by its agent id
         case job(String)
+        /// One section of the app, by its tab name
+        case section(String)
     }
 
     public static func url(for destination: Destination) -> URL {
@@ -402,6 +468,7 @@ public enum AppLink {
         case .app: return URL(string: "\(scheme)://open")!
         case .operation(let id): return URL(string: "\(scheme)://operation/\(id.uuidString)")!
         case .job(let id): return URL(string: "\(scheme)://job/\(id)")!
+        case .section(let name): return URL(string: "\(scheme)://section/\(name)")!
         }
     }
 
@@ -419,6 +486,9 @@ public enum AppLink {
         case "job":
             let raw = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             return raw.isEmpty ? nil : .job(raw)
+        case "section":
+            let raw = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            return raw.isEmpty ? nil : .section(raw)
         default: return nil
         }
     }

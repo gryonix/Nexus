@@ -41,6 +41,7 @@ private struct EnergyNowSection: View {
                 Text(verbatim: point?.powerWatts.map(EnergyFormat.watts) ?? "—")
                     .font(.largeTitle.weight(.semibold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                 Spacer()
             }
             Text(EnergySourceText.describe(point?.powerSource))
@@ -91,6 +92,7 @@ private struct EnergyCostSection: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
         }
     }

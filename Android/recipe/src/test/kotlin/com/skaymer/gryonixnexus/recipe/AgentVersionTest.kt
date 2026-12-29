@@ -106,4 +106,21 @@ class AgentBundledVersionTest {
         val packed = packedVersion()
         assertTrue(packed.isNotEmpty() && packed.first().isDigit(), "agent-src.version holds no version: $packed")
     }
+
+    @Test
+    fun `only agents from the first date apply post-quantum Reality`() {
+        assertFalse(AgentVersion.appliesRealityPostQuantum(null))
+        assertFalse(AgentVersion.appliesRealityPostQuantum(""))
+        assertFalse(AgentVersion.appliesRealityPostQuantum("26.12.2"))
+        assertFalse(AgentVersion.appliesRealityPostQuantum("26.12.4-3"))
+        assertTrue(AgentVersion.appliesRealityPostQuantum("26.12.5"))
+        assertTrue(AgentVersion.appliesRealityPostQuantum("26.12.5-1"))
+        assertTrue(AgentVersion.appliesRealityPostQuantum("27.1.2"))
+    }
+
+    @Test
+    fun `a day that is not a date does not crash the comparison`() {
+        assertFalse(AgentVersion.isNewer("26.11.0", than = "26.11.16"))
+        assertTrue(AgentVersion.isNewer("26.11.16", than = "26.11.0"))
+    }
 }

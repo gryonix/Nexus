@@ -10,6 +10,11 @@ enum AgentConnection {
     struct Session {
         let client: AgentClient
         let runner: any SSHCommandRunner
+
+        /// Lets go of the runner; a shared one stays open
+        func release(deploymentID: UUID) async {
+            await DashboardSessionFactory.release(runner, deploymentID: deploymentID)
+        }
     }
 
     static func open(deployment: Deployment, shared: Bool = false, host: SSHHostID? = nil) async throws -> Session {

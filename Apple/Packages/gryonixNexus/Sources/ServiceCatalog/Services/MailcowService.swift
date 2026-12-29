@@ -14,6 +14,7 @@ public struct MailcowService: MailEngineService {
 
     public let id = ServiceID.mailcow
     public let displayName = "Mailcow"
+    public let adminPath: String? = "/admin"
     public let systemImage = "envelope.badge"
     public let category = ServiceCategory.mail
     public let runtime = ServiceRuntime.docker(composeProject: Self.composeProject)

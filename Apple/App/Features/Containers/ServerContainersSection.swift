@@ -40,7 +40,7 @@ struct ServerContainersSection: View {
                                preferences: preferences, edits: edits,
                                inspecting: $inspecting, busyKey: $busyKey)
                 .task { await model.load([deployment]) }
-                .sheet(item: $inspecting) { inspected in
+                .paneSheet(item: $inspecting) { inspected in
                     ContainerDetailSheet(container: inspected.container) { name in
                         try await model.detail(for: name, on: inspected.deployment)
                     }

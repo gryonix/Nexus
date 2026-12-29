@@ -85,6 +85,12 @@ object WidgetFeed {
         if (store.forgetServer(deploymentID)) refresh()
     }
 
+    /** Widgets keep only servers still in the list */
+    fun keepOnly(deploymentIDs: Set<String>) {
+        val store = store() ?: return
+        if (store.keepServers(deploymentIDs)) refresh()
+    }
+
     private fun server(deployment: Deployment, change: (FleetSnapshot.Server) -> FleetSnapshot.Server) {
         if (DemoDeployments.isDemoID(deployment.id)) return
         val store = store() ?: return

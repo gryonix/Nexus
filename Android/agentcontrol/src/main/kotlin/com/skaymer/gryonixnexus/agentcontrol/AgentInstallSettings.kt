@@ -3,12 +3,14 @@ package com.skaymer.gryonixnexus.agentcontrol
 import com.skaymer.gryonixnexus.catalog.ServiceID
 import com.skaymer.gryonixnexus.catalog.ServiceRegistry
 import com.skaymer.gryonixnexus.catalog.ServiceSettings
+import com.skaymer.gryonixnexus.catalog.appSettingEntries
 
 object AgentInstallSettings {
     fun map(settings: ServiceSettings): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         val groups = listOf(::mail, ::passwords, ::mediaAndAI, ::games, ::git, ::network, ::vpn, ::security)
         for (group in groups) out.putAll(group(settings))
+        out.putAll(settings.appSettingEntries)
         return out
     }
 
@@ -18,6 +20,7 @@ object AgentInstallSettings {
         out["mailu_path"] = settings.mailuPath
         out["mailu_subnet"] = settings.mailuSubnet
         out["docker_mailserver_path"] = settings.dockerMailserverPath
+        out["stalwart_path"] = settings.stalwartPath
         return out
     }
 
@@ -57,6 +60,9 @@ object AgentInstallSettings {
         out["shairport_options"] = settings.shairportOptions
         out["uxplay_name"] = settings.uxplayName
         out["speaker_name"] = settings.speakerName
+        out["spotify_output"] = settings.spotifyOutput
+        out["spotify_mixer"] = settings.spotifyMixer
+        out["power_options"] = settings.powerOptions
         out["odio_path"] = settings.odioPath
         out["odio_hostname"] = settings.odioHostname
         out["ollama_path"] = settings.ollamaPath
@@ -142,6 +148,7 @@ object AgentInstallSettings {
         out["xray_reality_path"] = settings.xrayRealityPath
         out["xray_reality_port"] = settings.xrayRealityPort.toString()
         out["xray_reality_sni"] = settings.xrayRealitySNI
+        out["xray_reality_post_quantum"] = if (settings.xrayRealityPostQuantum) "true" else "false"
         out["openvpn_path"] = settings.openVPNPath
         out["openvpn_port"] = settings.openVPNPort.toString()
         return out
@@ -155,7 +162,7 @@ object AgentInstallSettings {
 
     /** Every key [map] produces, as data */
     val keys: Set<String> = setOf(
-        "mailcow_path", "mailu_path", "mailu_subnet", "docker_mailserver_path",
+        "mailcow_path", "mailu_path", "mailu_subnet", "docker_mailserver_path", "stalwart_path",
         "vaultwarden_hostname", "vaultwarden_container", "vaultwarden_data_path",
         "vaultwarden_allow_signups",
         "psono_hostname", "psono_path", "passbolt_hostname", "passbolt_path",
@@ -164,7 +171,7 @@ object AgentInstallSettings {
         "jellyfin_hostname", "jellyfin_path", "jellyfin_media_path",
         "home_assistant_hostname", "home_assistant_path", "machine_at_home",
         "shairport_path", "shairport_mode", "shairport_name", "shairport_output", "shairport_options",
-        "uxplay_name", "speaker_name", "odio_path", "odio_hostname",
+        "uxplay_name", "speaker_name", "spotify_output", "spotify_mixer", "power_options", "odio_path", "odio_hostname",
         "ollama_path", "open_webui_path", "open_webui_hostname", "open_webui_allow_signups", "litellm_path", "litellm_hostname", "anythingllm_path", "anythingllm_hostname", "qdrant_path", "searxng_path", "openclaw_path", "openclaw_hostname",
         "minecraft_java_path", "minecraft_java_version", "minecraft_java_flavour",
         "minecraft_java_memory_mb", "minecraft_java_port", "minecraft_java_accepts_eula",
@@ -184,7 +191,7 @@ object AgentInstallSettings {
         "vpn_hostname", "vpn_client_access", "wireguard_vpn_port",
         "amnezia_wg_path", "amnezia_wg_port",
         "shadowsocks_path", "shadowsocks_port",
-        "xray_reality_path", "xray_reality_port", "xray_reality_sni",
+        "xray_reality_path", "xray_reality_port", "xray_reality_sni", "xray_reality_post_quantum",
         "openvpn_path", "openvpn_port",
         "crowdsec_enabled",
     )

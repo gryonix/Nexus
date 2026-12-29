@@ -5,9 +5,9 @@ import SwiftUI
 extension HealthLevel {
     var color: Color {
         switch self {
-        case .ok: return .green
-        case .warning: return .yellow
-        case .critical: return .red
+        case .ok: return StatusColor.ok
+        case .warning: return StatusColor.warning
+        case .critical: return StatusColor.critical
         case .unknown: return .secondary
         }
     }
@@ -27,7 +27,7 @@ struct StatusRow<Value>: View {
             case .idle:
                 Text("—").foregroundStyle(.secondary)
             case .loading:
-                ProgressView().controlSize(.small)
+                LoadingPlaceholder(width: 40)
             case .loaded(let value):
                 Image(systemName: health(value).systemImageName)
                     .foregroundStyle(health(value).color)
@@ -35,7 +35,7 @@ struct StatusRow<Value>: View {
                     .accessibilityLabel(text(value))
             case .failed(let message):
                 Label(message, systemImage: HealthLevel.critical.systemImageName)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
                     .font(.caption)
                     .lineLimit(2)
             }
@@ -131,13 +131,7 @@ struct UsageBarRow: View {
         totalBytes > 0 ? Double(usedBytes) / Double(totalBytes) : 0
     }
 
-    private var tint: Color {
-        switch fraction {
-        case ..<0.75: return .green
-        case ..<0.9: return .yellow
-        default: return .red
-        }
-    }
+    private var tint: Color { LoadColor.tint(for: fraction) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -148,6 +142,7 @@ struct UsageBarRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
             }
             ProgressView(value: min(fraction, 1))
                 .tint(tint)
@@ -176,6 +171,7 @@ struct WGStatusView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
 
@@ -318,11 +314,11 @@ struct ContainerHealthSummary: View {
             Text("—").foregroundStyle(.secondary)
         } else if unhealthy == 0 {
             Label("All systems healthy!", systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(StatusColor.ok)
                 .font(.callout)
         } else {
             Label("\(unhealthy) need attention", systemImage: HealthLevel.warning.systemImageName)
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
                 .font(.callout)
         }
     }
@@ -335,34 +331,6 @@ enum ContainerName {
         tokens.removeAll { $0.isEmpty || $0 == "mailcow" || $0 == "mailcowdockerized" }
         let words = tokens.map { $0.prefix(1).uppercased() + $0.dropFirst() }
         return words.isEmpty ? raw : words.joined(separator: " ")
-    }
-}
-
-struct BackupListView: View {
-    let entries: [BackupEntry]
-
-    var body: some View {
-        if entries.isEmpty {
-            Text("No backups")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(entries, id: \.name) { entry in
-                    HStack {
-                        Text(entry.displayName)
-                            .font(.caption)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Spacer()
-                        Text("\(entry.sizeText) · \(entry.dateText)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -400,6 +368,7 @@ struct LongOperationSheet: View {
     @State private var shareFileURL: URL?
     @State private var showingShareSheet = false
     @State private var updatingDNS = false
+    @State private var dnsResult: [String] = []
 
     private var asksForDNS: Binding<Bool> {
         Binding(get: { operation.isFinished && operation.dnsUpdate != nil && !updatingDNS },
@@ -407,41 +376,20 @@ struct LongOperationSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 10) {
-                    if !operation.isFinished || updatingDNS {
-                        ProgressView()
-                    } else if operation.errorMessage != nil {
-                        Image(systemName: HealthLevel.critical.systemImageName)
-                            .foregroundStyle(.red)
-                    } else {
-                        Image(systemName: HealthLevel.ok.systemImageName)
-                            .foregroundStyle(.green)
-                    }
-                    Text(operation.errorMessage ?? operation.progressText)
-                        .font(.callout)
-                }
+                statusRow
 
                 if let notice = operation.notice {
                     Label(notice, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(StatusColor.warning)
                         .textSelection(.enabled)
                 }
 
                 shareRow
 
-                if operation.isFinished {
-                    RefusalAdviceView(errorText: operation.errorMessage)
-                }
-
-                if operation.isFinished, operation.errorMessage != nil {
-                    AIExplainButton(context: {
-                        AIExplain.operation(title: operation.title, error: operation.errorMessage,
-                                            log: operation.log)
-                    }, after: onDismiss)
-                }
+                finishedRows
 
                 if !operation.log.isEmpty {
                     OperationLogView(log: operation.log)
@@ -471,16 +419,56 @@ struct LongOperationSheet: View {
             #endif
             .shareSheet(isPresented: $showingShareSheet,
                         items: shareFileURL.map { [$0] } ?? [])
-            .alert("The DNS records need updating", isPresented: asksForDNS, presenting: operation.dnsUpdate) { update in
-                Button("Update") { updateDNS(update) }
-                Button("Later", role: .cancel) { operation.dnsUpdate = nil }
+            .alert(dnsTitle, isPresented: asksForDNS, presenting: operation.dnsUpdate) { update in
+                if update.byHand {
+                    Button("Copy") { copyRecords(update) }
+                    Button("Done", role: .cancel) { operation.dnsUpdate = nil }
+                } else {
+                    Button("Update") { updateDNS(update) }
+                    Button("Later", role: .cancel) { operation.dnsUpdate = nil }
+                }
             } message: { update in
-                Text(verbatim: update.summary)
+                Text(verbatim: update.byHand ? update.manualText : update.summary)
             }
+        }
+        .alert("The DNS records need updating", isPresented: showsDNSResult) {
+            Button("OK", role: .cancel) { dnsResult = [] }
+        } message: {
+            Text(verbatim: dnsResult.joined(separator: "\n"))
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 360)
         #endif
+    }
+
+    private var statusRow: some View {
+        HStack(spacing: 10) {
+            if !operation.isFinished || updatingDNS {
+                ProgressView()
+            } else if operation.errorMessage != nil {
+                Image(systemName: HealthLevel.critical.systemImageName)
+                    .foregroundStyle(StatusColor.critical)
+            } else {
+                Image(systemName: HealthLevel.ok.systemImageName)
+                    .foregroundStyle(StatusColor.ok)
+            }
+            Text(operation.errorMessage ?? operation.progressText)
+                .font(.callout)
+        }
+    }
+
+    @ViewBuilder
+    private var finishedRows: some View {
+        if operation.isFinished {
+            RefusalAdviceView(errorText: operation.errorMessage)
+            RemoveContainerButton(operation: operation, onDismiss: onDismiss)
+        }
+        if operation.isFinished, operation.errorMessage != nil {
+            AIExplainButton(context: {
+                AIExplain.operation(title: operation.title, error: operation.errorMessage,
+                                    log: operation.log)
+            }, after: onDismiss)
+        }
     }
 
     @ViewBuilder
@@ -505,10 +493,20 @@ struct LongOperationSheet: View {
                 if let shareError {
                     Label(shareError, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                 }
             }
         }
+    }
+
+    private var dnsTitle: Text {
+        operation.dnsUpdate?.byHand == true
+            ? Text("Change the DNS record by hand")
+            : Text("The DNS records need updating")
+    }
+
+    private var showsDNSResult: Binding<Bool> {
+        Binding(get: { !dnsResult.isEmpty }, set: { if !$0 { dnsResult = [] } })
     }
 
     private func updateDNS(_ update: ServiceDNSPublisher.Update) {
@@ -517,8 +515,23 @@ struct LongOperationSheet: View {
             let lines = await update.apply()
             operation.dnsUpdate = nil
             updatingDNS = false
-            if !lines.isEmpty { operation.notice = lines.joined(separator: "\n") }
+            if !lines.isEmpty {
+                operation.notice = lines.joined(separator: "\n")
+                dnsResult = lines
+            }
         }
+    }
+
+    private func copyRecords(_ update: ServiceDNSPublisher.Update) {
+        let text = update.records.joined(separator: "\n")
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #elseif os(iOS)
+        UIPasteboard.general.string = text
+        #endif
+        operation.notice = update.manualText
+        operation.dnsUpdate = nil
     }
 
     private func prepareShare(path: String, download: @escaping (String) async throws -> Data) {
@@ -562,7 +575,7 @@ struct PassphraseSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     SecureField("Encryption password", text: $passphrase)
@@ -572,7 +585,7 @@ struct PassphraseSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 420, minHeight: 260)
             #endif
             .screenTitle("Backup Password")

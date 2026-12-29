@@ -40,6 +40,19 @@ final class AgentMailboxOperationsTests: XCTestCase {
                                             hasEngine: false), .ssh)
     }
 
+    func testMailcowAndMailuMailboxesNeedTheAgent() {
+        XCTAssertEqual(MailboxRouting.engine(in: [ServiceID.dockerMailserver], usesAgent: false),
+                       .dockerMailserver)
+        XCTAssertEqual(MailboxRouting.engine(in: [ServiceID.mailcow], usesAgent: true), .mailcow)
+        XCTAssertEqual(MailboxRouting.engine(in: [ServiceID.mailu], usesAgent: true), .mailu)
+        XCTAssertEqual(MailboxRouting.engine(in: [ServiceID.stalwart], usesAgent: true), .stalwart)
+        XCTAssertEqual(MailboxRouting.engine(in: [ServiceID.mailcow, .stalwart], usesAgent: true), .stalwart)
+        XCTAssertEqual(MailboxRouting.engine(in: [ServiceID.dockerMailserver, .stalwart], usesAgent: true), .stalwart)
+        XCTAssertNil(MailboxRouting.engine(in: [ServiceID.stalwart], usesAgent: false))
+        XCTAssertNil(MailboxRouting.engine(in: [ServiceID.mailcow], usesAgent: false))
+        XCTAssertNil(MailboxRouting.engine(in: [ServiceID.nextcloud], usesAgent: true))
+    }
+
     func testAnAgentlessDeploymentKeepsUsingTheWrapperOverSSH() {
         XCTAssertEqual(MailboxRouting.route(usesAgent: false, agentTransportAvailable: true,
                                             hasEngine: true), .ssh)

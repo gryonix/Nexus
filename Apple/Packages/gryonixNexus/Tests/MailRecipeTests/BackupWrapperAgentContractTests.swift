@@ -68,7 +68,7 @@ final class BackupWrapperAgentContractTests: XCTestCase {
     }
     func testTheCatalogsBackupCapableSetMatchesTheAgentsOwnList() {
         let agentsList: Set<String> = [
-            "mailcow", "mailu", "docker-mailserver",
+            "mailcow", "mailu", "docker-mailserver", "stalwart",
             "vaultwarden", "psono", "passbolt",
             "nextcloud", "seafile", "immich", "photoprism",
             "forgejo", "gitlab", "jellyfin",
@@ -98,7 +98,7 @@ final class BackupWrapperAgentContractTests: XCTestCase {
 
     func testTheCatalogsRestorableAndUpdatableSetsMatchTheAgentsOwnLists() {
         let agentsRestorable: Set<String> = [
-            "mailcow", "mailu", "docker-mailserver",
+            "mailcow", "mailu", "docker-mailserver", "stalwart",
             "vaultwarden", "psono", "passbolt",
             "nextcloud", "seafile", "immich", "photoprism",
             "forgejo", "gitlab", "jellyfin",
@@ -111,7 +111,7 @@ final class BackupWrapperAgentContractTests: XCTestCase {
             "home-assistant", "mosquitto", "zigbee2mqtt"
         ]
         let agentsUpdatable: Set<String> = [
-            "mailu", "docker-mailserver", "vaultwarden", "psono", "passbolt",
+            "mailu", "docker-mailserver", "stalwart", "vaultwarden", "psono", "passbolt",
             "nextcloud", "seafile", "immich", "photoprism", "forgejo", "jellyfin",
             "adguard-home", "pihole", "headscale", "tailscale-node", "cloudflared",
             "homepage", "authelia", "amnezia-wg", "shadowsocks", "xray-reality",

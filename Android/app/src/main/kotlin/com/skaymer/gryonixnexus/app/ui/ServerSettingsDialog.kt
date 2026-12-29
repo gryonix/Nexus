@@ -37,6 +37,7 @@ fun ServerSettingsDialog(
     secrets: SecretStore,
     /** Where the Advanced half is stored — see [ServerAccessStore] */
     settings: SettingsStore,
+    onCredentialsChanged: () -> Unit = { fleet.reload() },
     onDismiss: () -> Unit,
 ) {
     val machines = remember(deployment) { ConnectionEdit.editable(deployment) }
@@ -156,11 +157,7 @@ fun ServerSettingsDialog(
             }
         }
 
-        val revision by settings.revision.collectAsState()
-        GroupedSection(
-            header = stringResource(R.string.settings_connection_header),
-            note = stringResource(R.string.settings_connection_note),
-        ) { ConnectionWaitRows(settings, revision) }
+        if (!byPassword) ServerKeySection(deployment, secrets, onCredentialsChanged)
 
         GroupedSection(footer = stringResource(R.string.server_advanced_footer)) {
             GroupedRow(

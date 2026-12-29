@@ -75,4 +75,18 @@ class AgentServiceMappingTest {
         )
         assertEquals(setOf(ServiceID.HEADSCALE), ids)
     }
+
+    @Test
+    fun `a service the agent no longer lists is gone`() {
+        val gone = AgentServiceMapping.goneFromServer(
+            setOf(ServiceID.UXPLAY, ServiceID.RASPOTIFY, ServiceID.VPN_PANEL),
+            listOf("raspotify", "shairport-sync"),
+        )
+        assertEquals(setOf(ServiceID.UXPLAY), gone)
+    }
+
+    @Test
+    fun `an empty agent report removes nothing`() {
+        assertEquals(emptySet<ServiceID>(), AgentServiceMapping.goneFromServer(setOf(ServiceID.UXPLAY), emptyList()))
+    }
 }

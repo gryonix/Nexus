@@ -8,6 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.platform.LocalContext
+import com.skaymer.gryonixnexus.catalog.ServiceID
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -45,7 +48,6 @@ import com.skaymer.gryonixnexus.app.ui.design.Metrics
 import com.skaymer.gryonixnexus.app.ui.design.SheetAction
 import com.skaymer.gryonixnexus.app.ui.design.ValueRow
 import com.skaymer.gryonixnexus.R
-import com.skaymer.gryonixnexus.app.mail.MailboxPassword
 import com.skaymer.gryonixnexus.app.mail.MailboxesViewModel
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.Mailbox
@@ -75,6 +77,7 @@ fun MailboxesDialog(
     var changing by remember(deployment.id) { mutableStateOf<Mailbox?>(null) }
     var deleting by remember(deployment.id) { mutableStateOf<Mailbox?>(null) }
 
+    val context = LocalContext.current
     LaunchedEffect(deployment.id) { mailboxes.load(deployment) }
 
     IOSSheet(
@@ -116,6 +119,7 @@ fun MailboxesDialog(
                 state.mailboxes.forEach { mailbox ->
                     MailboxRow(
                         mailbox,
+                        onShare = { shareSettings(context, deployment, mailbox.address) },
                         onChangePassword = { changing = mailbox },
                         onDelete = { deleting = mailbox },
                         showDivider = mailbox != state.mailboxes.last(),
@@ -129,6 +133,7 @@ fun MailboxesDialog(
         MailboxEditorDialog(
             domains = MailboxesViewModel.domains(deployment),
             existing = null,
+            saveToPasswords = { address, password -> mailboxes.saveToPasswords(deployment, address, password) },
             onCancel = { adding = false },
             onConfirm = { address, password ->
                 adding = false
@@ -140,6 +145,7 @@ fun MailboxesDialog(
         MailboxEditorDialog(
             domains = emptyList(),
             existing = mailbox.address,
+            saveToPasswords = { address, password -> mailboxes.saveToPasswords(deployment, address, password) },
             onCancel = { changing = null },
             onConfirm = { address, password ->
                 changing = null
@@ -166,6 +172,7 @@ fun MailboxesDialog(
 @Composable
 private fun MailboxRow(
     mailbox: Mailbox,
+    onShare: () -> Unit,
     onChangePassword: () -> Unit,
     onDelete: () -> Unit,
     showDivider: Boolean = true,
@@ -174,6 +181,14 @@ private fun MailboxRow(
     GroupedRow(
         showDivider = showDivider,
         trailing = {
+            IconButton(onClick = onShare, modifier = Modifier.size(28.dp)) {
+                Icon(
+                    Icons.Filled.Share,
+                    contentDescription = stringResource(R.string.mailbox_share_settings),
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             IconButton(
                 onClick = onChangePassword,
                 enabled = mailbox.isManageable,
@@ -225,6 +240,22 @@ private fun MailboxRow(
     }
 }
 
+/** Shares one mailbox's settings for mail apps */
+private fun shareSettings(context: android.content.Context, deployment: Deployment, address: String) {
+    val host = "mail.${deployment.domain}"
+    val text = buildString {
+        append(context.getString(R.string.mailbox_client_settings, address, host))
+        if (ServiceID.MAILCOW in deployment.services) {
+            append("\n\n").append(context.getString(R.string.mailbox_client_exchange, address, host))
+        }
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_SUBJECT, address)
+        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+    context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.mailbox_share_settings)))
+}
+
 /** Creates a mailbox, or replaces its password */
 @Composable
 fun MailboxEditorDialog(
@@ -232,6 +263,7 @@ fun MailboxEditorDialog(
     existing: String?,
     onCancel: () -> Unit,
     onConfirm: (String, String) -> Unit,
+    saveToPasswords: (suspend (String, String) -> Boolean)? = null,
 ) {
     var localPart by remember { mutableStateOf("") }
     var domain by remember { mutableStateOf(domains.firstOrNull().orEmpty()) }
@@ -317,20 +349,19 @@ fun MailboxEditorDialog(
                     PasswordVisualTransformation()
                 },
             )
-            ActionRow(
-                text = stringResource(R.string.mailboxes_generate),
-                onClick = {
-                    password = MailboxPassword.generate()
-                    revealed = true
-                },
-                showDivider = password.isNotEmpty(),
-            )
+            PasswordGeneratorRows(password, stringResource(R.string.mailboxes_generate)) {
+                password = it
+                revealed = true
+            }
             if (password.isNotEmpty()) {
                 ActionRow(
                     text = stringResource(R.string.mailboxes_copy),
                     onClick = { copySecret(password) },
-                    showDivider = false,
+                    showDivider = saveToPasswords != null,
                 )
+            }
+            if (saveToPasswords != null) {
+                SaveToPasswordsRow(password, address) { saveToPasswords(address, password) }
             }
         }
     }

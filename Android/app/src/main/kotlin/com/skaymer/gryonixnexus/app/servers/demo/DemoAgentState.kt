@@ -79,6 +79,9 @@ object DemoAgentState {
         var mcpOn = false
         val localAliases = mutableListOf<String>()
         var homeOnlyPorts = listOf<gryonixnexusd.v1.HomeOnlyPort>()
+        var sharedCA = gryonixnexusd.v1.SharedCAState()
+        var postQuantum = gryonixnexusd.v1.PostQuantumState(https = true, openvpn = true, openvpn_installed = true)
+        val access = mutableMapOf<String, gryonixnexusd.v1.ServiceAccess>()
         var agentAutoUpdate = true
         val deletedCopies = mutableSetOf<String>()
         val openAPI = mutableMapOf<String, List<String>>()

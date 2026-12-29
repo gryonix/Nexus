@@ -1,13 +1,11 @@
 package com.skaymer.gryonixnexus.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -33,13 +31,17 @@ import androidx.compose.ui.unit.dp
 import com.skaymer.gryonixnexus.R
 import com.skaymer.gryonixnexus.aiassistant.MarkdownBlock
 import com.skaymer.gryonixnexus.aiassistant.MarkdownBlocks
+import com.skaymer.gryonixnexus.aiassistant.hidingSecrets
+import com.skaymer.gryonixnexus.aiassistant.readable
 import com.skaymer.gryonixnexus.app.ui.design.Gryonix
 
 @Composable
 fun AiMarkdown(text: String, modifier: Modifier = Modifier) {
     SelectionContainer {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MarkdownBlocks.parse(text).forEach { Block(it) }
+            val hidden = stringResource(R.string.containers_detail_hidden)
+            MarkdownBlocks.readable(MarkdownBlocks.parse(MarkdownBlocks.hidingSecrets(text, hidden)))
+                .forEach { Block(it) }
         }
     }
 }
@@ -78,7 +80,6 @@ fun AiCodeBlock(code: String) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
                 .background(Gryonix.colors.trackFill)
-                .horizontalScroll(rememberScrollState())
                 .padding(8.dp),
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

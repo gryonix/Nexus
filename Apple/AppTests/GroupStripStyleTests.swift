@@ -11,7 +11,7 @@ final class GroupStripStyleTests: XCTestCase {
         return store
     }
 
-    func testAnUnwrittenKeyFollowsTheBottomBar() {
+    func testAnUnwrittenKeyFollowsTheStoredBarStyle() {
         let fresh = store("groups.default")
         XCTAssertEqual(TabBarSettings(defaults: fresh).groupStripStyle, .custom)
 
@@ -20,19 +20,17 @@ final class GroupStripStyleTests: XCTestCase {
                        "an install that asked for Apple's bar must not keep this app's groups strip")
     }
 
-    func testItsOwnChoiceOutlivesTheBottomBarsAndARestart() {
+    func testItsOwnChoiceOutlivesARestart() {
         let defaults = store("groups.persist")
         let first = TabBarSettings(defaults: defaults)
         first.groupStripStyle = .system
-        first.barStyle = .custom
 
         let second = TabBarSettings(defaults: defaults)
         XCTAssertEqual(second.groupStripStyle, .system,
                        "the groups strip must keep its own answer once one is written")
-        XCTAssertEqual(second.barStyle, .custom, "the two switches are separate")
     }
 
-    func testAnUnrecognisedStoredValueFallsBackToTheBottomBar() {
+    func testAnUnrecognisedStoredValueFallsBackToTheStoredBarStyle() {
         let defaults = store("groups.garbage")
         defaults.set("liquid-glass-deluxe", forKey: "fleet.groupsStyle")
         defaults.set(BarStyle.system.rawValue, forKey: "tabs.barStyle")

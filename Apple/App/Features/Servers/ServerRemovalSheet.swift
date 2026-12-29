@@ -6,13 +6,13 @@ struct ServerRemovalSheet: View {
     let deployment: Deployment
     let onRemove: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var revokeAccess = true
     @State private var phase: ServerRemovalPhase = .choosing
     @State private var revoker: ServerAccessRevoker?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form { content }
                 .screenTitle("Remove this server from the app?")
                 #if os(iOS) || os(tvOS)
@@ -112,7 +112,11 @@ private struct ServerRemovalChoice: View {
             Section {
                 Toggle("Also remove the app's access from the server", isOn: $revokeAccess)
             } footer: {
+                #if STORE_EDITION
+                Text("Signs in once more and removes this app's SSH key from the server. If the key is the only way in, the app asks first.")
+                #else
                 Text("Signs in once more and removes this app's SSH key and this device's VPN connections from the server. If the key is the only way in, the app asks first.")
+                #endif
             }
         }
         Section {

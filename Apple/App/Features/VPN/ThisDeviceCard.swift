@@ -7,7 +7,7 @@ import VPNTunnel
 
 /// "This device" — the tunnel THIS Mac or phone is running
 struct ThisDeviceCard: View {
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
     @Binding var importing: Bool
     @ObservedObject private var pins = TunnelEndpointPins.shared
     var highlighted = false
@@ -90,7 +90,7 @@ struct ThisDeviceCard: View {
         }
         if tunnel.status.isActive {
             LabeledContent {
-                Text(verbatim: TunnelPresentation.traffic(tunnel.state.statistics))
+                Text(verbatim: TunnelPresentation.traffic(tunnel.statistics))
                     .monospacedDigit()
             } label: {
                 Text("This session")

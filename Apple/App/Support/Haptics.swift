@@ -8,9 +8,43 @@ import AppKit
 @MainActor
 enum Haptics {
     static let settingKey = "haptics.enabled"
+    static let levelKey = "haptics.level"
 
-    static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: settingKey) as? Bool ?? true
+    /// How much the app vibrates
+    enum Level: String, CaseIterable, Identifiable {
+        case all, important, off
+
+        var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .all: return "All"
+            case .important: return "Important only"
+            case .off: return "Off"
+            }
+        }
+    }
+
+    static var level: Level {
+        get {
+            let defaults = UserDefaults.standard
+            if let raw = defaults.string(forKey: levelKey), let stored = Level(rawValue: raw) { return stored }
+            return defaults.object(forKey: settingKey) as? Bool ?? true ? .all : .off
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: levelKey)
+            UserDefaults.standard.set(newValue != .off, forKey: settingKey)
+        }
+    }
+
+    static var isEnabled: Bool { level != .off }
+
+    static func allows(_ feel: Feel) -> Bool {
+        switch level {
+        case .all: return true
+        case .important: return feel.isImportant
+        case .off: return false
+        }
     }
 
     /// What a moment feels like
@@ -22,6 +56,15 @@ enum Haptics {
         /// An operation finished, or refused
         case success
         case failure
+        /// A choice changed: a switch, a picker, a page
+        case selection
+
+        var isImportant: Bool {
+            switch self {
+            case .weighty, .success, .failure: return true
+            case .tap, .selection: return false
+            }
+        }
     }
 
     /// What a button's role feels like
@@ -30,9 +73,12 @@ enum Haptics {
     }
 
     static func play(_ feel: Feel) {
-        guard isEnabled else { return }
+        guard allows(feel) else { return }
         #if os(iOS)
         switch feel {
+        case .selection:
+            selector.selectionChanged()
+            selector.prepare()
         case .tap:
             impact(.light).impactOccurred()
         case .weighty:
@@ -46,6 +92,7 @@ enum Haptics {
         let pattern: NSHapticFeedbackManager.FeedbackPattern
         switch feel {
         case .tap, .success: pattern = .generic
+        case .selection: pattern = .alignment
         case .weighty, .failure: pattern = .levelChange
         }
         NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
@@ -55,6 +102,7 @@ enum Haptics {
     #if os(iOS)
     private static var generators: [UIImpactFeedbackGenerator.FeedbackStyle: UIImpactFeedbackGenerator] = [:]
     private static let notifier = UINotificationFeedbackGenerator()
+    private static let selector = UISelectionFeedbackGenerator()
 
     private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) -> UIImpactFeedbackGenerator {
         if let existing = generators[style] {

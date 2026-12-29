@@ -3,7 +3,7 @@ import SwiftUI
 /// Dismiss action held outside the environment, so reading never rebuilds
 @MainActor
 final class DismissHandle {
-    fileprivate var action: DismissAction?
+    fileprivate var action: PaneDismissAction?
 
     func callAsFunction() {
         action?()
@@ -12,7 +12,7 @@ final class DismissHandle {
 
 private struct DismissHandleFiller: ViewModifier {
     let handle: DismissHandle
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     func body(content: Content) -> some View {
         handle.action = dismiss

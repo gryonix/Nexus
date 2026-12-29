@@ -18,6 +18,16 @@ class AgentInstallSettingsTest {
         )
     }
 
+    @Test
+    fun `app settings travel only once they are stored`() {
+        assertNull(AgentInstallSettings.map(ServiceSettings())["nextcloud_upload_limit"])
+        val map = AgentInstallSettings.map(
+            ServiceSettings(appSettings = mapOf("nextcloud_upload_limit" to "4G", "unknown_key" to "x")),
+        )
+        assertEquals("4G", map["nextcloud_upload_limit"])
+        assertNull(map["unknown_key"])
+    }
+
     /** The whole deployment's knobs, not one service's */
     @Test
     fun `moved paths travel for services that are not being installed`() {
@@ -113,5 +123,12 @@ class AgentInstallSettingsTest {
             ),
         )
         assertNull(AgentInstallSettings.vpnProtocolList(ServiceID.VPN_PANEL, emptySet()))
+    }
+
+    @Test
+    fun `quantum-safe VLESS is sent as an explicit choice`() {
+        assertEquals("false", AgentInstallSettings.map(ServiceSettings())["xray_reality_post_quantum"])
+        val on = ServiceSettings(xrayRealityPostQuantum = true)
+        assertEquals("true", AgentInstallSettings.map(on)["xray_reality_post_quantum"])
     }
 }

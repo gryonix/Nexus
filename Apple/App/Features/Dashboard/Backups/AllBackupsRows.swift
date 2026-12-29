@@ -73,6 +73,7 @@ struct BackupRow: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .contentTransition(.numericText())
             if let drive = row.entry.drive {
                 Label(UIL10n.string("On the drive %@", drive), systemImage: "externaldrive")
                     .font(.caption2)

@@ -5,7 +5,7 @@ import ServerControl
 import ServiceCatalog
 
 struct ServerConfigExportView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var dnsZones: [ConfigurationExport.DNSZone] = []
     @State private var ports: ConfigurationExport.PortsBundle?

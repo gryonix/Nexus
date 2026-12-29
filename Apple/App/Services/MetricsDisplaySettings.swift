@@ -9,6 +9,7 @@ enum MetricsDisplaySettings {
     /// Where metrics are reachable from — see `MetricsPlacement`
     static let placementKey = "metrics.placement"
     static let cardColumnsKey = "servers.cardColumns"
+    static let cardDensityKey = "servers.cardDensity"
     static let collectOnOpenKey = "metrics.collectOnOpen"
 
     static var collectOnOpen: Bool {
@@ -25,6 +26,26 @@ enum MetricsDisplaySettings {
 
     static func cardColumns(from raw: String) -> ServerCardColumns {
         ServerCardColumns(rawValue: raw) ?? .one
+    }
+
+    static func cardDensity(from raw: String) -> CardDensity {
+        CardDensity(rawValue: raw) ?? .large
+    }
+
+    /// One server's density, else the app setting
+    static func cardDensity(of deployment: Deployment, appRaw: String) -> CardDensity {
+        deployment.cardDensity ?? cardDensity(from: appRaw)
+    }
+}
+
+typealias CardDensity = ServerCardDensity
+
+extension ServerCardDensity {
+    var title: LocalizedStringKey {
+        switch self {
+        case .large: return "Large"
+        case .small: return "Small"
+        }
     }
 }
 

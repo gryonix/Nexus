@@ -1,10 +1,13 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.embedding
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupDatabase
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -29,6 +32,8 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class PassboltService : ManagedService {
     override val id = ServiceID.PASSBOLT
     override val displayName = "Passbolt"
+    override val adminPath: String? = "/app/administration"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("Passbolt", "1569629432", null, "com.passbolt.mobile.android"))
     override val systemImage = "key.viewfinder"
     override val category = ServiceCategory.PASSWORDS
 
@@ -93,7 +98,7 @@ class PassboltService : ManagedService {
                   DATASOURCES_DEFAULT_HOST: db
                   DATASOURCES_DEFAULT_USERNAME: passbolt
                   DATASOURCES_DEFAULT_PASSWORD: ${SH}{PASSBOLT_DB_PASSWORD}
-                  DATASOURCES_DEFAULT_DATABASE: passbolt
+                  DATASOURCES_DEFAULT_DATABASE: passbolt@ENV@
                 volumes:
                   - $secrets/gpg:/etc/passbolt/gpg
                   - $secrets/jwt:/etc/passbolt/jwt
@@ -119,7 +124,7 @@ class PassboltService : ManagedService {
                   # own self-signed listener has no certificate anyone trusts
                   # and Caddy already owns the public 443.
                   - "127.0.0.1:$WEB_UI_PORT:80"
-            """.trimIndent(),
+            """.trimIndent().embedding("ENV" to AppSettingEnvLines.passbolt(context.settings)),
             envTemplate = """
             PASSBOLT_DB_ROOT_PASSWORD=__RANDOM__
             PASSBOLT_DB_PASSWORD=__RANDOM__

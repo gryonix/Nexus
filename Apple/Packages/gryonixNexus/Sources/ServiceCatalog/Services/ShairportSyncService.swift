@@ -36,9 +36,56 @@ public struct ShairportSyncService: ManagedService {
 
     /// An ALSA device name, plain characters only
     public static func outputDevice(_ context: ServiceContext) -> String {
+        deviceName(context.settings.shairportOutput)
+    }
+
+    /// An ALSA device name a player can open
+    public static func deviceName(_ asked: String) -> String {
         let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:,._=-")
-        let device = String(context.settings.shairportOutput.filter { allowed.contains($0) })
-        return device.isEmpty ? defaultOutput : playable(device)
+        let device = String(asked.filter { allowed.contains($0) })
+        return device.isEmpty ? defaultOutput : plugged(playable(device))
+    }
+
+    public static func mixerCard(_ device: String) -> String? {
+        guard let card = cardReference(device) else { return nil }
+        let number = card.dropFirst("card".count)
+        if card.hasPrefix("card"), !number.isEmpty, number.allSatisfy({ $0.isASCII && $0.isNumber }) { return "hw:\(number)" }
+        return "hw:CARD=\(card)"
+    }
+
+    public static func hubSpotifyOutput(_ output: String, mixer: String, volumeController: String) -> [String: String] {
+        let device = deviceName(output)
+        let card = mixerCard(device)
+        if let card, plainControl(mixer) {
+            return ["device": device, "control": card, "mixer": mixer, "volume_controller": "alsa"]
+        }
+        let software = volumeController == "alsa" ? "softvol" : volumeController
+        return ["device": device == defaultOutput ? "" : device, "control": "", "mixer": "", "volume_controller": software]
+    }
+
+    /// The picker's device for what the hub player stores
+    public static func listedDevice(_ stored: String) -> String {
+        if stored.isEmpty { return defaultOutput }
+        return stored.hasPrefix("plughw:") ? "hw:" + stored.dropFirst("plughw:".count) : stored
+    }
+
+    /// Whether a volume control name is safe in a script
+    public static func plainControl(_ name: String) -> Bool {
+        ShairportSyncService.rendered(.control, name) != nil
+    }
+
+    /// The card a raw or plug device name points at
+    public static func cardReference(_ device: String) -> String? {
+        guard let rest = ["plughw:", "hw:"].compactMap({ device.hasPrefix($0) ? String(device.dropFirst($0.count)) : nil }).first
+        else { return nil }
+        let card: String
+        if let range = rest.range(of: "CARD=") {
+            card = String(rest[range.upperBound...].prefix { $0 != "," })
+        } else {
+            card = "card" + String(rest.prefix { $0 != "," })
+        }
+        let plain = !card.isEmpty && card.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "_-".contains($0)) }
+        return plain ? card : nil
     }
 
     /// Pi HDMI cards play only through their hdmi name
@@ -47,9 +94,21 @@ public struct ShairportSyncService: ManagedService {
         return device.hasPrefix(raw) ? "hdmi:" + device.dropFirst("hw:".count) : device
     }
 
+    /// Raw cards go through plughw, which converts the rate
+    static func plugged(_ device: String) -> String {
+        device.hasPrefix("hw:") ? "plug" + device : device
+    }
+
+    /// HDMI volume is on and output is Pi HDMI
+    public static func cecActive(_ context: ServiceContext) -> Bool {
+        cecVolume(context).enabled && outputDevice(context).hasPrefix("hdmi:CARD=vc4hdmi")
+    }
+
     /// The folder the speaker's metadata pipe is shared in
     private static func metadataMount(_ context: ServiceContext) -> String {
-        cecVolume(context).enabled ? "\n      - \(cecPipeDirectory):\(cecPipeDirectory)" : ""
+        let pipe = cecActive(context) ? "\n      - \(cecPipeDirectory):\(cecPipeDirectory)" : ""
+        let power = powerActive(context) ? "\n      - \(powerDirectory):\(powerMount)" : ""
+        return pipe + power
     }
 
     public func composeFile(_ context: ServiceContext) -> ComposeFile? {

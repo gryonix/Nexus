@@ -1,5 +1,6 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupDatabase
 import com.skaymer.gryonixnexus.catalog.BackupPlan
@@ -15,6 +16,8 @@ import com.skaymer.gryonixnexus.catalog.SH
 import com.skaymer.gryonixnexus.catalog.ServiceActions
 import com.skaymer.gryonixnexus.catalog.ServiceCategory
 import com.skaymer.gryonixnexus.catalog.ServiceCommand
+import com.skaymer.gryonixnexus.catalog.SMTPEnvironment
+import com.skaymer.gryonixnexus.catalog.SMTPNames
 import com.skaymer.gryonixnexus.catalog.ServiceContext
 import com.skaymer.gryonixnexus.catalog.ServiceDefaultHostnames
 import com.skaymer.gryonixnexus.catalog.ServiceID
@@ -25,10 +28,12 @@ import com.skaymer.gryonixnexus.catalog.StatusProbe
 import com.skaymer.gryonixnexus.catalog.UninstallSpec
 import com.skaymer.gryonixnexus.catalog.UpdateSpec
 import com.skaymer.gryonixnexus.catalog.WebIngress
+import com.skaymer.gryonixnexus.catalog.embedding
 
 class N8NService : ManagedService {
     override val id = ServiceID.N8N
     override val displayName = "n8n"
+    override val adminPath: String? = "/settings"
     override val systemImage = "arrow.triangle.branch"
     override val category = ServiceCategory.AUTOMATION
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -46,6 +51,11 @@ class N8NService : ManagedService {
     }
 
     fun baseURL(context: ServiceContext): String = "https://${hostname(context)}/"
+
+    private val SMTP_NAMES = SMTPNames(
+        "n8n", listOf("N8N_EMAIL_MODE" to "smtp"), "N8N_SMTP_HOST", "N8N_SMTP_PORT", "N8N_SMTP_SSL",
+        listOf("false", "true", "false"), "N8N_SMTP_USER", "N8N_SMTP_PASS", "N8N_SMTP_SENDER",
+    )
 
     override fun composeFile(context: ServiceContext): ComposeFile {
         val path = context.settings.n8nPath
@@ -91,7 +101,7 @@ class N8NService : ManagedService {
                   # UTC rather than the server's, which on a rented VPS is
                   # whatever the provider set: a fixed, stated zone is one the
                   # owner can convert from, and it is changed in the workflow.
-                  GENERIC_TIMEZONE: UTC
+                  GENERIC_TIMEZONE: @ZONE@@ENV@@SMTP@
                 volumes:
                   - $path/data:/home/node/.n8n
                 ports:
@@ -105,7 +115,11 @@ class N8NService : ManagedService {
                   POSTGRES_PASSWORD: ${SH}{DB_PASSWORD}
                 volumes:
                   - $path/postgres:/var/lib/postgresql/data
-            """.trimIndent(),
+            """.trimIndent().embedding(
+                "ZONE" to AppSettingEnvLines.n8nTimezone(context.settings),
+                "ENV" to AppSettingEnvLines.n8n(context.settings),
+                "SMTP" to SMTPEnvironment.lines(context, SMTP_NAMES)
+            ),
             envTemplate = "DB_PASSWORD=__RANDOM__"
         )
     }

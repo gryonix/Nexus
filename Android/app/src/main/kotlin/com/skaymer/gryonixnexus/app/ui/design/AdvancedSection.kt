@@ -19,11 +19,12 @@ fun AdvancedSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    GroupedSection(modifier = modifier, footer = footer?.takeIf { expanded }) {
+    GroupedSection(modifier = modifier) {
         GroupedRow(
             onClick = { expanded = !expanded },
             showDivider = expanded,
             trailing = {
+                if (footer != null) InfoNoteButton(title = stringResource(R.string.advanced), note = footer)
                 Text(
                     if (expanded) "−" else "+",
                     style = MaterialTheme.typography.bodyMedium,

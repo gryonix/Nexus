@@ -119,7 +119,7 @@ struct SimpleResultView: View {
 
         Section {
             if let resumingViewModel {
-                NavigationLink {
+                PaneLink {
                     InstallFlowView(session: resumingViewModel)
                 } label: {
                     Label {
@@ -149,7 +149,7 @@ struct SimpleResultView: View {
                         .foregroundStyle(.tint)
                 }
             } else if let deployment {
-                NavigationLink {
+                PaneLink {
                     InstallFlowView(deployment: deployment, bundle: bundle)
                 } label: {
                     Label {
@@ -177,7 +177,7 @@ struct SimpleResultView: View {
         ForEach(Array(groups.enumerated()), id: \.offset) { offset, group in
             Section {
                 ForEach(group.artifacts) { artifact in
-                    NavigationLink {
+                    PaneLink {
                         ArtifactDetailView(artifact: artifact)
                     } label: {
                         SimpleArtifactRow(artifact: artifact)
@@ -235,7 +235,7 @@ struct SimpleResultView: View {
     private var dnsPage: some View {
         Section {
             ForEach(dnsArtifacts) { artifact in
-                NavigationLink {
+                PaneLink {
                     ArtifactDetailView(artifact: artifact)
                 } label: {
                     SimpleArtifactRow(artifact: artifact)

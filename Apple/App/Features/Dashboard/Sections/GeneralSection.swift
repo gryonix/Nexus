@@ -3,14 +3,14 @@ import SwiftUI
 
 /// How the server is reached: routing, its machines, its DNS
 struct GeneralStatusSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onUpdate: (Deployment) -> Void
     let onDynamicDNS: () -> Void
 
     var body: some View {
         Section {
             if viewModel.isRelay { relayRows }
-            NavigationLink {
+            PaneLink {
                 DeploymentNodesView(deployment: viewModel.deployment, onUpdate: onUpdate)
             } label: {
                 Label("Servers", systemImage: "server.rack")
@@ -62,7 +62,7 @@ struct GeneralStatusSection: View {
         }
         if viewModel.onFallbackAddress {
             Label("Reached through the fallback address", systemImage: "arrow.triangle.branch")
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
                 .font(.callout)
         }
         StatusRow(title: "Server online",
@@ -77,7 +77,7 @@ struct GeneralStatusSection: View {
 }
 
 struct HostControlSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onRepair: () -> Void
     let onReinstall: () -> Void
     let onUpdate: (Deployment) -> Void

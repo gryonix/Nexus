@@ -4,7 +4,7 @@ import SwiftUI
 /// Run a script on a chosen server
 struct ScriptRunView: View {
     let script: SavedScript
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var servers: [Deployment] = []
     @State private var pending: Pending?
     @State private var output: String?
@@ -18,7 +18,7 @@ struct ScriptRunView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 ForEach(servers.filter { script.appliesTo($0.id) }) { server in
                     Section(server.name) {
@@ -30,13 +30,13 @@ struct ScriptRunView: View {
             .screenTitle(Text(verbatim: script.name))
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .overlay { if running { ProgressView() } }
-            .sheet(item: $pending) { item in
+            .paneSheet(item: $pending) { item in
                 ScriptConfirmView(script: script, server: item.server) {
                     pending = nil
                     perform(item)
                 }
             }
-            .sheet(isPresented: Binding(get: { output != nil }, set: { if !$0 { output = nil } })) {
+            .paneSheet(isPresented: Binding(get: { output != nil }, set: { if !$0 { output = nil } })) {
                 outputSheet
             }
         }
@@ -44,7 +44,7 @@ struct ScriptRunView: View {
     }
 
     private var outputSheet: some View {
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 Text(verbatim: output ?? "")
                     .font(.footnote.monospaced())
@@ -97,10 +97,10 @@ private struct ScriptConfirmView: View {
     let script: SavedScript
     let server: Deployment
     let onRun: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 Text(verbatim: script.body)
                     .font(.footnote.monospaced())

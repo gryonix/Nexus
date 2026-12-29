@@ -20,7 +20,7 @@ struct CountryRegionPickerView: View {
             countriesSection(selected)
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .safeAreaInset(edge: .top, spacing: 0) {

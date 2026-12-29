@@ -1,8 +1,10 @@
 # VPN
 
 gryonixNexus installs a VPN server on your own machine and then manages it:
-devices, their keys, where it runs and how fast it is. The same app is also the
-VPN client on iPhone, iPad, Mac and Apple TV.
+devices, their keys, where it runs and how fast it is. On the Mac and
+on Android the app is also the VPN client. The App Store edition for iPhone and iPad has no VPN
+client: there, devices connect with the protocol's own app (see
+[Two editions](../README.md#two-editions)).
 
 A VPN needs ports reachable from the internet, so it is available in the
 scenarios **Public IP**, **Public IP (VPS) + Local server** and **Home server
@@ -63,14 +65,12 @@ minutes while it moves.
 - **Add a device** in the server's VPN section. The app creates its keys and
   shows the configuration as a file, a link or a QR code for the official
   client apps (WireGuard, AmneziaVPN, Shadowsocks and Xray clients, OpenVPN).
-- **This device**: the iPhone, iPad, Mac or Apple TV running the app can join
-  the server's VPN itself, with no other app. On the Mac the VPN also lives in
-  the menu bar.
+- **This device**: the Mac or Android device running the app can join the server's
+  VPN itself, with no other app. On the Mac the VPN also lives in the menu bar.
 - **Remove a device** and its keys stop working at once.
 - **Imported configurations.** The app's VPN can also use a configuration from a
   VPN you did not set up with it: a WireGuard or AmneziaWG file, an Amnezia
-  `vpn://` key, an `ss://` or a `vless://` link, pasted, opened as a file or
-  scanned as a QR code on iPhone.
+  `vpn://` key, an `ss://` or a `vless://` link, pasted or opened as a file.
 
 ## The VPN panel
 

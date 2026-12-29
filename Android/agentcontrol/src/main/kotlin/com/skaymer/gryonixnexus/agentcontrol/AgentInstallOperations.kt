@@ -53,6 +53,7 @@ class AgentInstallOperations(
                 language = context.language.code,
                 settings = context.settings,
                 host = context.host,
+                staging = context.staging,
             )
         }
     }
@@ -214,6 +215,8 @@ data class AgentInstallContext(
     val language: AppLanguage = AppLanguage.EN,
     val settings: Map<String, String> = emptyMap(),
     val host: AgentHostSurface = AgentHostSurface(),
+    /** Install beside the engine it replaces, with no public ports */
+    val staging: Boolean = false,
 )
 
 /** One thing a machine lacks for one service */

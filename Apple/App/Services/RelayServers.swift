@@ -4,6 +4,21 @@ import ServerControl
 /// Which saved server and machine each relay id belongs to
 enum RelayServers {
     private static let key = "push.relayServers"
+    private static let widgetKeysKey = "push.widgetKeys"
+
+    /// The key a server seals its widget summaries with
+    static func rememberWidgetKey(_ widgetKey: String, of serverID: String, in defaults: UserDefaults = .standard) {
+        guard !serverID.isEmpty, !widgetKey.isEmpty else { return }
+        var keys = defaults.dictionary(forKey: widgetKeysKey) as? [String: String] ?? [:]
+        guard keys[serverID] != widgetKey else { return }
+        keys[serverID] = widgetKey
+        defaults.set(keys, forKey: widgetKeysKey)
+        Task { @MainActor in WidgetFeedSync.sync() }
+    }
+
+    static func widgetKey(of serverID: String, in defaults: UserDefaults = .standard) -> String? {
+        (defaults.dictionary(forKey: widgetKeysKey) as? [String: String])?[serverID]
+    }
 
     static func remember(_ serverID: String, as deploymentID: UUID, host: SSHHostID,
                          in defaults: UserDefaults = .standard) {
@@ -13,6 +28,7 @@ enum RelayServers {
         guard known[serverID] != value else { return }
         known[serverID] = value
         defaults.set(known, forKey: key)
+        Task { @MainActor in WidgetFeedSync.sync() }
     }
 
     static func deploymentID(of serverID: String, in defaults: UserDefaults = .standard) -> UUID? {
@@ -25,6 +41,14 @@ enum RelayServers {
         let parts = value.split(separator: "|", maxSplits: 1).map(String.init)
         guard let id = parts.first.flatMap(UUID.init(uuidString:)) else { return nil }
         return (id, parts.count > 1 ? host(parsing: parts[1]) : nil)
+    }
+
+    /// Every relay server ID the app has resolved
+    static func all(in defaults: UserDefaults = .standard) -> [String: (deploymentID: UUID, host: SSHHostID?)] {
+        let known = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
+        return known.keys.reduce(into: [:]) { result, serverID in
+            if let target = target(of: serverID, in: defaults) { result[serverID] = target }
+        }
     }
 
     static func hostKey(_ host: SSHHostID) -> String {

@@ -24,7 +24,7 @@ struct AdvancedImportView: View {
             }
             if let report = model.report { AdvancedReportSection(report: report) }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Import")
     }
 

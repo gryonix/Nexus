@@ -250,18 +250,6 @@ final class ServiceConfigViewModel: ObservableObject {
         )
     }
 
-    /// The one member an exclusive (or simple-mode) category installs
-    func categoryEngineBinding(_ category: ServiceCategory) -> Binding<ServiceID> {
-        Binding(
-            get: {
-                self.selection(in: category).first
-                    ?? self.defaultMember(of: category)
-                    ?? .mailcow
-            },
-            set: { self.setSelection([$0], in: category) }
-        )
-    }
-
     var autheliaCandidates: [ServiceID] {
         let context = ServiceContext(domain: domain.isEmpty ? "example.com" : domain,
                                      sshUser: "", settings: makeServiceSettings(),
@@ -744,6 +732,10 @@ final class ServiceConfigViewModel: ObservableObject {
     func makeServiceSettings() -> ServiceSettings {
         var settings = snapshot().serviceSettings
         settings.eraseMailOnDomainChange = erasesMailOnDomainChange
+        let saved = (try? deploymentStore.load())?.first { $0.id == deploymentID }
+        settings.xrayRealityPostQuantum = saved?.services.contains(.xrayReality) == true
+            ? saved?.serviceSettings.xrayRealityPostQuantum ?? true
+            : true
         return settings
     }
 

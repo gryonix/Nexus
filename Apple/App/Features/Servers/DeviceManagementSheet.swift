@@ -8,7 +8,7 @@ struct DeviceManagementSheet: View {
     let deployment: Deployment
 
     @StateObject private var model = DeviceManagementModel()
-    @Environment(\.dismiss) private var dismissSheet
+    @PaneDismiss private var dismissSheet
     @Environment(\.sidePaneClose) private var paneClose
     @State private var confirmingRevoke: Gryonixnexusd_V1_Device?
 
@@ -110,7 +110,7 @@ struct DeviceManagementSheet: View {
                     if let enrolmentNote = model.enrolmentNote {
                         Label(enrolmentNote, systemImage: "exclamationmark.triangle")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(StatusColor.warning)
                     }
                 } header: {
                     InfoSectionHeader("Paired devices") {
@@ -139,7 +139,7 @@ struct DeviceManagementSheet: View {
             if let error = model.policyError {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(StatusColor.warning)
             }
         } header: {
             InfoSectionHeader("Sign out devices after") {

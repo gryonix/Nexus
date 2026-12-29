@@ -49,7 +49,7 @@ final class CardAppearanceMenuTests: XCTestCase {
             XCTAssertTrue(menu.contains(answer),
                           "the appearance menu stopped offering every \(answer)")
         }
-        XCTAssertEqual(menu.components(separatedBy: "MenuChoice(\"App default\"").count - 1, 2,
+        XCTAssertEqual(menu.components(separatedBy: "MenuChoice(\"App default\"").count - 1, 3,
                        "the way back to the app-wide default is missing from the appearance menu")
         XCTAssertTrue(menu.contains("MenuChoice(\"Default\""),
                       "the way back to the default colour is missing from the appearance menu")

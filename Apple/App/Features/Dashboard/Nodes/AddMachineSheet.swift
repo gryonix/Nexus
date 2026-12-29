@@ -7,7 +7,7 @@ struct AddMachineSheet: View {
     let deployment: Deployment
     let onAdd: (Deployment) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var address = ""
     @State private var port = "22"
@@ -20,7 +20,7 @@ struct AddMachineSheet: View {
     @State private var failure: String?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("Address", text: $address)
@@ -72,10 +72,10 @@ struct AddMachineSheet: View {
                     .disabled(checking || address.trimmed.isEmpty || user.trimmed.isEmpty)
                     if checked {
                         Label("The server answered.", systemImage: "checkmark.circle")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(StatusColor.ok)
                     }
                     if let failure {
-                        Text(failure).foregroundStyle(.red)
+                        Text(failure).foregroundStyle(StatusColor.critical)
                     }
                 } header: {
                     InfoSectionHeader("Check", note: "A server is added only after it answers, so the deployment never holds a machine the app cannot reach.")

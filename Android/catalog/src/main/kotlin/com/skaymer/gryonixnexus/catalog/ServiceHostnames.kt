@@ -41,7 +41,8 @@ object ServiceHostnames {
     fun asksHostname(id: ServiceID): Boolean = settings[id] != null
 
     val fixedHostnameServices: Set<ServiceID> = setOf(
-        ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.VPN_PANEL
+        ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.DOCKER_MAILSERVER, ServiceID.STALWART,
+        ServiceID.VPN_PANEL
     )
 }
 

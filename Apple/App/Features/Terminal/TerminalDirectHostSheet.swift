@@ -8,7 +8,7 @@ struct TerminalDirectHostSheet: View {
     var editing: TerminalDirectHost?
     let onSave: (TerminalDirectHost, TerminalProfile?) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var name = ""
     @State private var host = ""
     @State private var port = "22"
@@ -17,7 +17,7 @@ struct TerminalDirectHostSheet: View {
     @State private var via: TerminalVia?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("Address", text: $host)
@@ -53,7 +53,7 @@ struct TerminalDirectHostSheet: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             .screenTitle(editing == nil ? "New connection" : "Edit connection")
             #if os(iOS)

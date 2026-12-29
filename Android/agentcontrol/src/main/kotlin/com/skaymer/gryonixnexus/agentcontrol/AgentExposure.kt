@@ -1,6 +1,7 @@
 package com.skaymer.gryonixnexus.agentcontrol
 
 import com.skaymer.gryonixnexus.agentclient.AgentClient
+import com.skaymer.gryonixnexus.agentclient.AgentError
 
 class AgentExposure(
     private val client: AgentClient,
@@ -13,6 +14,42 @@ class AgentExposure(
 
     /** Caddy's local root certificate, PEM; empty when it has none */
     suspend fun localRootCA(): String = agentFailure("exposure") { gate.gated { client.getLocalRootCA() } }
+
+    /** The shared home-sites authority; null on an older agent */
+    suspend fun sharedCA(): gryonixnexusd.v1.SharedCAState? =
+        try {
+            gate.gated { client.getSharedCA() }
+        } catch (error: AgentError.Rpc) {
+            if (error.code == "not_found" || error.code == "unimplemented") null
+            else agentFailure("exposure") { throw error }
+        }
+
+    suspend fun setSharedCA(rootPEM: String, intermediatePEM: String, keyPEM: String): gryonixnexusd.v1.SharedCAState =
+        agentFailure("exposure") { gate.gated { client.setSharedCA(rootPEM, intermediatePEM, keyPEM) } }
+
+    /** The server's switchable quantum-safe channels; null on an older agent */
+    suspend fun postQuantum(): gryonixnexusd.v1.PostQuantumState? =
+        try {
+            gate.gated { client.getPostQuantum() }
+        } catch (error: AgentError.Rpc) {
+            if (error.code == "not_found" || error.code == "unimplemented") null
+            else agentFailure("exposure") { throw error }
+        }
+
+    /** Switches one channel, "https" or "openvpn" */
+    suspend fun setPostQuantum(channel: String, on: Boolean): gryonixnexusd.v1.PostQuantumState =
+        agentFailure("exposure") { gate.gated { client.setPostQuantum(channel, on) } }
+
+    /** The profile signed by the server, or null */
+    suspend fun signProfile(profile: ByteArray): ByteArray? =
+        agentFailure("exposure") { gate.gated { client.signProfile(profile) } }.signed.toByteArray().takeIf { it.isNotEmpty() }
+
+    /** A DNS filter's secret DoH address, or null while off */
+    suspend fun dohAddress(service: String): String? =
+        agentFailure("exposure") { gate.gated { client.getDohAddress(service) } }.ifEmpty { null }
+
+    /** App settings the server applied, by key */
+    suspend fun appSettings(): Map<String, String> = agentFailure("settings") { gate.gated { client.getAppSettings() } }
 
     /** Module ids the server keeps on */
     suspend fun appModules(): List<String> = agentFailure("modules") { gate.gated { client.getAppModules() } }
@@ -37,6 +74,15 @@ class AgentExposure(
     /** Keeps these ports to private addresses; empty clears */
     suspend fun setHomeOnlyPorts(ports: List<Pair<String, Int>>) =
         agentFailure("exposure") { gate.gated { client.setHomeOnlyPorts(ports) } }
+
+    suspend fun setAccess(
+        service: String,
+        mode: gryonixnexusd.v1.AccessMode,
+        hosts: List<String>,
+        ports: List<Pair<String, Int>>,
+    ) = agentFailure("exposure") { gate.gated { client.setAccess(service, mode, hosts, ports) } }
+
+    suspend fun accessReports() = agentFailure("exposure") { gate.gated { client.getAccess() } }
 
     /** Reads the MCP door, or sets it with a key */
     suspend fun mcpAccess(enabled: Boolean?, publicKey: String): gryonixnexusd.v1.McpAccessState = agentFailure("mcp") {

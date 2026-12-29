@@ -22,7 +22,10 @@ extension View {
         refreshable(action: action)
             .focusedSceneValue(\.refreshAction, RefreshAction(run: action))
         #else
-        refreshable(action: action)
+        refreshable {
+            Haptics.play(.tap)
+            await action()
+        }
         #endif
     }
 }

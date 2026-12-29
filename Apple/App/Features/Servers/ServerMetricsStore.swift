@@ -3,6 +3,7 @@ import Foundation
 import ServerControl
 import ServerControlSSH
 import VPNTunnel
+import SwiftUI
 
 struct ServerHostMetricsState: Equatable {
     var snapshot: HostMetricsSnapshot?
@@ -82,7 +83,8 @@ final class ServerMetricsStore: ObservableObject {
                 unreachable: offlineIDs.contains(deployment.id),
                 diskFraction: disk ?? nil,
                 servicesDown: known?.services?.needingAttention,
-                updatesPending: known?.updates?.waiting)
+                updatesPending: known?.updates?.waiting,
+                downServices: known?.services?.down ?? [])
         }
     }
 
@@ -400,7 +402,7 @@ final class ServerMetricsStore: ObservableObject {
         var state = state
         state.lastSeen = now
         heard[id, default: [:]][host] = now
-        card(for: id).record(state, for: host)
+        withAnimation(Motion.live) { card(for: id).record(state, for: host) }
     }
 
     /// How far back the seed read looks

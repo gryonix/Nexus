@@ -12,7 +12,7 @@ struct BastionPicker: View {
     @State private var manualHost = ""
     @State private var manualPort = 22
     @State private var manualUser = "root"
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     private var candidates: [Deployment] {
         fleet.filter { $0.id != excluding }
@@ -64,7 +64,7 @@ struct BastionPicker: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -165,7 +165,7 @@ struct FallbackAddressView: View {
                         .textFieldStyle(.plain)
                         .multilineTextAlignment(.trailing)
                 }
-                NavigationLink {
+                PaneLink {
                     BastionPicker(selection: $bastion, fleet: fleet, excluding: excluding)
                 } label: {
                     LabeledContent("Bastion server") {
@@ -196,7 +196,7 @@ struct FallbackAddressView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -289,7 +289,7 @@ struct ProxyPickerView: View {
             }
 
             Section {
-                NavigationLink {
+                PaneLink {
                     ProxySettingsView()
                 } label: {
                     Label("Manage proxies", systemImage: "arrow.triangle.swap")
@@ -299,7 +299,7 @@ struct ProxyPickerView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()

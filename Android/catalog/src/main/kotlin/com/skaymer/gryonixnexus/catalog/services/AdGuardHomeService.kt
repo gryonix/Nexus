@@ -28,6 +28,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class AdGuardHomeService : ManagedService {
     override val id = ServiceID.ADGUARD_HOME
     override val displayName = "AdGuard Home"
+    override val adminPath: String? = "/"
     override val systemImage = "shield.lefthalf.filled"
     override val category = ServiceCategory.NETWORK
 

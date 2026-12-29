@@ -30,6 +30,7 @@ final class RunningOperationsRegistry: ObservableObject {
             RunningJobsWatcher.shared.settleWhenServerEnds(state, on: deployment)
         }
         entries.append(Entry(state: state, downloadBackup: downloadBackup, deployment: deployment))
+        logWhenFinished(state, serverName: serverName, deployment: deployment)
         if opensSheet { presented = state }
         guard onLockScreen else { return }
         putOnLockScreen(state, serverName: serverName, deploymentID: deployment?.id,
@@ -44,6 +45,7 @@ final class RunningOperationsRegistry: ObservableObject {
             LiveActivityJobs.shared.track(state.id, title: state.title, on: deployment, jobID: jobID)
         }
         entries.append(Entry(state: state, downloadBackup: nil, jobID: jobID, deployment: deployment))
+        logWhenFinished(state, serverName: serverName, deployment: deployment)
         guard onLockScreen else { return }
         putOnLockScreen(state, serverName: serverName, jobID: jobID, deploymentID: deployment?.id,
                         canStop: deployment?.usesAgent == true, kind: kind)
@@ -135,6 +137,22 @@ final class RunningOperationsRegistry: ObservableObject {
 
     /// Operations with a countdown already running
     private var dismissing: Set<UUID> = []
+
+    /// Finish watchers, by operation
+    private var finishWatchers: [UUID: AnyCancellable] = [:]
+
+    /// Writes the outcome to the events list once
+    private func logWhenFinished(_ state: LongOperationState, serverName: String, deployment: Deployment?) {
+        let server = serverName.isEmpty ? deployment?.name ?? "" : serverName
+        finishWatchers[state.id] = state.$isFinished.filter { $0 }.first()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self, weak state] _ in
+                guard let state else { return }
+                FleetEventLog.shared.recordOperation(title: state.title, server: server,
+                                                     serverID: deployment?.id, error: state.errorMessage)
+                self?.finishWatchers[state.id] = nil
+            }
+    }
 
     /// Shows a question unless another window is up
     func bringUp(_ state: LongOperationState) {

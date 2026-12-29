@@ -228,6 +228,8 @@ fun AddServiceRunDialog(adding: AddServiceViewModel) {
                     color = Gryonix.colors.danger,
                     textAlign = TextAlign.Center,
                 )
+                RefusalAdvice(it)
+                RemoveContainerAction(it) { name -> adding.removeContainerAndRetry(name) {} }
             }
             if (run.log.isNotEmpty()) {
                 Text(
@@ -267,7 +269,7 @@ private fun OllamaAdvice(memoryBytes: Long?) {
     var model by remember { mutableStateOf(OllamaRam.suggestedModels.first()) }
     GroupedSection(
         header = stringResource(R.string.ai_model_plan),
-        footer = stringResource(R.string.ai_ram_table),
+        note = stringResource(R.string.ai_ram_table),
     ) {
         OllamaRam.suggestedModels.forEachIndexed { index, name ->
             CheckRow(name, model == name, onClick = { model = name }, showDivider = index != OllamaRam.suggestedModels.lastIndex)

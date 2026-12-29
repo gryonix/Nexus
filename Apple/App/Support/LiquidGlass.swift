@@ -33,6 +33,19 @@ extension View {
         }
     }
 
+    /// Floating plate: glass where available, material before
+    @ViewBuilder
+    func glassPanel(in shape: some Shape, fallback: some ShapeStyle = Material.regularMaterial,
+                    tint: Color? = nil) -> some View {
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *), AppChrome.usesGlass {
+            glassEffect(tint.map { Glass.regular.tint($0) } ?? .regular, in: shape)
+        } else if let tint {
+            background(tint, in: shape)
+        } else {
+            background(fallback, in: shape)
+        }
+    }
+
     @ViewBuilder
     func glassTileButtonStyle() -> some View {
         #if os(macOS)

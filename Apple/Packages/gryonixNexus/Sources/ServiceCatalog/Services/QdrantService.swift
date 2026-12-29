@@ -35,7 +35,7 @@ public struct QdrantService: ManagedService {
                   # Read from the shared key file by the setup step below. Set
                   # here rather than baked into a config file so that rotating
                   # it is one file and one restart.
-                  QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+                  QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}\(AppSettingEnv.leading(context, AppSettingEnv.qdrant))
                 volumes:
                   - \(path)/storage:/qdrant/storage
                 ports:

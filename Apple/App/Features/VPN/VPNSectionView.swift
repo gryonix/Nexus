@@ -8,8 +8,9 @@ import VPNTunnel
 struct VPNSectionView: View {
     @StateObject private var servers = ServerListViewModel()
     @State private var path = NavigationPath()
-    @ObservedObject private var navigator = AppNavigator.shared
-    @ObservedObject private var tunnel = TunnelController.shared
+    private let navigator = AppNavigator.shared
+    @State private var tunnelFocused = AppNavigator.shared.focusTunnel
+    private var tunnel = TunnelController.shared
     @State private var importing = false
     @ObservedObject private var modules = ModuleSettings.shared
 
@@ -31,10 +32,10 @@ struct VPNSectionView: View {
                 $0?.tab == .vpn ? $0?.deploymentID : nil
             }) { open($0) }
             .task { if let id = navigator.sectionServer(for: .vpn) { open(id) } }
-            .onChange(of: navigator.focusTunnel) { _, wanted in
+            .onReceive(navigator.$focusTunnel.removeDuplicates()) { wanted in
+                if tunnelFocused != wanted { tunnelFocused = wanted }
                 if wanted { clearFocusAfterAMoment() }
             }
-            .task { if navigator.focusTunnel { clearFocusAfterAMoment() } }
             .task {
                 servers.load()
                 #if DEBUG
@@ -46,8 +47,7 @@ struct VPNSectionView: View {
             }
             .refreshableWithShortcut { servers.load() }
         }
-        .popToRootOnReselect(.vpn) { path = NavigationPath() }
-        .sheet(isPresented: $importing) { ImportTunnelSheet(tunnel: tunnel) }
+        .paneSheet(isPresented: $importing) { ImportTunnelSheet(tunnel: tunnel) }
     }
 
     /// Pushes one server's devices screen
@@ -67,7 +67,7 @@ struct VPNSectionView: View {
 
     private var list: some View {
         CardList {
-            ThisDeviceCard(tunnel: tunnel, importing: $importing, highlighted: navigator.focusTunnel)
+            ThisDeviceCard(tunnel: tunnel, importing: $importing, highlighted: tunnelFocused)
 
             if !manageable.isEmpty {
                 Section {
@@ -103,7 +103,7 @@ struct VPNSectionView: View {
 
     private var advancedSection: some View {
         Section {
-            NavigationLink {
+            PaneLink {
                 AdvancedVPNView(model: AdvancedVPNModel.shared, tunnel: tunnel)
             } label: {
                 Label {
@@ -195,11 +195,11 @@ struct VPNSectionView: View {
 }
 
 struct VPNClientsHost: View {
-    @StateObject private var viewModel: DashboardViewModel
+    @State private var viewModel: DashboardViewModel
     private let initialProtocol: ServiceID?
 
     init(deployment: Deployment, initialProtocol: ServiceID? = nil) {
-        _viewModel = StateObject(wrappedValue: DashboardViewModel(deployment: deployment))
+        _viewModel = State(initialValue: DashboardModels.shared.model(for: deployment))
         self.initialProtocol = initialProtocol
     }
 
@@ -237,9 +237,9 @@ struct VPNLiveActivityRows: View {
     var body: some View {
         Toggle("Show while the VPN is on", isOn: $settings.showsVPNSession)
         if settings.showsVPNSession {
-            NavigationLink("Lock Screen") { VPNLockScreenSettingsView() }
+            PaneLink("Lock Screen") { VPNLockScreenSettingsView() }
             if DynamicIsland.isOnThisDevice {
-                NavigationLink("Dynamic Island") { VPNIslandSettingsView() }
+                PaneLink("Dynamic Island") { VPNIslandSettingsView() }
             }
         }
     }

@@ -3,10 +3,10 @@ import SwiftUI
 
 struct ServerReorderView: View {
     @ObservedObject var viewModel: ServerListViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ReorderableList {
                 Section {
                     ForEach(viewModel.deployments) { deployment in

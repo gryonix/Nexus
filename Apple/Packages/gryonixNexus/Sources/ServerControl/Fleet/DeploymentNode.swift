@@ -58,6 +58,17 @@ public struct DeploymentNode: Identifiable, Codable, Sendable, Hashable {
 }
 
 public extension Deployment {
+    /// Whether SSH to this server uses the quantum-safe exchange
+    var isPostQuantumSSHOn: Bool { postQuantumSSH ?? true }
+
+    /// Every address the app dials for this server
+    var sshHostNames: [String] {
+        var names = nodes.map(\.endpoint.host)
+        names.append(entry.host)
+        if let homeWGAddress, !homeWGAddress.isEmpty { names.append(homeWGAddress) }
+        return Array(Set(names.filter { !$0.isEmpty }))
+    }
+
     /// The deployment as a list of nodes
     var nodes: [DeploymentNode] {
         if let stored = storedNodes, !stored.isEmpty { return stored }

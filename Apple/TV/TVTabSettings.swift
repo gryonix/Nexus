@@ -2,7 +2,11 @@ import SwiftUI
 
 /// A tab of the TV app
 enum TVTab: String, CaseIterable, Identifiable {
-    case servers, vpn, metrics, containers
+    case servers
+    #if !STORE_EDITION
+    case vpn
+    #endif
+    case metrics, containers
 
     var id: String { rawValue }
 
@@ -10,7 +14,9 @@ enum TVTab: String, CaseIterable, Identifiable {
     var appTab: AppTab {
         switch self {
         case .servers: return .servers
+        #if !STORE_EDITION
         case .vpn: return .vpn
+        #endif
         case .metrics: return .metrics
         case .containers: return .containers
         }

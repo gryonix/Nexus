@@ -32,10 +32,12 @@ enum ShellSectionVisibility {
             return MetricsDisplaySettings
                 .placement(from: raw(MetricsDisplaySettings.placementKey, defaults,
                                      MetricsPlacement.both.rawValue)).showsDashboardTab
+        #if !STORE_EDITION
         case .vpn:
             return VPNDisplaySettings
                 .placement(from: raw(VPNDisplaySettings.placementKey, defaults,
                                      VPNPlacement.both.rawValue)).showsTab
+        #endif
         case .containers:
             return ContainersDisplaySettings
                 .placement(from: raw(ContainersDisplaySettings.placementKey, defaults,
@@ -56,7 +58,9 @@ enum ShellSectionVisibility {
     private static func placementKey(for tab: AppTab) -> String? {
         switch tab {
         case .metrics: return MetricsDisplaySettings.placementKey
+        #if !STORE_EDITION
         case .vpn: return VPNDisplaySettings.placementKey
+        #endif
         case .containers: return ContainersDisplaySettings.placementKey
         case .terminal: return TerminalDisplaySettings.placementKey
         default: return nil
@@ -66,7 +70,9 @@ enum ShellSectionVisibility {
     private static func bothValue(for tab: AppTab) -> String {
         switch tab {
         case .metrics: return MetricsPlacement.both.rawValue
+        #if !STORE_EDITION
         case .vpn: return VPNPlacement.both.rawValue
+        #endif
         case .containers: return ContainersPlacement.both.rawValue
         case .terminal: return TerminalPlacement.both.rawValue
         default: return ""
@@ -76,7 +82,9 @@ enum ShellSectionVisibility {
     private static func serverValue(for tab: AppTab) -> String {
         switch tab {
         case .metrics: return MetricsPlacement.server.rawValue
+        #if !STORE_EDITION
         case .vpn: return VPNPlacement.server.rawValue
+        #endif
         case .containers: return ContainersPlacement.server.rawValue
         case .terminal: return TerminalPlacement.server.rawValue
         default: return ""

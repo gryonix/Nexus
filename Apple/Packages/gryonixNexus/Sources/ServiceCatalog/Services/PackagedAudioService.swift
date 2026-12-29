@@ -149,6 +149,7 @@ public struct PackagedAudioService: ManagedService {
             + "\(Apt.quiet) install -yq \(packages.joined(separator: " "))\n"
             + extraSetup
             + nameSetup(Self.speakerName(context.settings.speakerName))
+            + outputSetup(context.settings)
             + "systemctl daemon-reload\n"
             + "systemctl enable \(unitList)\n"
             + "systemctl restart \(unitList)\n"
@@ -183,6 +184,27 @@ public struct PackagedAudioService: ManagedService {
         default:
             return ""
         }
+    }
+
+    static let spotifyConf = "/etc/raspotify/conf"
+    static let spotifyOutputKeys = ["LIBRESPOT_DEVICE", "LIBRESPOT_MIXER", "LIBRESPOT_ALSA_MIXER_DEVICE", "LIBRESPOT_ALSA_MIXER_CONTROL"]
+
+    /// The mixer card name librespot opens for a raw device
+    func outputSetup(_ settings: ServiceSettings) -> String {
+        guard id == .raspotify, !settings.spotifyOutput.isEmpty else { return "" }
+        let device = ShairportSyncService.deviceName(settings.spotifyOutput)
+        let conf = Self.spotifyConf
+        func append(_ key: String, _ value: String) -> String { "echo '\(key)=\"\(value)\"' >> \(conf)\n" }
+        var script = Self.spotifyOutputKeys.map { "sed -i '/^\($0)=/d' \(conf)\n" }.joined()
+        if device != ShairportSyncService.defaultOutput { script += append("LIBRESPOT_DEVICE", device) }
+        let control = ShairportSyncService.plainControl(settings.spotifyMixer)
+        if let card = ShairportSyncService.mixerCard(device), control {
+            script += append("LIBRESPOT_MIXER", "alsa") + append("LIBRESPOT_ALSA_MIXER_DEVICE", card)
+                + append("LIBRESPOT_ALSA_MIXER_CONTROL", settings.spotifyMixer)
+        } else {
+            script += append("LIBRESPOT_MIXER", "softvol")
+        }
+        return script
     }
 
     /// Home network only, never forwarded

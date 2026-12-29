@@ -27,6 +27,28 @@ final class FleetSnapshotTests: XCTestCase {
                              failure: failure)
     }
 
+    func testServersGoneFromTheAppLeaveTheWidgets() {
+        let store = store()
+        let kept = server(name: "gvps"), gone = server(name: "old")
+        store.write(FleetSnapshot(servers: [gone, kept]))
+        XCTAssertTrue(store.keepServers([kept.id]))
+        XCTAssertEqual(store.read()?.servers.map(\.id), [kept.id])
+        XCTAssertFalse(store.keepServers([kept.id]))
+    }
+
+    func testAServerQuietForHoursCountsAsUnreachable() {
+        let old = Date().addingTimeInterval(-2 * 86_400)
+        var quiet = FleetSnapshot.Server(id: UUID(), name: "attic")
+        quiet.services = .init(total: 5, needingAttention: 0, takenAt: old)
+        var fresh = FleetSnapshot.Server(id: UUID(), name: "gvps")
+        fresh.services = .init(total: 8, needingAttention: 0, takenAt: Date().addingTimeInterval(-600))
+        let snapshot = FleetSnapshot(servers: [quiet, fresh])
+        XCTAssertTrue(quiet.isSilent())
+        XCTAssertEqual(snapshot.unreachableServerCount, 1)
+        XCTAssertEqual(snapshot.totalServices, 8)
+        XCTAssertEqual(snapshot.oldestReadingAge ?? 0, 600, accuracy: 5)
+    }
+
     func testAnUnwrittenSnapshotReadsAsNothingRatherThanAsZeroes() {
         XCTAssertNil(store().read())
     }

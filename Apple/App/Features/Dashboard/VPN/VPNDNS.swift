@@ -166,7 +166,7 @@ enum LocalDNSMemory {
 
     static func keep(_ local: LocalDNS, for serverID: UUID, in defaults: UserDefaults = .standard) {
         guard local.isOffered else { return }
-        defaults.set([local.address] + local.services.map(\.rawValue), forKey: key(serverID))
+        defaults.setIfChanged([local.address] + local.services.map(\.rawValue), forKey: key(serverID))
     }
 }
 
@@ -205,7 +205,7 @@ struct VPNDNSMenu: View, Equatable {
                 Button("Other addresses…") { typing = true }
             }
         }
-        .sheet(isPresented: $typing) {
+        .paneSheet(isPresented: $typing) {
             OwnDNSSheet(current: typedCurrent) { chosen in
                 typing = false
                 if let chosen { onChoose(chosen) }
@@ -231,7 +231,7 @@ struct OwnDNSSheet: View {
     private var parsed: [String]? { PublicDNS.parse(text) }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField(text: $text, prompt: Text(verbatim: "1.1.1.1, 2606:4700:4700::1111")) {
@@ -251,7 +251,7 @@ struct OwnDNSSheet: View {
             }
             .onAppear { if text.isEmpty { text = current.joined(separator: ", ") } }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .frame(minWidth: 420, minHeight: 220)
             #endif
             .screenTitle("Your own DNS")
@@ -274,10 +274,10 @@ struct OwnDNSSheet: View {
 /// Public resolvers side by side
 struct PublicDNSInfoView: View {
     var highlighted: PublicDNS?
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 if let highlighted {
                     Section {
@@ -294,9 +294,7 @@ struct PublicDNSInfoView: View {
                 Section {
                     comparisonGrid
                 } header: {
-                    Text("Comparison")
-                } footer: {
-                    Text("Every device can use its own DNS. A choice here changes only devices added after it.")
+                    InfoSectionHeader("Comparison", note: "Every device can use its own DNS. A choice here changes only devices added after it.")
                 }
             }
             .screenTitle("Public DNS")
@@ -367,7 +365,7 @@ struct VPNDNSFootnote: View {
     var body: some View {
         if resolverGone {
             Text("AdGuard Home or Pi-hole is no longer on this server. Until you choose another DNS, answers come from Cloudflare.")
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
         } else if protocolID == .shadowsocks || protocolID == .xrayReality {
             Text("This app uses it. In another proxy app, set the DNS in that app.")
         } else if changing {

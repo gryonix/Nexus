@@ -37,7 +37,7 @@ struct AdvancedBlockListsView: View {
                     .disabled(address.isEmpty || model.isBusy)
             }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Block lists")
     }
 }

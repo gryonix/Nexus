@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The order the server's DNS relay asks resolvers in
 struct VPNDNSPrioritySection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     private var priority: VPNDNSPriority? { viewModel.vpnDNSPriority }
     private var local: LocalDNS { LocalDNS(viewModel.vpnDNS) }
@@ -19,14 +19,15 @@ struct VPNDNSPrioritySection: View {
                     addressRow(priority.resolvers)
                 }
             } header: {
-                InfoSectionHeader("DNS order", note: "Devices that use your server's DNS ask these in order. When one does not answer, the next one does — so the internet keeps working while your own resolver is down.")
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if local.isOffered, priority.resolvers.first != VPNDNSPriority.local {
-                        Text("Your server's DNS is not first: devices ask the DNS chosen above before it.")
-                            .foregroundStyle(.orange)
-                    }
+                InfoSectionHeader(title: "DNS order") {
+                    Text("Devices that use your server's DNS ask these in order. When one does not answer, the next one does — so the internet keeps working while your own resolver is down.")
                     Text("A resolver that stops answering waits at the end of the order for 30 seconds.")
+                        .foregroundStyle(.secondary)
+                }
+            } footer: {
+                if local.isOffered, priority.resolvers.first != VPNDNSPriority.local {
+                    Text("Your server's DNS is not first: devices ask the DNS chosen above before it.")
+                        .foregroundStyle(StatusColor.warning)
                 }
             }
         }
@@ -36,6 +37,7 @@ struct VPNDNSPrioritySection: View {
         HStack {
             Text(verbatim: "\(index + 1).")
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: VPNDNSPriorityEditing.name(of: entry, local: local))
@@ -43,7 +45,7 @@ struct VPNDNSPrioritySection: View {
                     Text("Chosen above, always first").font(.caption).foregroundStyle(.secondary)
                 }
                 if !priority.isReachable(at: index) {
-                    Text("Not answering").font(.caption).foregroundStyle(.orange)
+                    Text("Not answering").font(.caption).foregroundStyle(StatusColor.warning)
                 }
             }
             Spacer()

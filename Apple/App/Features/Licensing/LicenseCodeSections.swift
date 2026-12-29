@@ -4,9 +4,11 @@ import gryonixNexusCore
 /// Typing an activation code, or showing the one in use.
 struct LicenseCodeSection: View {
     @ObservedObject private var license = LicenseStore.shared
+    #if !STORE_EDITION
     @State private var input = ""
     @State private var isWorking = false
     @State private var failure: String?
+    #endif
 
     var body: some View {
         Section {
@@ -16,16 +18,16 @@ struct LicenseCodeSection: View {
                     Task { await license.removeFromThisDevice() }
                 }
                 .dangerTint()
-            } else {
-                entry
             }
+            #if !STORE_EDITION
+            if license.code == nil || !license.status.isActive { entry }
+            #endif
         } header: {
-            Text("Activation code")
-        } footer: {
-            Text("The code of your purchase, shown on another of your devices.")
+            InfoSectionHeader("Activation code", note: "The code of your purchase, shown on another of your devices.")
         }
     }
 
+    #if !STORE_EDITION
     @ViewBuilder
     private var entry: some View {
         TextField(text: $input, prompt: Text(verbatim: "XXXXX-XXXXX-XXXXX-XXXXX")) {
@@ -53,6 +55,7 @@ struct LicenseCodeSection: View {
             failure = error.localizedDescription
         }
     }
+    #endif
 }
 
 /// Devices using this code, each removable.

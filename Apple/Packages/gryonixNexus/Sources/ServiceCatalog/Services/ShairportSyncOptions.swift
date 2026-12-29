@@ -40,6 +40,9 @@ extension ShairportSyncService {
         Option(section: "cec", key: "cec_keep_connected", kind: .choice(["yes", "no"])),
         Option(section: "cec", key: "cec_off_delay", kind: .number(1, 60)),
         Option(section: "cec", key: "cec_grace", kind: .number(5, 120)),
+        Option(section: "power", key: "power_on_connect", kind: .choice(["yes", "no"])),
+        Option(section: "power", key: "power_off_disconnect", kind: .choice(["yes", "no"])),
+        Option(section: "power", key: "power_off_delay", kind: .number(30, 1800)),
     ]
 
     /// The speaker's own volume, moved over HDMI
@@ -90,6 +93,56 @@ extension ShairportSyncService {
             offDelay: number("cec_off_delay", 2), grace: number("cec_grace", 15))
     }
 
+    /// Power settings of the speaker
+    public struct SpeakerPower: Sendable, Equatable {
+        public let onConnect: Bool
+        public let offDisconnect: Bool
+        public let offDelay: Int
+
+        public init(onConnect: Bool, offDisconnect: Bool, offDelay: Int) {
+            self.onConnect = onConnect
+            self.offDisconnect = offDisconnect
+            self.offDelay = offDelay
+        }
+    }
+
+    public static let powerDirectory = "/run/gryonixnexus/speaker-power"
+    public static let powerMount = "/run/speaker-power"
+    public static let powerDefaultDelay = 120
+
+    /// Speaker power settings; waking defaults on with HDMI volume
+    public static func speakerPower(_ context: ServiceContext) -> SpeakerPower {
+        speakerPower(options: context.settings.shairportOptions, onDefault: cecActive(context))
+    }
+
+    /// Power settings from an options string
+    public static func speakerPower(options: String, onDefault: Bool) -> SpeakerPower {
+        let given = parsedOptions(options)
+        func find(_ key: String) -> String? { given.last(where: { $0.key == key })?.value }
+        let onConnect: Bool
+        switch find("power_on_connect") {
+        case "yes": onConnect = true
+        case "no": onConnect = false
+        default: onConnect = onDefault
+        }
+        let delayKind = OptionKind.number(30, 1800)
+        let delay = find("power_off_delay").flatMap { rendered(delayKind, $0) != nil ? Int($0) : nil }
+        return SpeakerPower(onConnect: onConnect, offDisconnect: find("power_off_disconnect") == "yes",
+                            offDelay: delay ?? powerDefaultDelay)
+    }
+
+    /// Whether the player reports its sessions to the power service
+    public static func powerActive(_ context: ServiceContext) -> Bool {
+        let power = speakerPower(context)
+        return power.onConnect || power.offDisconnect
+    }
+
+    /// The player's session hooks, written into the config
+    private static var sessionBlock: String {
+        let file = "\(powerMount)/airplay"
+        return "sessioncontrol = {\n  run_this_before_entering_active_state = \"/bin/sh -c 'echo on > \(file)'\";\n  run_this_after_exiting_active_state = \"/bin/sh -c 'echo off > \(file)'\";\n  active_state_timeout = 10.0;\n};\n"
+    }
+
     /// The options string as key and value pairs
     public static func parsedOptions(_ text: String) -> [(key: String, value: String)] {
         text.split(separator: ";", omittingEmptySubsequences: true).compactMap { pair in
@@ -127,21 +180,57 @@ extension ShairportSyncService {
         }
     }
 
+    /// A short ALSA buffer keeps plughw cards in sync
+    static let plugBuffer = "  buffer_size = 9600;\n  period_size = 1200;\n"
+
+    /// Shortest buffer a plughw output stays filled with
+    public static let plugMinimalBuffer = 0.1
+    static let bufferKey = "audio_backend_buffer_desired_length_in_seconds"
+
+    /// Where the output's volume is set
+    struct VolumeSetup {
+        let plug: Bool
+        let hardware: Bool
+        let cec: Bool
+    }
+
+    /// The value after output limits; nil drops the line
+    static func limited(_ key: String, _ value: String, _ setup: VolumeSetup) -> String? {
+        let number = Double(value) ?? 0
+        if key == bufferKey, setup.plug, number < plugMinimalBuffer { return "0.1" }
+        if key == "volume_max_db", !setup.cec, number > 0 { return setup.hardware ? nil : "0" }
+        return value
+    }
+
+    /// The volume control the user chose, if it is valid
+    public static func mixerControl(_ context: ServiceContext) -> String {
+        let chosen = parsedOptions(context.settings.shairportOptions).last(where: { $0.key == "mixer_control_name" })?.value
+        guard let chosen, rendered(.control, chosen) != nil else { return "" }
+        return chosen
+    }
+
     public static func configContents(_ context: ServiceContext) -> String {
         let given = parsedOptions(context.settings.shairportOptions)
-        let cec = cecVolume(context).enabled
+        let cec = ShairportSyncService.cecActive(context)
+        let plug = ShairportSyncService.outputDevice(context).hasPrefix("plughw:")
+        let setup = VolumeSetup(plug: plug, hardware: !mixerControl(context).isEmpty, cec: cec)
         var out = ""
         for section in ["general", "alsa"] {
             out += "\(section) = {\n"
+            if plug && section == "alsa" { out += plugBuffer }
             for option in options where option.section == section {
                 let value = cec && option.key == "ignore_volume_control"
                     ? "yes" : given.last(where: { $0.key == option.key })?.value
-                guard let value, let line = rendered(option.kind, value) else { continue }
+                guard let value, rendered(option.kind, value) != nil,
+                      let adjusted = limited(option.key, value, setup),
+                      let line = rendered(option.kind, adjusted) else { continue }
                 out += "  \(option.key) = \(line);\n"
             }
             out += "};\n"
         }
-        return cec ? out + metadataBlock : out
+        if cec { out += metadataBlock }
+        if powerActive(context) { out += sessionBlock }
+        return out
     }
 
     private static let metadataBlock = """

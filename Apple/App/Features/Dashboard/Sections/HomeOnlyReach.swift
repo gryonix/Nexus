@@ -27,8 +27,8 @@ struct HomeOnlyReachLine: View {
         Group {
             switch reach {
             case .checking: Text("Checking from here…").foregroundStyle(.secondary)
-            case .opens: Text("Opens from here ✓").foregroundStyle(.green)
-            case .closedHere: Text("Not reachable from here: only at home or over our VPN.").foregroundStyle(.orange)
+            case .opens: Text("Opens from here ✓").foregroundStyle(StatusColor.ok)
+            case .closedHere: Text("Not reachable from here: only at home or over our VPN.").foregroundStyle(StatusColor.warning)
             }
         }
         .font(.caption)

@@ -10,7 +10,7 @@ struct ServicePickerSheet: View {
     let binding: (ServiceID) -> Binding<Bool>
     let note: (ServiceID) -> LocalizedStringKey?
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     private var services: [any ManagedService] {
         ServiceRegistry.services(in: category, scope: scope, selected: selected)
@@ -20,7 +20,7 @@ struct ServicePickerSheet: View {
     private var allowsSeveral: Bool { category.selection != .exclusive }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(services, id: \.id) { service in
@@ -36,19 +36,12 @@ struct ServicePickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    InfoNote(title: LocalizedStringKey(category.title)) { comparison }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Text(allowsSeveral
-                     ? "Pick as many as you need — they run side by side."
-                     : "Only one of these can run on a server: they want the same ports.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 12)
             }
         }
         #if os(macOS)
@@ -56,56 +49,63 @@ struct ServicePickerSheet: View {
         #endif
     }
 
+    /// The section's rule, then its services compared
+    private var comparison: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(allowsSeveral
+                 ? "Pick as many as you need — they run side by side."
+                 : "Only one of these can run on a server: they want the same ports.")
+                .font(.callout.weight(.semibold))
+            ServiceComparisonTable(category: category, scope: scope, selected: selected)
+        }
+    }
+
     /// One product
     private func row(_ service: any ManagedService) -> some View {
         let isOn = binding(service.id)
-        return Button {
-            if allowsSeveral || !isOn.wrappedValue {
-                isOn.wrappedValue.toggle()
-            }
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: service.systemImage)
-                    .font(.title3)
-                    .foregroundStyle(.tint)
-                    .rowIconFrame(28)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: service.displayName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    if service.id != .gitlab {
-                        Text("Needs about \(Self.memoryText(service.resources))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let note = note(service.id) {
-                        Text(note)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-                Spacer(minLength: 8)
-                Image(systemName: isOn.wrappedValue
-                      ? (allowsSeveral ? "checkmark.circle.fill" : "largecircle.fill.circle")
-                      : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isOn.wrappedValue ? AnyShapeStyle(.tint)
-                                                       : AnyShapeStyle(.secondary))
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .glassCardBackground(fallback: GlassPalette.cardBase)
+        let toggle = {
+            if allowsSeveral || !isOn.wrappedValue { isOn.wrappedValue.toggle() }
         }
-        .buttonStyle(.plain)
+        return HStack(alignment: .center, spacing: 12) {
+            Button(action: toggle) { productLabel(service) }
+                .buttonStyle(.plain)
+            if let note = note(service.id) {
+                InfoNote(LocalizedStringKey(service.displayName), note)
+            }
+            Button(action: toggle) { checkmark(isOn.wrappedValue) }
+                .buttonStyle(.plain)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCardBackground(fallback: GlassPalette.cardBase)
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
     }
 
-    private static func memoryText(_ resources: ServiceResources) -> String {
-        resources.memoryMB >= 1024
-            ? "\(Int((Double(resources.memoryMB) / 1024).rounded(.up))) GB"
-            : "\(resources.memoryMB) MB"
+    private func productLabel(_ service: any ManagedService) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: service.systemImage)
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .rowIconFrame(28)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: service.displayName)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Text("Needs about \(ServiceMemory.text(service.resources.memoryMB))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func checkmark(_ isOn: Bool) -> some View {
+        Image(systemName: isOn
+              ? (allowsSeveral ? "checkmark.circle.fill" : "largecircle.fill.circle")
+              : "circle")
+            .font(.title3)
+            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
     }
 
     private var sheetBackground: Color {
@@ -125,15 +125,7 @@ struct ServiceCategoryLabel: View {
             CategoryIcon(category: category)
                 .foregroundStyle(.tint)
                 .frame(width: 22, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(category.title))
-                if !category.summary.isEmpty {
-                    Text(LocalizedStringKey(category.summary))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            Text(LocalizedStringKey(category.title))
         }
     }
 }

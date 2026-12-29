@@ -86,6 +86,7 @@ struct RetryOperationIntent: LiveActivityIntent {
     }
 }
 
+#if !STORE_EDITION
 /// The VPN card's "Disconnect" button
 @available(iOS 17.0, *)
 struct DisconnectTunnelFromCardIntent: LiveActivityIntent {
@@ -98,4 +99,5 @@ struct DisconnectTunnelFromCardIntent: LiveActivityIntent {
         return .result()
     }
 }
+#endif
 #endif

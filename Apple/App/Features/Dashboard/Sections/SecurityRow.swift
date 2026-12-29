@@ -2,12 +2,12 @@ import SwiftUI
 
 /// Which Security screen a tapped row opens
 enum SecurityRoute: String, Identifiable, Hashable {
-    case adminPanels, crowdSec, sshAccess
+    case adminPanels, crowdSec, sshAccess, postQuantum
 
     var id: String { rawValue }
 }
 
-/// One Security row: name, switch, refresh arrow, chevron
+/// One Security row: name, switch, chevron
 struct SecurityRow<Control: View>: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -16,6 +16,8 @@ struct SecurityRow<Control: View>: View {
     var status: LocalizedStringKey?
     let refreshLabel: LocalizedStringKey
     var isRefreshing = false
+    /// Off where the section header refreshes every row
+    var showsRefresh = true
     let refresh: () async -> Void
     let open: () -> Void
     @ViewBuilder let control: () -> Control
@@ -55,7 +57,9 @@ struct SecurityRow<Control: View>: View {
                     .lineLimit(1)
             }
             control()
-            RefreshButton(label: refreshLabel, isBusy: isRefreshing, action: refresh)
+            if showsRefresh {
+                RefreshButton(label: refreshLabel, isBusy: isRefreshing, action: refresh)
+            }
             openArrow
         }
         .contentShape(Rectangle())

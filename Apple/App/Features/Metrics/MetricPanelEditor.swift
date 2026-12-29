@@ -7,7 +7,7 @@ struct MetricPanelEditor: View {
     let panel: MetricPanel?
     let onSave: (MetricPanel) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var deploymentID: UUID
     @State private var host: SSHHostID
@@ -31,7 +31,7 @@ struct MetricPanelEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     WrappingPicker("Server", selection: $deploymentID) {
@@ -83,7 +83,7 @@ struct MetricPanelEditor: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             .screenTitle(panel == nil ? "Add panel" : "Edit panel")
             #if os(iOS) || os(tvOS)

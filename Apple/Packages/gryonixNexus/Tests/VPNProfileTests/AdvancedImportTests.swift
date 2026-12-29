@@ -32,6 +32,16 @@ final class AdvancedImportTests: XCTestCase {
         XCTAssertEqual(shadow.fields["method"], "aes-256-gcm")
     }
 
+    func testAQuantumSafeVLESSLinkIsKeptAndReachesTheCore() throws {
+        let key = "mlkem768x25519plus.native.0rtt.CLIENTKEY"
+        let server = try SubscriptionImport.parse(link: vless.replacingOccurrences(
+            of: "?security=", with: "?encryption=\(key)&security=")).get()
+        XCTAssertEqual(server.fields["encryption"], key)
+        XCTAssertNil(try SubscriptionImport.parse(link: vless).get().fields["encryption"])
+        XCTAssertNil(try? SubscriptionImport.parse(link: vless.replacingOccurrences(
+            of: "?security=", with: "?encryption=aes-128-gcm&security=")).get())
+    }
+
     func testShadowsocks2022IsKeptAndPluginsAreSkipped() throws {
         let ss2022 = "ss://" + Data("2022-blake3-aes-256-gcm:key".utf8).base64EncodedString() + "@e.example.net:1#X"
         let server = try SubscriptionImport.parse(link: ss2022).get()

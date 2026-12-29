@@ -27,7 +27,7 @@ struct ArrayManageView: View {
             }
             Section {
                 ForEach(actions) { action in
-                    NavigationLink(StorageChangeText.title(action)) {
+                    PaneLink(StorageChangeText.title(action)) {
                         ArrayChangeView(model: model, array: array, action: action) { dismiss() }
                     }
                 }
@@ -181,11 +181,11 @@ private struct ArrayPreviewSection: View {
         if preview.goesOffline {
             Label("The array's folder goes offline for a few minutes while its filesystem shrinks. Services that keep data there are stopped and started again.",
                   systemImage: "pause.circle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(StatusColor.warning)
         }
         if preview.failuresBefore > 0 && preview.failuresAfter == 0 && change.action != .delete {
             Label("After this, one failed disk loses everything on the array.", systemImage: "exclamationmark.octagon.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         }
         if [.remove, .changeLevel, .delete].contains(change.action) {
             Label("Make a backup first.", systemImage: "externaldrive.badge.timemachine")

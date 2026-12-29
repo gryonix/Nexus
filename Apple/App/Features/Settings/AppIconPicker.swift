@@ -91,7 +91,10 @@ enum AppIconSettings {
     }
 
     static func store(_ choice: AppIconChoice, in defaults: UserDefaults = .standard) {
-        defaults.set(choice.rawValue, forKey: choiceKey)
+        defaults.setIfChanged(choice.rawValue, forKey: choiceKey)
+        #if !os(tvOS)
+        WidgetStyleSettings.followIcon()
+        #endif
     }
 
     #if os(iOS) || os(tvOS)

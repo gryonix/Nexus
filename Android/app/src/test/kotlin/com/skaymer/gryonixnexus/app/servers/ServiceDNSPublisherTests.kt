@@ -110,4 +110,16 @@ class ServiceDNSPublisherTests {
         assertEquals(listOf("vault.example.test", "vault.example.org"), update?.remove)
         assertEquals(null, ServiceDNSPublisher({ Recording() }, text, { emptyList() }).pendingRemove(vault, server(), after))
     }
+
+    @Test
+    fun `without a saved token the records are listed to change by hand`() = runTest {
+        val (update, _) = ServiceDNSPublisher({ null }, text, { emptyList() }).pendingAdd(vault, server())
+        assertEquals(true, update?.byHand)
+        assertEquals(listOf("vault.example.test A 203.0.113.40", "vault.example.org A 203.0.113.40"), update?.records)
+        val (withToken, _) = ServiceDNSPublisher({ Recording() }, text, { emptyList() }).pendingAdd(vault, server())
+        assertEquals(false, withToken?.byHand)
+        val after = server().copy(services = emptySet())
+        val removal = ServiceDNSPublisher({ null }, text, { listOf("203.0.113.40") }).pendingRemove(vault, server(), after)
+        assertEquals(true, removal?.byHand)
+    }
 }

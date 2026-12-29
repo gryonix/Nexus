@@ -52,8 +52,8 @@ enum LocalModels {
         guard deployment.usesAgent else { return Listing() }
         var result = Listing()
         do {
-            let session = try await AgentConnection.open(deployment: deployment)
-            defer { Task { await session.runner.disconnect() } }
+            let session = try await AgentConnection.open(deployment: deployment, shared: true)
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             result = Listing(try await session.client.listModels())
         } catch {
             result.failure = message(for: error)
@@ -66,8 +66,8 @@ enum LocalModels {
         guard deployment.usesAgent else { return Listing() }
         var result = Listing()
         do {
-            let session = try await AgentConnection.open(deployment: deployment)
-            defer { Task { await session.runner.disconnect() } }
+            let session = try await AgentConnection.open(deployment: deployment, shared: true)
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             result = Listing(try await session.client.deleteModel(name: name))
         } catch {
             result.failure = message(for: error)
@@ -78,8 +78,8 @@ enum LocalModels {
     static func stop(jobID: String, deployment: Deployment) async -> String? {
         guard deployment.usesAgent, !jobID.isEmpty else { return nil }
         do {
-            let session = try await AgentConnection.open(deployment: deployment)
-            defer { Task { await session.runner.disconnect() } }
+            let session = try await AgentConnection.open(deployment: deployment, shared: true)
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             _ = try await session.client.cancelJob(jobID: jobID)
             return nil
         } catch {

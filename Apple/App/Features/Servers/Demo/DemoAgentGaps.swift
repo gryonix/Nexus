@@ -6,9 +6,38 @@ import SwiftProtobuf
 extension DemoAgentState {
     func gaps(_ path: String, _ request: Data, _ machine: DemoAgentMachine) throws -> Data? {
         if let answer = try exposure(path, request, machine) { return answer }
+        if let answer = try sharedCA(path, request, machine) { return answer }
         if let answer = try networks(path, request, machine) { return answer }
         if let answer = try audio(path, request) { return answer }
         return try leftovers(path, request, machine)
+    }
+
+    /// The shared authority and quantum switches; profiles stay unsigned
+    private func sharedCA(_ path: String, _ request: Data, _ machine: DemoAgentMachine) throws -> Data? {
+        var stored = memory(machine)
+        defer { write(stored, for: machine) }
+        switch path {
+        case "/gryonixnexusd.v1.Exposure/GetSharedCA":
+            return stored.sharedCA.demoPayload
+        case "/gryonixnexusd.v1.Exposure/SetSharedCA":
+            let asked = try Gryonixnexusd_V1_SetSharedCARequest(serializedBytes: request)
+            stored.sharedCA = asked.rootPem.isEmpty ? .init() : .with {
+                $0.rootPem = asked.rootPem
+                $0.intermediatePem = asked.intermediatePem
+            }
+            return stored.sharedCA.demoPayload
+        case "/gryonixnexusd.v1.Exposure/SignProfile":
+            return Gryonixnexusd_V1_SignProfileResponse().demoPayload
+        case "/gryonixnexusd.v1.Exposure/GetPostQuantum":
+            return stored.postQuantum.demoPayload
+        case "/gryonixnexusd.v1.Exposure/SetPostQuantum":
+            let asked = try Gryonixnexusd_V1_SetPostQuantumRequest(serializedBytes: request)
+            if asked.channel == "https" { stored.postQuantum.https = asked.on }
+            if asked.channel == "openvpn" { stored.postQuantum.openvpn = asked.on }
+            return stored.postQuantum.demoPayload
+        default:
+            return nil
+        }
     }
 
     private func exposure(_ path: String, _ request: Data, _ machine: DemoAgentMachine) throws -> Data? {
@@ -41,6 +70,12 @@ extension DemoAgentState {
         case "/gryonixnexusd.v1.Exposure/SetHomeOnlyPorts":
             stored.homeOnlyPorts = try Gryonixnexusd_V1_SetHomeOnlyPortsRequest(serializedBytes: request).ports
             return Gryonixnexusd_V1_SetHomeOnlyPortsResponse.with { $0.ports = stored.homeOnlyPorts }.demoPayload
+        case "/gryonixnexusd.v1.Exposure/SetAccess":
+            let asked = try Gryonixnexusd_V1_SetAccessRequest(serializedBytes: request)
+            Self.setAccess(asked, in: &stored)
+            return Self.accessState(stored).demoPayload
+        case "/gryonixnexusd.v1.Exposure/GetAccess":
+            return Self.accessState(stored).demoPayload
         case "/gryonixnexusd.v1.Exposure/ProbePublicPorts":
             let asked = try Gryonixnexusd_V1_ProbePublicPortsRequest(serializedBytes: request)
             let closed = Set(stored.homeOnlyPorts.map(\.port))
@@ -48,10 +83,35 @@ extension DemoAgentState {
                 answer.ports = asked.ports.map { port in .with { $0.port = port; $0.open = !closed.contains(port) } }
             }.demoPayload
         case "/gryonixnexusd.v1.Exposure/GetLocalRootCA":
-            return Gryonixnexusd_V1_GetLocalRootCAResponse.with { $0.pem = Self.demoRootPEM }.demoPayload
+            let root = stored.sharedCA.rootPem.isEmpty ? Self.demoRootPEM : stored.sharedCA.rootPem
+            return Gryonixnexusd_V1_GetLocalRootCAResponse.with { $0.pem = root }.demoPayload
         default:
             return nil
         }
+    }
+
+    private static func setAccess(_ asked: Gryonixnexusd_V1_SetAccessRequest, in stored: inout Memory) {
+        let old = stored.access[asked.service]?.ports ?? []
+        stored.homeOnlyPorts.removeAll { port in old.contains { $0.port == port.port && $0.proto == port.proto } }
+        stored.localAliases.removeAll { asked.hosts.contains($0) }
+        guard asked.mode != .internet else {
+            stored.access[asked.service] = nil
+            return
+        }
+        stored.homeOnlyPorts += asked.ports
+        stored.localAliases += asked.hosts
+        stored.access[asked.service] = .with {
+            $0.service = asked.service
+            $0.mode = asked.mode
+            $0.hosts = asked.hosts
+            $0.ports = asked.ports
+            $0.inSync = true
+            $0.localNames = aliases(asked.hosts).aliases
+        }
+    }
+
+    private static func accessState(_ stored: Memory) -> Gryonixnexusd_V1_AccessState {
+        .with { $0.services = stored.access.values.sorted { $0.service < $1.service } }
     }
 
     private static func mcp(_ on: Bool) -> Gryonixnexusd_V1_McpAccessState {

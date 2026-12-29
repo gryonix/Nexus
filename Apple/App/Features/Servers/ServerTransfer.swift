@@ -161,7 +161,7 @@ struct TransferPassphraseSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     SecureField("Passphrase", text: $passphrase)
@@ -189,7 +189,7 @@ struct TransferPassphraseSheet: View {
                  ? "The file is encrypted with this passphrase. Tell it to the other device separately — at least 8 characters."
                  : "Enter the passphrase this file was exported with.")
             if let error {
-                Text(verbatim: error).foregroundStyle(.red)
+                Text(verbatim: error).foregroundStyle(StatusColor.critical)
             }
         }
     }

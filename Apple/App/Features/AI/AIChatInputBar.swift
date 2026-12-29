@@ -28,7 +28,8 @@ struct AIChatInputBar: View {
                 TextField("Ask about your servers", text: $draft, axis: .vertical)
                     .lineLimit(1...6)
                     .textFieldStyle(.plain)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 7)
+                    .frame(minHeight: AIRoundButton.size)
                     .padding(.leading, canAttach ? 0 : 10)
                     .onSubmit { if canSend { onSend() } }
                 actionButton
@@ -54,6 +55,7 @@ struct AIChatInputBar: View {
 
 /// Filled circle with a white symbol
 struct AIRoundButton: View {
+    static let size: CGFloat = 36
     let symbol: String
     let fill: Color
     let label: LocalizedStringKey
@@ -64,7 +66,7 @@ struct AIRoundButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
+                .frame(width: Self.size, height: Self.size)
                 .background(fill, in: Circle())
         }
         .buttonStyle(.plain)
@@ -87,7 +89,7 @@ private struct AIAttachMenu: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 17, weight: .semibold))
-                .frame(width: 34, height: 34)
+                .frame(width: AIRoundButton.size, height: AIRoundButton.size)
                 .contentShape(Circle())
         }
         .menuIndicator(.hidden)
@@ -152,20 +154,5 @@ private struct AIAttachmentStrip: View {
         .buttonStyle(.plain)
         .offset(x: 5, y: -5)
         .accessibilityLabel(Text("Remove"))
-    }
-}
-
-extension View {
-    /// Liquid Glass where available, a material otherwise
-    @ViewBuilder
-    func aiGlass<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
-        if #available(iOS 26.0, macOS 26.0, *), AppChrome.usesGlass {
-            glassEffect(tint.map { Glass.regular.tint($0) } ?? .regular, in: shape)
-        } else if let tint {
-            background(tint, in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
-                .overlay(shape.stroke(Color.secondary.opacity(0.2)))
-        }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -88,7 +89,10 @@ internal fun AiChatInputBar(
 
 @Composable
 private fun DraftField(draft: String, onChange: (String) -> Unit, modifier: Modifier) {
-    Box(modifier.padding(horizontal = 4.dp, vertical = 9.dp)) {
+    Box(
+        modifier.heightIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
         if (draft.isEmpty()) {
             Text(stringResource(R.string.ai_ask_about), style = MaterialTheme.typography.bodyLarge,
                 color = Gryonix.colors.tertiaryLabel)

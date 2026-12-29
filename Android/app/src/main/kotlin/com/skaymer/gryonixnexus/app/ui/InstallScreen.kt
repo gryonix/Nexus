@@ -393,6 +393,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.failure(
             item { Caption(stringResource(R.string.install_retry_hint)) }
         }
     }
+    item { RemoveContainerAction(reason) { name -> model.removeContainerAndRetry(name) {} } }
     logSection(state)
 }
 

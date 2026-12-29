@@ -128,7 +128,7 @@ class HistoryMetricTests {
     }
 
     @Test
-    fun `memory gains a swap series only when the window has swap`() {
+    fun `swap is its own metric and memory draws one line`() {
         fun point(swapTotal: Long?) = MetricsHistoryPoint(
             date = Instant.parse("2026-08-27T12:00:00Z"), cpuPercent = 1.0,
             memUsedBytes = 512, memTotalBytes = 1024, diskUsedBytes = 1, diskTotalBytes = 2,
@@ -138,9 +138,10 @@ class HistoryMetricTests {
             swapUsedBytes = swapTotal?.div(4), swapTotalBytes = swapTotal,
         )
         val memory = setOf(HistoryMetric.MEMORY)
-        assertEquals(listOf("mem"), HistoryMetric.series(memory, listOf(point(null))).map { it.key })
-        assertEquals(listOf("mem"), HistoryMetric.series(memory, listOf(point(0))).map { it.key })
-        val withSwap = HistoryMetric.series(memory, listOf(point(400)))
+        assertEquals(listOf("mem"), HistoryMetric.series(memory, listOf(point(400))).map { it.key })
+        val swap = setOf(HistoryMetric.SWAP)
+        assertEquals(emptyList<HistorySeries.Sample>(), HistoryMetric.series(swap, listOf(point(null))).single().values)
+        val withSwap = HistoryMetric.series(memory + swap, listOf(point(400)))
         assertEquals(listOf("mem", "swap"), withSwap.map { it.key })
         assertEquals(25.0, withSwap[1].values.single().value)
     }

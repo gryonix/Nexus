@@ -4,7 +4,7 @@ import VPNProfile
 /// Direct and proxied traffic, and the request log.
 struct AdvancedTrafficView: View {
     @ObservedObject var model: AdvancedVPNModel
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
 
     var body: some View {
         Form {
@@ -32,7 +32,7 @@ struct AdvancedTrafficView: View {
             }
             Button("Update") { Task { await model.refreshTraffic(from: tunnel) } }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Traffic")
         .task { await model.refreshTraffic(from: tunnel) }
     }

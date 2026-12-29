@@ -58,6 +58,12 @@ class ServiceDNSPublisher(
         val after: Deployment,
         val add: List<String>,
         val remove: List<String>,
+        /** The records as lines, `name A address` */
+        val records: List<String> = emptyList(),
+        /** No saved token: the user changes these at the provider */
+        val byHand: Boolean = false,
+        /** The server's IPv4 address the names point at */
+        val address: String = "",
     )
 
     /** What adding a service leaves DNS to catch up with */
@@ -72,7 +78,10 @@ class ServiceDNSPublisher(
         val ip = addressOf(deployment) ?: return null to listOf(text.point(names.joinToString(", ")))
         val missing = names.filter { ip !in resolve(it) }
         if (missing.isEmpty()) return null to emptyList()
-        return Update(service, deployment, deployment, missing, emptyList()) to emptyList()
+        return Update(
+            service, deployment, deployment, missing, emptyList(),
+            records = missing.map { "$it A $ip" }, byHand = provider() == null, address = ip,
+        ) to emptyList()
     }
 
     /** What removing a service leaves DNS to catch up with */
@@ -81,7 +90,10 @@ class ServiceDNSPublisher(
         val ip = addressOf(before) ?: return null
         val stale = namesOnlyUsed(service, before, after).filter { ip in resolve(it) }
         if (stale.isEmpty()) return null
-        return Update(service, before, after, emptyList(), stale)
+        return Update(
+            service, before, after, emptyList(), stale,
+            records = stale.map { "$it A $ip" }, byHand = provider() == null, address = ip,
+        )
     }
 
     /** Writes the change with the token kept on this device */

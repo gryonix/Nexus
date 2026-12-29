@@ -23,7 +23,7 @@ struct ServerOfflineNote: View {
         VStack(alignment: .leading, spacing: compact ? 4 : 6) {
             Label("No connection", systemImage: "wifi.exclamationmark")
                 .font((compact ? Font.caption : .subheadline).weight(.semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
             if let lastSeen {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(verbatim: Self.lastSeenLine(lastSeen, now: context.date))

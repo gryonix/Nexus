@@ -34,7 +34,11 @@ enum LicenseAPI {
             case .expired: return UIL10n.string("The subscription for this code has ended.")
             case .revoked: return UIL10n.string("This purchase was refunded, so the code no longer works.")
             case .deviceLimit: return UIL10n.string("This code is already used on five devices. Remove one of them first.")
+            #if STORE_EDITION
+            case .wrongProduct: return UIL10n.string("The license server did not accept this request.")
+            #else
             case .wrongProduct: return UIL10n.string("This code unlocks gryonixVPN only. gryonixNexus needs its own code, or the code of the bundle.")
+            #endif
             case .pending: return UIL10n.string("Waiting for the other device.")
             case .offline: return UIL10n.string("The license server could not be reached. Check the connection and try again.")
             case .rejected: return UIL10n.string("The license server did not accept this request.")

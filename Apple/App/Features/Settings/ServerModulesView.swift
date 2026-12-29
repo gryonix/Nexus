@@ -13,7 +13,7 @@ struct ServerModulesView: View {
     var body: some View {
         Form {
             Section {
-                ForEach(AppModule.allCases) { module in
+                ForEach(ModuleToggle.offered) { module in
                     ModuleToggle(module: module, isOn: modules.isOn(module, server: server.id.uuidString)) { on in
                         ask(module, on) { change(module, on) }
                     }

@@ -24,6 +24,15 @@ final class DeviceConfigurationOffersTests: XCTestCase {
         XCTAssertFalse(offers.isEmpty)
     }
 
+    func testAMacKeepsWireGuardHereWithoutAThirdPartyProfile() {
+        let offers = DeviceConfigurationOffers.offers(protocolID: .wireguardVPN,
+                                                      text: wireGuard,
+                                                      platform: .macOS)
+        XCTAssertTrue(offers.keepsHere)
+        XCTAssertEqual(offers.handoff, .fileOnly)
+        XCTAssertFalse(offers.isEmpty)
+    }
+
     func testOpenVPNIsHandedOnRatherThanKeptHere() {
         let ovpn = """
         client

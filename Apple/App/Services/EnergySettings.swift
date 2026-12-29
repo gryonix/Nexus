@@ -96,7 +96,8 @@ final class EnergySettings: ObservableObject {
     }
 
     func setEstimate(_ estimate: PowerEstimate, _ deploymentID: UUID, _ host: SSHHostID) {
-        detected[Self.key(deploymentID, host)] = estimate
+        let key = Self.key(deploymentID, host)
+        if detected[key] != estimate { detected[key] = estimate }
     }
 
     /// Hardware is read again after a week

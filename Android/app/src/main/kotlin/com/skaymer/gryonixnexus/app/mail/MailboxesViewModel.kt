@@ -8,7 +8,9 @@ import com.skaymer.gryonixnexus.servercontrol.CommandCatalog
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.Mailbox
 import com.skaymer.gryonixnexus.servercontrol.MailboxManaging
-import java.security.SecureRandom
+import com.skaymer.gryonixnexus.servercontrol.MailboxRouting
+import com.skaymer.gryonixnexus.core.PasswordGenerator
+import com.skaymer.gryonixnexus.core.PasswordOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +31,7 @@ data class MailboxesState(
         get() = hasAnswered && errorMessage == null && !isLoading && mailboxes.isEmpty()
 }
 
-/** The mailboxes of the docker-mailserver engine */
+/** The mailboxes of the installed mail engine */
 class MailboxesViewModel(
     private val scope: CoroutineScope,
     private val mailboxes: suspend (Deployment) -> MailboxManaging,
@@ -54,6 +56,16 @@ class MailboxesViewModel(
 
     fun setPassword(deployment: Deployment, address: String, password: String) =
         act(deployment, R.string.notice_mailbox_password, address, password) { it.setPassword(address, password) }
+
+    suspend fun saveToPasswords(deployment: Deployment, address: String, password: String): Boolean =
+        try {
+            savePassword(deployment, address, password)
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
 
     fun reset() {
         _state.value = MailboxesState()
@@ -119,8 +131,10 @@ class MailboxesViewModel(
 
     companion object {
         const val VAULT_FAILURE = "mailbox_vault_failure"
-        fun hasEngine(deployment: Deployment): Boolean =
-            ServiceID.DOCKER_MAILSERVER in deployment.services
+        fun engine(deployment: Deployment): ServiceID? =
+            MailboxRouting.engine(deployment.services, deployment.usesAgent)
+
+        fun hasEngine(deployment: Deployment): Boolean = engine(deployment) != null
 
         fun domains(deployment: Deployment): List<String> =
             listOf(deployment.domain) + deployment.additionalDomains
@@ -138,10 +152,6 @@ class MailboxesViewModel(
 }
 
 object MailboxPassword {
-    private const val ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-    private val random = SecureRandom()
-
     fun generate(length: Int = 20): String =
-        (0 until length).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+        PasswordGenerator.generate(PasswordOptions(length = length, avoidLookAlikes = true))
 }

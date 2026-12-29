@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -366,12 +367,18 @@ fun ToggleRow(
     showDivider: Boolean = true,
     /** Longer explanation behind an "i" beside the switch */
     infoNote: String? = null,
+    /** Composed content behind the "i", such as a table */
+    infoContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     GroupedRow(
         modifier = modifier,
         showDivider = showDivider,
         trailing = {
-            if (infoNote != null) InfoNoteButton(title = title, note = infoNote)
+            if (infoContent != null) {
+                InfoContentButton(title = title, content = infoContent)
+            } else if (infoNote != null) {
+                InfoNoteButton(title = title, note = infoNote)
+            }
             IOSSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         },
     ) {
@@ -478,13 +485,17 @@ fun CheckRow(
     subtitle: String? = null,
     showDivider: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    /** Longer explanation behind an "i" before the check */
+    infoNote: String? = null,
 ) {
     GroupedRow(
         modifier = modifier,
         onClick = onClick,
+        feel = Haptics.Feel.SELECTION,
         showDivider = showDivider,
         leading = leading,
         trailing = {
+            if (infoNote != null) InfoNoteButton(title = title, note = infoNote)
             if (checked) {
                 Icon(
                     Icons.Filled.Check,

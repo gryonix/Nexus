@@ -15,7 +15,13 @@ final class FileBrowserViewModel: ObservableObject {
     @Published var isTransferring = false
     @Published var errorMessage: String?
     @Published var pendingDownload: DownloadedFile?
-    @Published var previewURL: URL?
+    /// Closing or replacing the preview deletes its temporary copy
+    @Published var previewURL: URL? {
+        didSet {
+            guard let old = oldValue, old != previewURL else { return }
+            try? FileManager.default.removeItem(at: old.deletingLastPathComponent())
+        }
+    }
     @Published var searchResults: [RemoteFileEntry]?
     @Published var isSearching = false
     @Published var shortcuts = FileShortcuts()

@@ -29,6 +29,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class GitLabService : ManagedService {
     override val id = ServiceID.GITLAB
     override val displayName = "GitLab"
+    override val adminPath: String? = "/admin"
     override val systemImage = "chevron.left.forwardslash.chevron.right"
 
     override val category = ServiceCategory.CODE

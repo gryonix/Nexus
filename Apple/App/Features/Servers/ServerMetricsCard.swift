@@ -7,6 +7,8 @@ struct MetricDatum: Identifiable {
     let detail: String
     let percent: Double?
     let fraction: Double?
+    /// At most five letters, for the small cards
+    var shortLabel = ""
     var id: String { label }
 
     static func all(for snapshot: HostMetricsSnapshot?) -> [MetricDatum] {
@@ -14,19 +16,22 @@ struct MetricDatum: Identifiable {
             MetricDatum(label: "CPU",
                         detail: snapshot.map { "\($0.cpuCores) C" } ?? "—",
                         percent: snapshot?.cpuPercent,
-                        fraction: (snapshot?.cpuPercent).map { $0 / 100 }),
+                        fraction: (snapshot?.cpuPercent).map { $0 / 100 },
+                        shortLabel: UIL10n.string("metric.short.cpu")),
             MetricDatum(label: UIL10n.string("metric.mem"),
                         detail: snapshot.map {
                             "\(MetricsFormat.bytes($0.memUsedBytes)) / \(MetricsFormat.bytes($0.memTotalBytes))"
                         } ?? "—",
                         percent: snapshot.map { $0.memUsedFraction * 100 },
-                        fraction: snapshot?.memUsedFraction),
+                        fraction: snapshot?.memUsedFraction,
+                        shortLabel: UIL10n.string("metric.short.mem")),
             MetricDatum(label: UIL10n.string("Disk"),
                         detail: snapshot.map {
                             "\(MetricsFormat.bytes($0.diskUsedBytes)) / \(MetricsFormat.bytes($0.diskTotalBytes))"
                         } ?? "—",
                         percent: snapshot.map { $0.diskUsedFraction * 100 },
-                        fraction: snapshot?.diskUsedFraction),
+                        fraction: snapshot?.diskUsedFraction,
+                        shortLabel: UIL10n.string("metric.short.disk")),
             swap(for: snapshot)
         ]
     }
@@ -34,14 +39,15 @@ struct MetricDatum: Identifiable {
     /// Swap load, or "Off" when the machine has none
     static func swap(for snapshot: HostMetricsSnapshot?) -> MetricDatum {
         let label = UIL10n.string("Swap")
+        let short = UIL10n.string("metric.short.swap")
         guard let snapshot, !snapshot.isPartial else {
-            return MetricDatum(label: label, detail: "—", percent: nil, fraction: nil)
+            return MetricDatum(label: label, detail: "—", percent: nil, fraction: nil, shortLabel: short)
         }
         guard let fraction = snapshot.swapUsedFraction else {
-            return MetricDatum(label: label, detail: UIL10n.string("Off"), percent: nil, fraction: nil)
+            return MetricDatum(label: label, detail: UIL10n.string("Off"), percent: nil, fraction: nil, shortLabel: short)
         }
         let detail = "\(MetricsFormat.bytes(snapshot.swapUsedBytes)) / \(MetricsFormat.bytes(snapshot.swapTotalBytes))"
-        return MetricDatum(label: label, detail: detail, percent: fraction * 100, fraction: fraction)
+        return MetricDatum(label: label, detail: detail, percent: fraction * 100, fraction: fraction, shortLabel: short)
     }
 }
 
@@ -256,6 +262,7 @@ struct ServerMetricsCard: View, Equatable {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .lineLimit(1)
             }
         }
@@ -269,7 +276,7 @@ struct ServerMetricsCard: View, Equatable {
                     // Stale data: the last reading stays up, marked unreachable.
                     Image(systemName: "wifi.exclamationmark")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                 }
                 if let temperature = snapshot.temperatureCelsius {
                     statusItem("thermometer.medium",
@@ -284,7 +291,7 @@ struct ServerMetricsCard: View, Equatable {
         } else if let error = state.errorMessage {
             Image(systemName: "wifi.exclamationmark")
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
                 .help(error)
         } else {
             ProgressView()
@@ -300,6 +307,7 @@ struct ServerMetricsCard: View, Equatable {
             Text(text)
                 .font(.caption)
                 .monospacedDigit()
+                .contentTransition(.numericText())
         }
         .foregroundStyle(color)
         // Status items never wrap; the server name truncates instead.
@@ -458,10 +466,12 @@ struct GaugeRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                 Spacer(minLength: 4)
                 Text(verbatim: percent.map { MetricsFormat.percent($0) } ?? "—")
                     .font(.caption)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .lineLimit(1)
             }
             if track {
@@ -505,6 +515,7 @@ struct MinimalMetricRow: View {
                 Text(verbatim: percent.map { MetricsFormat.percent($0) } ?? "—")
                     .font(.headline.weight(.semibold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .lineLimit(1)
             }
             GeometryReader { geo in
@@ -570,6 +581,7 @@ struct RingGauge: View {
             Text(verbatim: fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
                 .font(readingFont)
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -645,15 +657,16 @@ struct TrafficGrid: View {
                     Text(verbatim: row.title)
                         .font(font)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: worded, vertical: false)
                     Color.clear
                         .frame(minWidth: compact ? 2 : 8, idealWidth: compact ? 2 : 8,
                                maxWidth: .infinity)
                         .gridCellUnsizedAxes(.vertical)
                     legend(row.legend.up, worded: worded)
-                    value(row.up)
+                    value(row.up, fixed: worded)
                     legend(row.legend.down, worded: worded)
                         .padding(.leading, compact ? 3 : 8)
-                    value(row.down)
+                    value(row.down, fixed: worded)
                 }
             }
         }
@@ -666,6 +679,7 @@ struct TrafficGrid: View {
             Text(verbatim: legend.word)
                 .font(font)
                 .foregroundStyle(.secondary)
+                .fixedSize()
                 .gridColumnAlignment(.leading)
         } else {
             Image(systemName: legend.arrow)
@@ -675,10 +689,12 @@ struct TrafficGrid: View {
         }
     }
 
-    private func value(_ value: Double?) -> some View {
+    private func value(_ value: Double?, fixed: Bool) -> some View {
         Text(verbatim: value.map { MetricsFormat.bytes(Int64($0)) } ?? "—")
             .font(font)
             .monospacedDigit()
+            .fixedSize(horizontal: fixed, vertical: false)
+            .contentTransition(.numericText())
             .gridColumnAlignment(.trailing)
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Edits when and what is backed up on a schedule
 struct BackupScheduleView: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
 
     @State private var draft = AutoBackupSettings()
     @State private var passphrase = ""
@@ -32,7 +32,7 @@ struct BackupScheduleView: View {
     var body: some View {
         Form { content }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -91,7 +91,7 @@ struct BackupScheduleView: View {
         if let error = viewModel.autoBackupError {
             Label(error, systemImage: HealthLevel.critical.systemImageName)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
         }
     }
 
@@ -115,6 +115,7 @@ struct BackupScheduleView: View {
                     Text(verbatim: "\(interval)")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
             .onChange(of: interval) { _, _ in draft.schedule = composedSchedule }
@@ -146,6 +147,7 @@ struct BackupScheduleView: View {
                     Text(verbatim: "\(draft.retention)")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
             }
 

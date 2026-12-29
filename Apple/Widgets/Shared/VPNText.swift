@@ -93,6 +93,7 @@ enum VPNText {
                              id.displayName)
     }
 
+    #if !STORE_EDITION
     /// A stored `failureReason`, said in the reader's language
     static func failureReason(_ stored: String) -> String {
         switch stored {
@@ -104,4 +105,5 @@ enum VPNText {
             return stored
         }
     }
+    #endif
 }

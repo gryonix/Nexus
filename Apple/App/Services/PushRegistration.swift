@@ -51,6 +51,7 @@ final class PushRegistration: ObservableObject {
         token = text
         if isNew {
             NotifyFleetSync.shared.syncAll()
+            WidgetFeedSync.sync()
             #if os(iOS)
             Task { await LiveActivityStarts.shared.register() }
             #endif
@@ -77,9 +78,14 @@ final class ForegroundNotifications: NSObject, UNUserNotificationCenterDelegate 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler:
                                     @escaping (UNNotificationPresentationOptions) -> Void) {
+        #if os(tvOS)
+        completionHandler([])
+        #else
         let gnx = notification.request.content.userInfo["gnx"] as? [String: Any]
+        DispatchQueue.main.async { FleetEventLog.shared.record(notification) }
         let options: UNNotificationPresentationOptions = Self.isRunReport(gnx) ? [.list] : [.banner, .list, .sound]
         DispatchQueue.main.async { completionHandler(options) }
+        #endif
     }
 
     /// A run start or end the open app already shows

@@ -9,6 +9,7 @@ public struct AdGuardHomeService: ManagedService {
 
     public let id = ServiceID.adguardHome
     public let displayName = "AdGuard Home"
+    public let adminPath: String? = "/"
     public let systemImage = "shield.lefthalf.filled"
     public let category = ServiceCategory.network
     public let usesSharedAdminLogin = true

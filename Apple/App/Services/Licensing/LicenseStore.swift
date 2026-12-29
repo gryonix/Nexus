@@ -38,7 +38,7 @@ final class LicenseStore: ObservableObject {
             token: storedToken(now: now), appStore: appStorePlan ?? phonePlan,
             everActive: UserDefaults.standard.bool(forKey: Self.everActiveKey))
         if status.isActive, Self.testOverride == nil {
-            UserDefaults.standard.set(true, forKey: Self.everActiveKey)
+            UserDefaults.standard.setIfChanged(true, forKey: Self.everActiveKey)
         }
     }
 

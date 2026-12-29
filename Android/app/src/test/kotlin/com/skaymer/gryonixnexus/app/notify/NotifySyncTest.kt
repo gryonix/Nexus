@@ -63,13 +63,15 @@ class NotifySyncTest {
 
     @Test
     fun `a following server gets the app's channel once`() {
-        val current = server(false, NotifyPreferences()).copy(relay_url = "https://push.gryonix.com")
+        val current = server(false, NotifyPreferences()).copy(relay_url = NotifyViewModel.DEFAULT_RELAY_URL)
         val ntfy = NotifyChannelDefault(channel = NotifyChannel.NOTIFY_CHANNEL_NTFY, ntfyTopic = "gnx-topic")
         val request = NotifyViewModel.syncRequest(current, NotifyPreferences(), "ru", key, ntfy)
         assertEquals(NotifyChannel.NOTIFY_CHANNEL_NTFY, request?.channel)
         assertEquals("gnx-topic", request?.ntfy_topic)
-        val relay = NotifyChannelDefault(relayUrl = "https://push.gryonix.com")
+        val relay = NotifyChannelDefault(relayUrl = NotifyViewModel.DEFAULT_RELAY_URL)
         assertNull(NotifyViewModel.syncRequest(current, NotifyPreferences(), "ru", key, relay), "already in step")
+        val old = current.copy(relay_url = "https://push.gryonix.com")
+        assertEquals("https://push.nexus.gryonix.com", NotifyViewModel.syncRequest(old, NotifyPreferences(), "ru", key, relay)?.relay_url)
     }
 
     @Test

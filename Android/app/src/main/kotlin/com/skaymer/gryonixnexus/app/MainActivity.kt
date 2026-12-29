@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.skaymer.gryonixnexus.app.security.BiometricGate
@@ -25,7 +26,7 @@ import com.skaymer.gryonixnexus.app.security.LocalDeviceGate
 import com.skaymer.gryonixnexus.app.security.LocalSecuritySettings
 import com.skaymer.gryonixnexus.app.shell.Haptics
 import com.skaymer.gryonixnexus.app.shell.appAccent
-import com.skaymer.gryonixnexus.app.shell.hapticsEnabled
+import com.skaymer.gryonixnexus.app.shell.hapticsLevel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -133,10 +134,11 @@ private fun AppRoot(app: GryonixApplication, activity: ComponentActivity) {
         }
         val offered = remember(revision) { OfferedCharts.of(app.store) }
         val view = LocalView.current
-        val hapticsOn = remember(revision) { app.store.hapticsEnabled() }
-        val player: (Haptics.Feel) -> Unit = remember(view, hapticsOn) {
-            { feel -> if (hapticsOn) view.performHapticFeedback(Haptics.constant(feel)) }
+        val hapticsLevel = remember(revision) { app.store.hapticsLevel() }
+        val player: (Haptics.Feel) -> Unit = remember(view, hapticsLevel) {
+            { feel -> if (Haptics.allows(hapticsLevel, feel)) view.performHapticFeedback(Haptics.constant(feel)) }
         }
+        CopyAndFinishHaptics(app, player)
         CompositionLocalProvider(
             LocalDeviceGate provides BiometricGate(activity),
             LocalSecuritySettings provides app.security,
@@ -199,6 +201,8 @@ private fun AppShellFor(app: GryonixApplication) {
         hostProbes = app.hostProbes,
         addMachine = app.addMachine,
         dkim = app.dkim,
+        mailMigration = app.mailMigration,
+        migrationDkim = app.migrationDkim,
         welcome = app.welcome,
         terminals = app.terminals,
         agentInstall = app.agentInstall,
@@ -211,4 +215,31 @@ private fun AppShellFor(app: GryonixApplication) {
         runningJobs = app.runningJobs,
         onForget = { app.forget(it) },
     )
+}
+
+/** A copy ticks; a finished operation buzzes its outcome */
+@androidx.compose.runtime.Composable
+private fun CopyAndFinishHaptics(app: GryonixApplication, play: (Haptics.Feel) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val latest by androidx.compose.runtime.rememberUpdatedState(play)
+    androidx.compose.runtime.DisposableEffect(context) {
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        val listener = android.content.ClipboardManager.OnPrimaryClipChangedListener { latest(Haptics.Feel.SELECTION) }
+        clipboard?.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard?.removePrimaryClipChangedListener(listener) }
+    }
+    val jobs by app.runningJobs.jobs.collectAsState()
+    var seen by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(jobs.filter { it.finished }.map { it.key }.toSet())
+    }
+    androidx.compose.runtime.LaunchedEffect(jobs) {
+        val ended = jobs.filter { it.finished && it.key !in seen }
+        ended.forEach { latest(if (it.failure != null) Haptics.Feel.FAILURE else Haptics.Feel.SUCCESS) }
+        if (ended.isNotEmpty() && app.store.boolean(com.skaymer.gryonixnexus.app.ui.OPERATION_SOUND_KEY) == true) {
+            com.skaymer.gryonixnexus.app.push.NotifySounds.sound(
+                app.store, com.skaymer.gryonixnexus.app.push.NotifySoundGroup.OPERATIONS,
+            ).play(context)
+        }
+        seen = seen + ended.map { it.key }
+    }
 }

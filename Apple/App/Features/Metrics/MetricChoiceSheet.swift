@@ -8,7 +8,7 @@ struct MetricChoiceSheet: View {
     let onChoose: ([HistoryMetric]) -> Void
 
     @State private var current: Set<HistoryMetric>
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     init(offered: [HistoryMetric], selected: [HistoryMetric],
          onChoose: @escaping ([HistoryMetric]) -> Void) {
@@ -19,8 +19,8 @@ struct MetricChoiceSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        PaneStack {
+            GroupedList {
                 Section {
                     ForEach(offered) { metric in
                         Button {
@@ -83,11 +83,11 @@ struct MetricPanelActionsSheet: View {
     private enum Action { case edit, delete }
 
     @State private var pending: Action?
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
+        PaneStack {
+            GroupedList {
                 Section {
                     Button {
                         pending = .edit

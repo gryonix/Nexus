@@ -13,7 +13,7 @@ struct GroupMembershipView: View {
     let deployments: [Deployment]
     let onSave: (Set<UUID>) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var chosen: Set<UUID>
 
     init(group: String, deployments: [Deployment], onSave: @escaping (Set<UUID>) -> Void) {
@@ -25,7 +25,7 @@ struct GroupMembershipView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     ForEach(deployments) { deployment in

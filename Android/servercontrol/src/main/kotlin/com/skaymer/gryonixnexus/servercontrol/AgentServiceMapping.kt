@@ -8,6 +8,7 @@ object AgentServiceMapping {
         "mailcow" to ServiceID.MAILCOW,
         "mailu" to ServiceID.MAILU,
         "docker-mailserver" to ServiceID.DOCKER_MAILSERVER,
+        "stalwart" to ServiceID.STALWART,
         "vaultwarden" to ServiceID.VAULTWARDEN,
         "psono" to ServiceID.PSONO,
         "passbolt" to ServiceID.PASSBOLT,
@@ -84,6 +85,16 @@ object AgentServiceMapping {
         serviceIDs(services.filter { (id, outside) -> !outside && id != "vpn" }.map { it.first })
 
     fun serviceID(agentID: String): ServiceID? = byAgentID[agentID]
+
+    /** Local services missing from the agent's record */
+    fun goneFromServer(local: Set<ServiceID>, reported: List<String>): Set<ServiceID> {
+        if (reported.isEmpty()) return emptySet()
+        val listed = reported.toSet()
+        return local.filter { service ->
+            val id = agentID(service)
+            id != null && id != "vpn" && id !in listed
+        }.toSet()
+    }
 
     fun agentID(service: ServiceID): String? {
         if (service == ServiceID.VPN_PANEL || service in ServiceID.VPN_PROTOCOLS) return "vpn"

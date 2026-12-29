@@ -7,6 +7,7 @@ import com.skaymer.gryonixnexus.app.shell.SettingsStore
 import com.skaymer.gryonixnexus.servercontrol.Deployment
 import com.skaymer.gryonixnexus.servercontrol.DeploymentStore
 import com.skaymer.gryonixnexus.servercontrol.MetricsIndicatorStyle
+import com.skaymer.gryonixnexus.servercontrol.ServerCardDensity
 import com.skaymer.gryonixnexus.servercontrol.ServerCardSize
 import com.skaymer.gryonixnexus.servercontrol.ServerGroups
 import com.skaymer.gryonixnexus.servercontrol.remove
@@ -43,6 +44,7 @@ class FleetRepository(
         val stored = store.load()
         storeIsEmpty = stored.isEmpty()
         _deployments.value = if (isDemo) DemoDeployments.fleet(demoCount) else stored
+        if (!isDemo) WidgetFeed.keepOnly(stored.map { it.id }.toSet())
     }
 
     fun add(deployment: Deployment) {
@@ -78,11 +80,12 @@ class FleetRepository(
         if (!isDemo) store.upsert(deployment)
     }
 
-    /** Adds services another device installed on the server */
-    fun addServices(id: String, found: Set<com.skaymer.gryonixnexus.catalog.ServiceID>) {
+    /** Matches a server's services to the agent's record */
+    fun syncServices(id: String, found: Set<com.skaymer.gryonixnexus.catalog.ServiceID>, reported: List<String>) {
         val current = _deployments.value.firstOrNull { it.id == id } ?: return
-        if (current.services.containsAll(found)) return
-        update(current.copy(services = current.services + found))
+        val gone = com.skaymer.gryonixnexus.servercontrol.AgentServiceMapping.goneFromServer(current.services, reported)
+        if (current.services.containsAll(found) && gone.isEmpty()) return
+        update(current.copy(services = current.services + found - gone))
     }
 
     /** One server moved in the list */
@@ -97,6 +100,14 @@ class FleetRepository(
         val index = _deployments.value.indexOfFirst { it.id == id }
         if (index < 0) return
         val updated = _deployments.value[index].copy(cardSize = size)
+        _deployments.value = _deployments.value.toMutableList().also { it[index] = updated }
+        if (!isDemo) store.upsert(updated)
+    }
+
+    fun setCardDensity(id: String, density: ServerCardDensity?) {
+        val index = _deployments.value.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val updated = _deployments.value[index].copy(cardDensity = density)
         _deployments.value = _deployments.value.toMutableList().also { it[index] = updated }
         if (!isDemo) store.upsert(updated)
     }

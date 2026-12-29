@@ -3,26 +3,26 @@ import VPNProfile
 
 struct AdvancedVPNView: View {
     @ObservedObject var model: AdvancedVPNModel
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
 
     var body: some View {
         Form {
             activeSection
             Section {
-                NavigationLink("Import") { AdvancedImportView(model: model) }
-                NavigationLink("Servers (\(model.profile.servers.count))") { AdvancedServersView(model: model) }
-                NavigationLink("Groups (\(model.profile.groups.count))") { AdvancedGroupsView(model: model) }
-                NavigationLink("Rules (\(model.profile.rules.count))") { AdvancedRulesView(model: model) }
-                NavigationLink("DNS") { AdvancedDNSView(model: model) }
-                NavigationLink("Block lists (\(model.profile.blockLists.count))") { AdvancedBlockListsView(model: model) }
-                NavigationLink("Host rewrites (\(model.profile.hosts.count))") { AdvancedRewritesView(model: model) }
-                NavigationLink("Traffic") { AdvancedTrafficView(model: model, tunnel: tunnel) }
+                PaneLink("Import") { AdvancedImportView(model: model) }
+                PaneLink("Servers (\(model.profile.servers.count))") { AdvancedServersView(model: model) }
+                PaneLink("Groups (\(model.profile.groups.count))") { AdvancedGroupsView(model: model) }
+                PaneLink("Rules (\(model.profile.rules.count))") { AdvancedRulesView(model: model) }
+                PaneLink("DNS") { AdvancedDNSView(model: model) }
+                PaneLink("Block lists (\(model.profile.blockLists.count))") { AdvancedBlockListsView(model: model) }
+                PaneLink("Host rewrites (\(model.profile.hosts.count))") { AdvancedRewritesView(model: model) }
+                PaneLink("Traffic") { AdvancedTrafficView(model: model, tunnel: tunnel) }
             }
             if let message = model.message {
                 Section { Text(verbatim: message).foregroundStyle(.red) }
             }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Advanced")
         .task { await model.refreshDue() }
     }

@@ -1,11 +1,13 @@
 package com.skaymer.gryonixnexus.catalog.services
 
+import com.skaymer.gryonixnexus.catalog.AppSettingEnvLines
 import com.skaymer.gryonixnexus.catalog.AIServicesNetwork
 import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPart
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -32,6 +34,8 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class AnythingLLMService : ManagedService {
     override val id = ServiceID.ANYTHING_LLM
     override val displayName = "AnythingLLM"
+    override val adminPath: String? = "/settings"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp("AnythingLLM", null, null, "com.anythingllm"))
     override val systemImage = "doc.text.magnifyingglass"
     override val category = ServiceCategory.AI
     override val runtime = ServiceRuntime.Docker(COMPOSE_PROJECT)
@@ -86,13 +90,13 @@ class AnythingLLMService : ManagedService {
                   # default seccomp profile blocks, so upstream's documented
                   # runs all add a capability instead. This buys the same
                   # feature for a far smaller grant — see the service comment.
-                  ANYTHINGLLM_CHROMIUM_ARGS: "--no-sandbox"
+                  ANYTHINGLLM_CHROMIUM_ARGS: "--no-sandbox"@ENV@
                 volumes:
                   - $path/storage:/app/server/storage
                   - $path/anythingllm.env:/app/server/.env
                 ports:
                   - "127.0.0.1:$WEB_UI_PORT:$CONTAINER_PORT"
-            """.trimIndent() + AIServicesNetwork.COMPOSE_TAIL,
+            """.trimIndent().embedding("ENV" to AppSettingEnvLines.anythingLlm(context.settings)) + AIServicesNetwork.COMPOSE_TAIL,
             envTemplate = null
         )
     }

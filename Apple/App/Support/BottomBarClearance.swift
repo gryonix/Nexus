@@ -12,6 +12,10 @@ extension View {
 }
 
 #if os(iOS)
+extension EnvironmentValues {
+    @Entry var barClearance: CGFloat = 0
+}
+
 extension View {
     /// Every scroll view below clears the bar, pushed screens included
     func bottomBarClearanceEverywhere() -> some View {

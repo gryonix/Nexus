@@ -38,23 +38,25 @@ struct ScriptsView: View {
                 }
             }
         }
-        .sheet(item: $editing) { script in
+        .paneSheet(item: $editing) { script in
             ScriptEditorView(script: script) { store.save($0) }
         }
-        .sheet(item: $running) { script in
+        #if !os(tvOS)
+        .paneSheet(item: $running) { script in
             ScriptRunView(script: script)
         }
+        #endif
     }
 }
 
 struct ScriptEditorView: View {
     @State var script: SavedScript
     let onSave: (SavedScript) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var servers: [Deployment] = []
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             CardList {
                 Section {
                     TextField("Name", text: $script.name)
@@ -71,9 +73,7 @@ struct ScriptEditorView: View {
                 Section {
                     ForEach(servers) { server in serverRow(server) }
                 } header: {
-                    Text("Offered for")
-                } footer: {
-                    Text("Leave all unticked to offer the script for every server.")
+                    InfoSectionHeader("Offered for", note: "Leave all unticked to offer the script for every server.")
                 }
             }
             .screenTitle("Script")

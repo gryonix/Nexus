@@ -281,7 +281,7 @@ enum TerminalEndpointBuilder {
 
     static func remember(_ route: TerminalEndpoint, key: String,
                          defaults: UserDefaults = .standard) {
-        defaults.set(route.kind.rawValue, forKey: key)
+        defaults.setIfChanged(route.kind.rawValue, forKey: key)
     }
 
     static func appLogin(for deployment: Deployment,

@@ -25,6 +25,14 @@ public enum VPNConfigurationProfile {
         }
     }
 
+    /// Mac App Store page of the tunnel-carrying app
+    public static func handlerStoreURL(for protocolID: ServiceID, on platform: Platform) -> URL? {
+        switch (protocolID, platform) {
+        case (.wireguardVPN, .macOS): return URL(string: "macappstore://apps.apple.com/app/id1451685025")
+        default: return nil
+        }
+    }
+
     public static func isSupported(_ protocolID: ServiceID, on platform: Platform) -> Bool {
         handlerBundleID(for: protocolID, on: platform) != nil
     }

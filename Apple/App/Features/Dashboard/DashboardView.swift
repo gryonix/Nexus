@@ -9,13 +9,12 @@ struct DashboardView: View {
     var onDelete: ((Deployment) -> Void)?
 
     @State private var dismiss = DismissHandle()
-    @StateObject private var viewModel: DashboardViewModel
+    @State private var viewModel: DashboardViewModel
     @StateObject private var storage = StorageOverview()
     @State private var sudoPassword = ""
     @State private var showErase = false
     @State private var pendingErasePurge: PurgeOptions?
     @State private var showSettings = false
-    @State private var showKeySheet = false
     /// Guards the "Repair server" re-run behind a confirmation
     @State private var showingDynamicDNS = false
     @State private var showingNotifications = false
@@ -52,6 +51,7 @@ struct DashboardView: View {
     }()
     #if DEBUG
     @State private var showSpeakerSettings = DemoSpeakerScreen.asked != nil
+    @State private var showDemoUsers = DemoUsersScreen.asked != nil
     #endif
     @State private var serviceConfirm: ServicesSection.PendingAction?
     @State private var uninstallService: ServiceID?
@@ -74,6 +74,7 @@ struct DashboardView: View {
     @Environment(\.sidePane) private var pane
     private var wide: Bool { pane != nil }
     @Environment(\.sidePaneShown) private var paneShown
+    @Environment(\.panePageOnTop) private var pageOnTop
     @State private var arrangingPanels = false
 
     @AppStorage(MetricsDisplaySettings.placementKey)
@@ -103,8 +104,17 @@ struct DashboardView: View {
     @ObservedObject private var segments = DashboardTabSettings.shared
     @ObservedObject private var barSettings = TabBarSettings.shared
     /// Only whether the tunnel is up, not its traffic ticks
+    #if os(macOS)
+    @State private var macPlace = MacPagePlace()
+    #endif
+    #if STORE_EDITION
+    private let tunnelActive = false
+    #else
     @State private var tunnelActive = TunnelController.shared.status.isActive
+    #endif
     @State private var arrangingSegments = false
+    @State private var showingUpdates = false
+    @State private var quickRebootTarget: SSHHostID?
 
     @AppStorage(ContainersDisplaySettings.placementKey)
     private var containersPlacementRaw = ContainersPlacement.server.rawValue
@@ -121,7 +131,7 @@ struct DashboardView: View {
         TerminalDisplaySettings.placement(from: terminalPlacementRaw).showsInsideServer
     }
 
-    @ObservedObject private var navigator = AppNavigator.shared
+    private let navigator = AppNavigator.shared
     @ObservedObject private var tour = AppTour.shared
 
     #if os(tvOS)
@@ -142,17 +152,19 @@ struct DashboardView: View {
          onDelete: ((Deployment) -> Void)? = nil) {
         self.onUpdate = onUpdate
         self.onDelete = onDelete
-        let model = DashboardViewModel(deployment: deployment)
+        let model = DashboardModels.shared.model(for: deployment)
         model.onDeploymentCorrected = onUpdate
-        _viewModel = StateObject(wrappedValue: model)
+        _viewModel = State(initialValue: model)
     }
 
     var body: some View {
         panelSheets(maintenanceSheets(serviceSheets(backupSheets(connectionSheets(routedChrome)))))
             .dismissHandle(dismiss)
-            .onReceive(TunnelController.shared.$state.map(\.status.isActive).removeDuplicates()) {
-                tunnelActive = $0
+            #if !STORE_EDITION
+            .onChange(of: TunnelController.shared.status.isActive, initial: true) { _, active in
+                tunnelActive = active
             }
+            #endif
     }
 
     /// Sends requested pages to the column
@@ -214,7 +226,8 @@ struct DashboardView: View {
         case .agent: agentForm.screenTitle(Text("Agent")).withPageClose()
         case .system: SystemPage(viewModel: viewModel).withPageClose()
         case .configuration: ServerConfigExportView(viewModel: viewModel).withPageClose()
-        case .logins: InstallReportView(deployment: viewModel.deployment).withPageClose()
+        case .logins: InstallReportView(deployment: viewModel.deployment,
+                                        homeNames: viewModel.reportedHomeNames).withPageClose()
         case .security(let route): securityScreen(route).withPageClose()
         case .history(let target): ServerPageDestination(value: target).withPageClose()
         case .dynamicDNS, .notifications, .logs: columnSheetPage(page)
@@ -251,10 +264,9 @@ struct DashboardView: View {
             .toolbar { toolbarItems }
             #endif
             #if os(iOS)
-            .toolbarBackground(Self.headerPlate, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .plateBehindTitle()
             #endif
-            .sheet(isPresented: $arrangingSegments) {
+            .paneSheet(isPresented: $arrangingSegments) {
                 DashboardTabOrderView(available: availableTabs,
                                       deploymentID: viewModel.deployment.id)
             }
@@ -276,6 +288,14 @@ struct DashboardView: View {
                     #endif
                     tab = target
                 }
+            }
+            .task {
+                guard ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_POST_QUANTUM"] != nil
+                else { return }
+                try? await Task.sleep(for: .milliseconds(1500))
+                tab = .general
+                try? await Task.sleep(for: .milliseconds(800))
+                securityRoute = .postQuantum
             }
             .task {
                 guard ProcessInfo.processInfo.environment["GRYONIXNEXUS_DEMO_OPEN_SERVER_SETTINGS"] != nil
@@ -304,18 +324,28 @@ struct DashboardView: View {
         if visibleTabs.contains(asked) { tab = asked }
         if let service = navigator.takeServerService(for: viewModel.deployment.id) { logsService = service }
         if let card = navigator.takeServerAlert(for: viewModel.deployment.id) { alertCard = card }
+        switch navigator.takeServerQuickAction(for: viewModel.deployment.id) {
+        case .updates: showingUpdates = true
+        case .reboot(let host): quickRebootTarget = host
+        case .terminal, nil: break
+        }
     }
 
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
-        #if os(macOS)
-        ToolbarItem(placement: .principal) {
-            tabPicker.labelsHidden()
-        }
-        #endif
-        ToolbarItemGroup(placement: .primaryAction) {
-            RunningProcessButton()
-            moreMenu
+        if !pageOnTop {
+            #if os(macOS)
+            if #available(macOS 26.0, *) {
+                ToolbarItem(placement: .principal) { sectionBar }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .principal) { tabPicker.labelsHidden() }
+            }
+            #endif
+            ToolbarItemGroup(placement: .primaryAction) {
+                RunningProcessButton()
+                moreMenu
+            }
         }
     }
 
@@ -326,43 +356,54 @@ struct DashboardView: View {
             } label: {
                 Label("Connection Settings", systemImage: "gearshape")
             }
-            #if !os(tvOS)
-            Button {
-                showKeySheet = true
-            } label: {
-                Label("App SSH Key", systemImage: "key.horizontal")
-            }
-            #endif
             Button {
                 arrangingSegments = true
             } label: {
-                Label("Sections", systemImage: "arrow.up.arrow.down")
+                Label("Server screen", systemImage: "square.stack.3d.up")
             }
+            #if os(macOS)
+            OpenServerWindowButton(deploymentID: viewModel.deployment.id)
+            #endif
         } label: {
+            #if os(macOS)
+            ToolbarIcon("Server", systemImage: "gearshape")
+            #else
             ToolbarIcon("More", systemImage: "ellipsis")
+            #endif
         }
         .toolbarGlassButtonStyle()
     }
 
     private func connectionSheets(_ base: some View) -> some View {
         base
-            .sheet(isPresented: $showSettings) {
+            .paneSheet(isPresented: $showSettings) {
                 ServerFormView(mode: .edit(viewModel.deployment),
+                               onCredentialsChanged: { viewModel.invalidateSession() },
                                onSave: { updated in
                     onUpdate(updated)
                     viewModel.invalidateSession()
                 })
             }
-            .sheet(isPresented: $showKeySheet) {
-                DeploymentKeyView(deploymentID: viewModel.deployment.id) {
-                    viewModel.invalidateSession()
+            .paneSheet(isPresented: $showingUpdates) {
+                MenuPageSheet { UpdatesHubView(viewModel: viewModel) }
+            }
+            .alert("Reboot this machine?",
+                   isPresented: Binding(get: { quickRebootTarget != nil },
+                                        set: { if !$0 { quickRebootTarget = nil } })) {
+                Button("Reboot", role: .destructive) {
+                    if let target = quickRebootTarget { Task { await viewModel.rebootHost(target) } }
+                    quickRebootTarget = nil
                 }
+                .dangerTint()
+                Button("Cancel", role: .cancel) { quickRebootTarget = nil }
+            } message: {
+                Text("The machine will go offline for about a minute while it restarts.")
             }
     }
 
     private func backupSheets(_ base: some View) -> some View {
         base
-            .sheet(item: backupSheetBinding, onDismiss: {
+            .paneSheet(item: backupSheetBinding, onDismiss: {
                 guard let pending = pendingBackup else { return }
                 pendingBackup = nil
                 guard let managed = ServiceRegistry.service(pending.serviceID) else { return }
@@ -386,7 +427,7 @@ struct DashboardView: View {
                     )
                 }
             }
-            .sheet(item: passphraseSheetBinding, onDismiss: {
+            .paneSheet(item: passphraseSheetBinding, onDismiss: {
                 guard let pending = pendingEncryptedBackup else { return }
                 pendingEncryptedBackup = nil
                 if let managed = ServiceRegistry.service(pending.serviceID) {
@@ -402,7 +443,7 @@ struct DashboardView: View {
                     }
                 )
             }
-            .sheet(item: restoreSheetBinding, onDismiss: {
+            .paneSheet(item: restoreSheetBinding, onDismiss: {
                 guard let pending = pendingRestore else { return }
                 pendingRestore = nil
                 confirmingRestore = pending
@@ -427,7 +468,7 @@ struct DashboardView: View {
 
     private func addServiceSheets(_ base: some View) -> some View {
         base
-            .sheet(isPresented: $addingService) {
+            .paneSheet(isPresented: $addingService) {
                 AddServiceSheet(
                     deployment: viewModel.deployment,
                     installsAgentFirst: !viewModel.deployment.usesAgent,
@@ -445,7 +486,7 @@ struct DashboardView: View {
                     }
                 )
             }
-            .sheet(item: $rerunning) { pending in
+            .paneSheet(item: $rerunning) { pending in
                 InstallMethodSheet(
                     services: pending.services,
                     scripts: pending.scripts,
@@ -461,7 +502,7 @@ struct DashboardView: View {
                     },
                     onCancel: { rerunning = nil })
             }
-            .sheet(item: $choosingInstall) { pending in
+            .paneSheet(item: $choosingInstall) { pending in
                 InstallMethodSheet(
                     services: pending.services,
                     scripts: pending.scripts,
@@ -478,7 +519,7 @@ struct DashboardView: View {
 
     private func serviceSheets(_ base: some View) -> some View {
         addServiceSheets(base)
-            .sheet(item: uninstallSheetBinding, onDismiss: {
+            .paneSheet(item: uninstallSheetBinding, onDismiss: {
                 guard let pending = pendingUninstall else { return }
                 pendingUninstall = nil
                 guard let service = ServiceRegistry.service(pending.serviceID) else { return }
@@ -502,7 +543,7 @@ struct DashboardView: View {
                     )
                 }
             }
-            .sheet(item: logsSheetBinding) { target in
+            .paneSheet(item: logsSheetBinding) { target in
                 if let service = ServiceRegistry.service(target.id) {
                     ServiceLogsSheet(deployment: viewModel.deployment,
                                      service: service,
@@ -542,7 +583,7 @@ struct DashboardView: View {
             } message: {
                 Text("Re-runs the setup with this server's saved configuration — the firewall, web sites, permissions and any stopped container are put back. Services and their data are kept.")
             }
-            .sheet(isPresented: $showErase, onDismiss: {
+            .paneSheet(isPresented: $showErase, onDismiss: {
                 guard let purge = pendingErasePurge else { return }
                 pendingErasePurge = nil
                 Task { await viewModel.fullCleanup(purge: purge) }
@@ -555,10 +596,10 @@ struct DashboardView: View {
                         showErase = false
                     })
             }
-            .sheet(item: refusedResult) { result in
+            .paneSheet(item: refusedResult) { result in
                 RefusalSheet(message: result.message)
             }
-            .sheet(item: $alertCard) { card in
+            .paneSheet(item: $alertCard) { card in
                 AlertCardSheet(card: card)
             }
             .alert(quickActionTitle,
@@ -573,9 +614,9 @@ struct DashboardView: View {
 
     private func panelSheets(_ base: some View) -> some View {
         base
-            .sheet(isPresented: sheet($showAccessAndPasswords)) {
-                NavigationStack {
-                    InstallReportView(deployment: viewModel.deployment)
+            .paneSheet(isPresented: sheet($showAccessAndPasswords)) {
+                PaneStack {
+                    InstallReportView(deployment: viewModel.deployment, homeNames: viewModel.reportedHomeNames)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Done") { showAccessAndPasswords = false }
@@ -586,8 +627,8 @@ struct DashboardView: View {
                 .frame(minWidth: 480, minHeight: 520)
                 #endif
             }
-            .sheet(isPresented: sheet($showConfigExport)) {
-                NavigationStack {
+            .paneSheet(isPresented: sheet($showConfigExport)) {
+                PaneStack {
                     ServerConfigExportView(viewModel: viewModel)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
@@ -599,8 +640,8 @@ struct DashboardView: View {
                 .frame(minWidth: 480, minHeight: 520)
                 #endif
             }
-            .sheet(isPresented: sheet($showSystem)) {
-                NavigationStack {
+            .paneSheet(isPresented: sheet($showSystem)) {
+                PaneStack {
                     SystemPage(viewModel: viewModel)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
@@ -612,17 +653,17 @@ struct DashboardView: View {
                 .frame(minWidth: 480, minHeight: 520)
                 #endif
             }
-            .sheet(isPresented: sheet($showingDynamicDNS)) {
+            .paneSheet(isPresented: sheet($showingDynamicDNS)) {
                 if #available(macOS 15.0, *) {
                     DynamicDNSSheet(viewModel: viewModel)
                 }
             }
-            .sheet(isPresented: sheet($showingNotifications)) {
+            .paneSheet(isPresented: sheet($showingNotifications)) {
                 if #available(macOS 15.0, *) {
                     NotificationsSheet(viewModel: viewModel)
                 }
             }
-            .sheet(isPresented: sheet($showAgent)) { agentPage }
+            .paneSheet(isPresented: sheet($showAgent)) { agentPage }
             .onReceive(NotificationCenter.default.publisher(for: .gryonixDeploymentInstalled)) { note in
                 guard note.object as? UUID == viewModel.deployment.id else { return }
                 viewModel.invalidateSession()
@@ -649,7 +690,7 @@ struct DashboardView: View {
     @ViewBuilder
     private var content: some View {
         #if os(macOS)
-        dashboardList
+        dashboardList.macPagePlace(macPlace)
         #elseif os(tvOS)
         dashboardList
             .mask {
@@ -675,11 +716,7 @@ struct DashboardView: View {
         #else
         dashboardList
             .contentMargins(.top, 12, for: .scrollContent)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                sectionStrip
-                    .appTourTarget(.serverStrip)
-                    .onHeaderPlate()
-            }
+            .serverHeader { sectionStrip.appTourTarget(.serverStrip) }
         #endif
     }
 
@@ -696,11 +733,12 @@ struct DashboardView: View {
     }
     #elseif os(iOS)
 
-    /// The system strip cannot scroll, so long titles use ours
+    /// The bar of the bottom, on top
     @ViewBuilder
     private var sectionStrip: some View {
-        if barSettings.sectionStripStyle == .custom {
-            customStrip
+        if #available(iOS 26.0, *) {
+            ServerSectionBar(tabs: visibleTabs, labels: barSettings.sectionLabels,
+                             tunnelActive: tunnelActive, selection: $tab) { segmentMenu(for: $0) }
         } else if barSettings.sectionLabels == .icons {
             systemStrip(showsTitles: false)
         } else {
@@ -763,6 +801,20 @@ struct DashboardView: View {
     #endif
 
     #if os(macOS)
+    @available(macOS 26.0, *)
+    private var sectionBar: some View {
+        MacSectionBar(
+            buttons: visibleTabs.map {
+                MacStrip.Button(title: $0.localizedTitle, iconName: $0.iconName(tunnelActive: tunnelActive),
+                                labels: barSettings.sectionLabels)
+            },
+            title: viewModel.deployment.name, place: macPlace,
+            chosen: Binding(get: { visibleTabs.firstIndex(of: tab) ?? -1 },
+                            set: { if visibleTabs.indices.contains($0) { tab = visibleTabs[$0] } }))
+            .id(macPlace.putAway)
+    }
+
+    /// Before macOS 26, Apple's switch as it is
     private var tabPicker: some View {
         Picker("View", selection: $tab) {
             ForEach(visibleTabs) { tab in
@@ -797,6 +849,7 @@ struct DashboardView: View {
     #endif
 
     private func requestAccessAndPasswords() async {
+        Task { await viewModel.loadAccessReports() }
         guard gateAccessScreen else {
             showAccessAndPasswords = true
             return
@@ -922,6 +975,7 @@ struct DashboardView: View {
                     SectionSwipe(canMove: { width in
                         target(of: width < 0 ? 1 : -1, from: tab, among: visibleTabs) != nil
                     }) { width in
+                        Haptics.play(.selection)
                         move(by: width < 0 ? 1 : -1, showing: $tab, among: visibleTabs)
                     }
                 }
@@ -1005,37 +1059,40 @@ struct DashboardView: View {
         }
         #if DEBUG
         .modifier(DemoStartAtBottom())
-        .navigationDestination(isPresented: $showSpeakerSettings) {
+        .paneDestination(isPresented: $showSpeakerSettings) {
             if DemoSpeakerScreen.asked == "hub" {
                 AudioHubView(viewModel: viewModel)
             } else {
                 AirPlaySpeakerSettingsView(viewModel: viewModel) { _ in }
             }
         }
+        .paneDestination(isPresented: $showDemoUsers) {
+            ServiceUsersView(viewModel: viewModel, serviceID: DemoUsersScreen.serviceID ?? "", name: "Users")
+        }
         #endif
         .onChange(of: visibleTabs, initial: true) { _, visible in
             if !visible.contains(tab) { tab = visible.first ?? .general }
         }
-        .navigationDestination(item: Binding(get: { wide ? nil : panelHistory },
+        .paneDestination(item: Binding(get: { wide ? nil : panelHistory },
                                              set: { panelHistory = $0 })) { target in
             MetricsHistoryView(deployment: target.deployment, host: target.host,
                                initialMetric: target.metric)
         }
-        .navigationDestination(item: Binding(get: { wide ? nil : securityRoute },
+        .paneDestination(item: Binding(get: { wide ? nil : securityRoute },
                                              set: { securityRoute = $0 })) { route in
             securityScreen(route)
         }
-        .sheet(isPresented: $addingPanel) {
+        .paneSheet(isPresented: $addingPanel) {
             MetricPanelEditor(deployments: [viewModel.deployment], panel: nil) {
                 MetricPanelStore.shared.add($0)
             }
         }
-        .sheet(item: $editingPanel) { panel in
+        .paneSheet(item: $editingPanel) { panel in
             MetricPanelEditor(deployments: [viewModel.deployment], panel: panel) {
                 MetricPanelStore.shared.replace($0)
             }
         }
-        .sheet(isPresented: $arrangingPanels) {
+        .paneSheet(isPresented: $arrangingPanels) {
             MetricPanelReorderView(deploymentID: viewModel.deployment.id,
                                    deployments: [viewModel.deployment])
         }
@@ -1048,28 +1105,43 @@ struct DashboardView: View {
             }
         }
         .task {
-            guard viewModel.claimFirstLoad() else { return }
-            Task { await firstLoad() }
+            if viewModel.claimFirstLoad() {
+                Task { await firstLoad() }
+            } else {
+                Task { await loadAgain() }
+            }
         }
     }
 
     /// Everything read when the server opens, once
     private func firstLoad() async {
+        async let runningWork: Void = viewModel.resumeInstalls()
+        async let runningJobs: Void = RunningJobsWatcher.shared.sweep(viewModel.deployment)
         await viewModel.refreshAll()
         await viewModel.retryWhatFailed()
         if let updated = await viewModel.refreshWakeOnLANQuietly() { onUpdate(updated) }
-        await viewModel.loadAgentVersion()
         if #available(macOS 15.0, *) { await viewModel.syncNotifyPreferences() }
         await viewModel.loadSelfUpdateStatus()
-        await viewModel.resumeInstalls()
+        await runningWork
+        await runningJobs
+    }
+
+    /// A return to a server already open this run
+    private func loadAgain() async {
+        async let runningWork: Void = viewModel.resumeInstalls()
+        async let runningJobs: Void = RunningJobsWatcher.shared.sweep(viewModel.deployment)
+        if viewModel.readingsAreStale { await viewModel.refreshAll() }
+        await runningWork
+        await runningJobs
     }
 
     private func sectionPage(_ section: DashboardTab) -> some View {
         CardList {
+            ReadingsAgeNote(viewModel: viewModel)
             if let error = viewModel.connectionError {
                 Section {
                     Label(error, systemImage: HealthLevel.critical.systemImageName)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                         .font(.callout)
                 }
             }
@@ -1165,6 +1237,7 @@ struct DashboardView: View {
         case .adminPanels: AdminPanelsView(viewModel: viewModel)
         case .crowdSec: CrowdSecSettingsView(viewModel: viewModel)
         case .sshAccess: SSHAccessView(viewModel: viewModel)
+        case .postQuantum: PostQuantumView(viewModel: viewModel)
         }
     }
 
@@ -1231,15 +1304,7 @@ struct DashboardView: View {
                 disclosureRow("System", systemImage: "gearshape.2")
             }
             .buttonStyle(.plain)
-        }
-        .id("access")
-        StorageSection(deployment: viewModel.deployment, overview: storage)
-        if viewModel.canShowSecurity {
-            SecuritySection(viewModel: viewModel, route: $securityRoute)
-                .id("security")
-        }
-        if viewModel.canManageNotifications {
-            Section {
+            if viewModel.canManageNotifications {
                 Button {
                     showingNotifications = true
                 } label: {
@@ -1247,14 +1312,20 @@ struct DashboardView: View {
                 }
                 .buttonStyle(.plain)
             }
-        }
-        Section {
             Button {
                 showAgent = true
             } label: {
                 disclosureRow("Agent", systemImage: "cpu")
             }
             .buttonStyle(.plain)
+        } header: {
+            Text("Manage")
+        }
+        .id("access")
+        StorageSection(deployment: viewModel.deployment, overview: storage)
+        if viewModel.canShowSecurity {
+            SecuritySection(viewModel: viewModel, route: $securityRoute)
+                .id("security")
         }
         hostActionsSection
         eraseSection
@@ -1263,7 +1334,7 @@ struct DashboardView: View {
 
     /// The agent's own page, opened from its row
     private var agentPage: some View {
-        NavigationStack {
+        PaneStack {
             agentForm
                 .screenTitle(Text("Agent"))
                 #if os(iOS) || os(tvOS)
@@ -1322,7 +1393,7 @@ struct DashboardView: View {
                 AgentOpeningCheckRow(deploymentID: viewModel.deployment.id)
                 if viewModel.deployment.usesAgent { McpAccessSection(viewModel: viewModel) }
             }
-            .formStyle(.grouped)
+            .groupedForm()
             .subpage(isPresented: $showDeviceManagement) {
                 if #available(macOS 15.0, *) {
                     DeviceManagementSheet(deployment: viewModel.deployment)
@@ -1360,29 +1431,16 @@ struct DashboardView: View {
         }, requestVPNDevices: { serviceID in
             vpnProtocol = serviceID
             tab = .vpn
-        }, onUpdate: onUpdate)
-        addServiceSection
-        if viewModel.hasBackupCapableService {
-            AutoBackupSection(viewModel: viewModel, requests: BackupRequests(
-                backup: { backupService = $0 },
-                passphrase: { passphraseService = $0 },
-                restore: { restoreService = $0 }))
-                .id("autobackup")
-        }
-        AutoUpdateSection(viewModel: viewModel)
-    }
-
-    /// The entry point for growing a server
-    @ViewBuilder private var addServiceSection: some View {
-        if viewModel.canAddServices {
-            Section {
-                Button {
-                    addingService = true
-                } label: {
-                    Label("Add service", systemImage: "plus.circle")
-                }
-                .infoNote("Add service", "Installs another service from the catalog onto this server.")
+        }, onUpdate: onUpdate, addService: viewModel.canAddServices ? { addingService = true } : nil)
+        Section {
+            if viewModel.hasBackupCapableService {
+                AutoBackupRow(viewModel: viewModel, requests: BackupRequests(
+                    backup: { backupService = $0 },
+                    passphrase: { passphraseService = $0 },
+                    restore: { restoreService = $0 }))
+                    .id("autobackup")
             }
+            AutoUpdateRow(viewModel: viewModel)
         }
     }
 
@@ -1412,11 +1470,10 @@ struct DashboardView: View {
                 showErase = true
             } label: {
                 Label("Erase server", systemImage: "trash")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             }
             .dangerTint()
-        } footer: {
-            Text("Removes everything gryonixNexus installed from this server's machine(s). You choose whether to also delete data and backups. To only take the server off this device, use Delete on its card instead.")
+            .infoNote("Erase server", "Removes everything gryonixNexus installed from this server's machine(s). You choose whether to also delete data and backups. To only take the server off this device, use Delete on its card instead.")
         }
     }
 
@@ -1459,6 +1516,26 @@ extension DashboardView {
 }
 
 private extension View {
+    #if os(iOS)
+    @ViewBuilder func plateBehindTitle() -> some View {
+        if #available(iOS 26.0, *) {
+            self
+        } else {
+            toolbarBackground(DashboardView.headerPlate, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        }
+    }
+
+    @ViewBuilder func serverHeader(@ViewBuilder _ strip: () -> some View) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0, content: strip)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) { strip().onHeaderPlate() }
+        }
+    }
+    #endif
+
     @ViewBuilder func onHeaderPlate() -> some View {
         #if os(tvOS)
         background(.regularMaterial)
@@ -1535,7 +1612,7 @@ struct FilesSection: View {
     var body: some View {
         Section("Files") {
             ForEach(deployment.nodes) { node in
-                NavigationLink {
+                PaneLink {
                     FileBrowserView(deployment: deployment, host: node.sshHost)
                 } label: {
                     Label(rowTitle(node), systemImage: rowIcon(node))
@@ -1559,7 +1636,7 @@ struct FilesSection: View {
 }
 
 struct SingleHostActionsSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let onRepair: () -> Void
     let onReinstall: () -> Void
     let onUpdate: (Deployment) -> Void
@@ -1654,7 +1731,7 @@ private struct DemoStartAtBottom: ViewModifier {
 #endif
 
 #Preview {
-    NavigationStack {
+    PaneStack {
         DashboardView(deployment: Deployment(
             name: "My server",
             topology: .vpsRelayWithHomeBackend,

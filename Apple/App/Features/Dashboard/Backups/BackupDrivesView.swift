@@ -24,11 +24,11 @@ struct BackupDrivesView: View {
                 }
             }
             if let error = model.error {
-                Section { Text(verbatim: error).foregroundStyle(.red).font(.callout) }
+                Section { Text(verbatim: error).foregroundStyle(StatusColor.critical).font(.callout) }
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -113,7 +113,7 @@ private struct BackupDriveListSection: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(model.drives) { drive in
-                NavigationLink {
+                PaneLink {
                     BackupDriveDetailView(model: model, driveID: drive.id)
                 } label: {
                     BackupDriveRow(drive: drive, used: model.isUsed(drive), status: model.status(of: drive))
@@ -159,7 +159,7 @@ private struct BackupDriveLastCopySection: View {
                 if !state.lastCopySucceeded {
                     Text(verbatim: state.lastError.isEmpty ? UIL10n.string("The last copy failed.") : state.lastError)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(StatusColor.critical)
                 }
             }
         }

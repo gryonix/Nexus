@@ -3,7 +3,7 @@ import ServerControl
 import SwiftUI
 
 struct AgentSelfUpdateSection: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     @State private var confirming = false
 
     var body: some View {
@@ -35,7 +35,7 @@ struct AgentSelfUpdateSection: View {
                     Label {
                         Text(verbatim: error)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(StatusColor.warning)
                     }
                     .font(.footnote)
                 }

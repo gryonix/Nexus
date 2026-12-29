@@ -74,7 +74,7 @@ struct CacheDiskView: View {
             if let running = model.runningStep {
                 Label(running, systemImage: "hourglass")
             } else if let failure = model.stepFailure {
-                Text(verbatim: failure).foregroundStyle(.red)
+                Text(verbatim: failure).foregroundStyle(StatusColor.critical)
             }
         }
     }

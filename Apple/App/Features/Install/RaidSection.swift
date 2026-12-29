@@ -20,9 +20,7 @@ struct RaidSection: View {
                     RaidChoiceRows(choice: $target.storage, candidates: candidates, plan: target.raidPlan)
                 }
             } header: {
-                Text("RAID array")
-            } footer: {
-                Text("The array is mounted at \(RaidPlan.mountPoint) — use it for photos, files and media.")
+                InfoSectionHeader("RAID array", note: "The array is mounted at \(RaidPlan.mountPoint) — use it for photos, files and media.")
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.skaymer.gryonixnexus.app.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -17,65 +16,95 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.skaymer.gryonixnexus.R
-import com.skaymer.gryonixnexus.app.servers.CertificateDownloads
 import com.skaymer.gryonixnexus.app.servers.HomeOnlyController
 import com.skaymer.gryonixnexus.app.servers.HomeOnlyDNS
 import com.skaymer.gryonixnexus.app.ui.design.ActionRow
 import com.skaymer.gryonixnexus.app.ui.design.Gryonix
+import com.skaymer.gryonixnexus.app.ui.design.IOSSegmentedControl
 import com.skaymer.gryonixnexus.app.ui.design.IOSSheet
 import com.skaymer.gryonixnexus.app.ui.design.ApplyPendingBar
 import com.skaymer.gryonixnexus.app.ui.design.SheetAction
 import com.skaymer.gryonixnexus.app.ui.design.ToggleRow
+import com.skaymer.gryonixnexus.servercontrol.AccessMode
 import com.skaymer.gryonixnexus.catalog.ManagedService
 import com.skaymer.gryonixnexus.servercontrol.Deployment
-import com.skaymer.gryonixnexus.servercontrol.InternalCertificate
 import com.skaymer.gryonixnexus.servercontrol.PublicPortProbe
 import kotlinx.coroutines.launch
 
 @Composable
 fun HomeOnlyRow(service: ManagedService, deployment: Deployment, controller: HomeOnlyController?) {
     if (controller == null || !HomeOnlyController.offers(deployment, service)) return
-    val homeOnly = HomeOnlyController.isHomeOnly(deployment, service.id)
     val hasSite = service.webIngress(deployment.serviceContext) != null
     val applying by controller.applying.collectAsState()
-    val noVPN = service.id in deployment.homeOnlyNoVPN
-    var homeDraft by remember(deployment.id, service.id, homeOnly) { mutableStateOf<Boolean?>(null) }
-    var noVPNDraft by remember(deployment.id, service.id, noVPN) { mutableStateOf<Boolean?>(null) }
-    ToggleRow(
-        title = stringResource(R.string.home_only_title),
-        subtitle = stringResource(R.string.home_only_note),
-        checked = homeDraft ?: homeOnly,
-        enabled = service.id !in applying,
-        onCheckedChange = { homeDraft = it },
-        showDivider = false,
+    val reports by controller.reports.collectAsState()
+    val saved = HomeOnlyController.mode(deployment, service.id)
+    var draft by remember(deployment.id, service.id, saved) { mutableStateOf<AccessMode?>(null) }
+    androidx.compose.runtime.LaunchedEffect(deployment.id) { controller.loadReports(deployment) }
+    val choices = if (hasSite) AccessMode.entries else listOf(AccessMode.HOME_ONLY, AccessMode.INTERNET)
+    val shown = draft ?: saved
+    Text(
+        stringResource(R.string.who_can_open_title),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+    IOSSegmentedControl(
+        segments = choices,
+        selected = shown,
+        modifier = Modifier.padding(horizontal = 16.dp),
+        label = { stringResource(accessTitle(it)) },
+        onSelect = { if (service.id !in applying) draft = it },
+    )
+    Text(
+        stringResource(accessDetail(shown)),
+        style = MaterialTheme.typography.bodySmall,
+        color = Gryonix.colors.secondaryLabel,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
     HomeOnlyFailureLine(service, deployment, controller, busy = service.id in applying)
-    if (homeOnly && hasSite) {
-        ToggleRow(
-            title = stringResource(R.string.home_only_also_vpn),
-            subtitle = stringResource(R.string.home_only_also_vpn_note),
-            checked = !(noVPNDraft ?: noVPN),
-            onCheckedChange = { noVPNDraft = !it },
-            showDivider = false,
-        )
-    }
-    val homeWaits = homeDraft != null && homeDraft != homeOnly
-    val vpnWaits = noVPNDraft != null && noVPNDraft != noVPN
+    val waits = draft != null && draft != saved
     ApplyPendingBar(
-        visible = homeWaits || vpnWaits,
+        visible = waits,
         apply = stringResource(R.string.airplay_apply),
         cancel = stringResource(R.string.pending_changes_cancel),
-        onApply = {
-            if (homeWaits) controller.set(deployment, service, homeDraft == true)
-            else if (vpnWaits) controller.setNoVPN(deployment, service, noVPNDraft == true)
-        },
-        onRevert = { homeDraft = null; noVPNDraft = null },
+        onApply = { draft?.let { controller.setAccess(deployment, service, it) } },
+        onRevert = { draft = null },
     )
-    if (homeOnly) service.webIngress(deployment.serviceContext)?.let {
-        HomeLocalNameRow(deployment, it.hostname, controller)
+    val report = reports[service.id]
+    if (report != null && !report.inSync && saved.isClosedToInternet && !waits) {
+        Text(
+            stringResource(R.string.access_drift),
+            style = MaterialTheme.typography.bodySmall,
+            color = Gryonix.colors.warning,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
+    if (saved.isClosedToInternet) service.webIngress(deployment.serviceContext)?.let {
+        val name = report?.localNames?.get(it.hostname)
+        if (name != null) {
+            Text(
+                stringResource(R.string.home_only_local_name, name),
+                style = MaterialTheme.typography.bodySmall,
+                color = Gryonix.colors.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        } else {
+            HomeLocalNameRow(deployment, it.hostname, controller)
+        }
         HomeOnlyReachLine(it.hostname)
     }
-    if (homeOnly) PublicPortsStatus(service, deployment, controller)
+    if (saved.isClosedToInternet) PublicPortsStatus(service, deployment, controller)
+}
+
+internal fun accessTitle(mode: AccessMode): Int = when (mode) {
+    AccessMode.HOME_ONLY -> R.string.home_only_title
+    AccessMode.HOME_AND_VPN -> R.string.access_home_vpn
+    AccessMode.INTERNET -> R.string.speed_internet
+}
+
+private fun accessDetail(mode: AccessMode): Int = when (mode) {
+    AccessMode.HOME_ONLY -> R.string.access_note_home_only
+    AccessMode.HOME_AND_VPN -> R.string.home_only_note
+    AccessMode.INTERNET -> R.string.access_note_internet
 }
 
 /** Why the switch did not apply, with a retry */
@@ -97,7 +126,7 @@ private fun HomeOnlyFailureLine(service: ManagedService, deployment: Deployment,
         )
         ActionRow(
             stringResource(R.string.config_try_again),
-            onClick = { controller.set(deployment, service, HomeOnlyController.isHomeOnly(deployment, service.id)) },
+            onClick = { controller.setAccess(deployment, service, HomeOnlyController.mode(deployment, service.id)) },
             showDivider = false,
         )
     }
@@ -200,35 +229,26 @@ private fun DNSByHandSheet(manual: HomeOnlyDNS.Manual, onDismiss: () -> Unit, on
     }
 }
 
-/** Offers the server's own root certificate to this device */
-@Composable
-fun InternalCertificateRow(service: ManagedService, deployment: Deployment, controller: HomeOnlyController?) {
-    if (controller == null || !deployment.scope.usesInternalTLS || service.webIngress(deployment.serviceContext) == null) return
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var note by remember { mutableStateOf<String?>(null) }
-    val noCert = stringResource(R.string.home_only_no_cert)
-    val installNote = stringResource(R.string.home_only_trust_cert_android)
-    ActionRow(
-        stringResource(R.string.home_only_trust_cert),
-        showDivider = false,
-        onClick = {
-            scope.launch {
-                val pem = runCatching { controller.rootCA(deployment) }.getOrDefault("")
-                note = if (!InternalCertificate.isPem(pem)) {
-                    noCert
-                } else if (CertificateDownloads.save(context, InternalCertificate.fileName(deployment.name), pem)) {
-                    CertificateDownloads.openInstallSettings(context)
-                    installNote
-                } else {
-                    Toast.makeText(context, noCert, Toast.LENGTH_LONG).show()
-                    noCert
-                }
-            }
-        },
-    )
-    note?.let {
-        Text(it, style = MaterialTheme.typography.bodySmall, color = Gryonix.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+/** Whether this device already trusts a root */
+internal object DeviceTrust {
+    private fun parse(pem: String) = runCatching {
+        java.security.cert.CertificateFactory.getInstance("X.509")
+            .generateCertificate(pem.byteInputStream()) as java.security.cert.X509Certificate
+    }.getOrNull()
+
+    fun trusts(pem: String): Boolean {
+        val wanted = parse(pem) ?: return false
+        return runCatching {
+            val store = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+            store.aliases().toList().any { store.getCertificate(it) == wanted }
+        }.getOrDefault(false)
+    }
+
+    /** The shared root's name, or the server's own */
+    fun label(pem: String, serverName: String): String {
+        val subject = parse(pem)?.subjectX500Principal?.name.orEmpty()
+        val shared = com.skaymer.gryonixnexus.servercontrol.SharedCertificate.ROOT_NAME
+        return if (subject.contains(shared)) shared else serverName
     }
 }
 
@@ -243,7 +263,7 @@ private fun HomeLocalNameRow(deployment: Deployment, host: String, controller: H
         alias = runCatching { controller.localAliases(deployment, null, false)[host] }.getOrNull()
         loaded = true
     }
-    val proposed = host.substringBefore('.') + ".local"
+    val proposed = alias ?: (host.substringBefore('.') + ".local")
     var draft by remember(host, alias) { mutableStateOf<Boolean?>(null) }
     ToggleRow(
         title = stringResource(R.string.home_only_local_name, proposed),

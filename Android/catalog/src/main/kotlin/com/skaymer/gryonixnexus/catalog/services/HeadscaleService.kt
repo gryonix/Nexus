@@ -4,6 +4,7 @@ import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -28,6 +29,7 @@ import com.skaymer.gryonixnexus.catalog.WebIngress
 class HeadscaleService : ManagedService {
     override val id = ServiceID.HEADSCALE
     override val displayName = "Headscale"
+    override val companionApps: List<CompanionApp> = listOf(CompanionApp.TAILSCALE)
     override val systemImage = "point.3.filled.connected.trianglepath.dotted"
     override val category = ServiceCategory.MESH
 

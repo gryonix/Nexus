@@ -61,11 +61,11 @@ struct FileThumbnail: View {
 
 struct FileShortcutsSheet: View {
     @ObservedObject var viewModel: FileBrowserViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
+        PaneStack {
+            GroupedList {
                 section("Bookmarks", paths: viewModel.shortcuts.bookmarks, icon: "bookmark")
                 section("Recent", paths: viewModel.shortcuts.recents, icon: "clock")
                 if viewModel.shortcuts.bookmarks.isEmpty && viewModel.shortcuts.recents.isEmpty {
@@ -102,12 +102,12 @@ struct FileShortcutsSheet: View {
 
 struct BatchRenameSheet: View {
     @ObservedObject var viewModel: FileBrowserViewModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var find = ""
     @State private var replace = ""
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     TextField("Find", text: $find).autocorrectionDisabled()

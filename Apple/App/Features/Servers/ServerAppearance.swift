@@ -67,6 +67,7 @@ extension Deployment {
 struct ServerAppearanceChoices: View {
     let deployment: () -> Deployment
     let setCardSize: (ServerCardSize?) -> Void
+    let setCardDensity: (ServerCardDensity?) -> Void
     let setIndicatorStyle: (MetricsIndicatorStyle?) -> Void
     let setTint: (String?) -> Void
 
@@ -75,6 +76,12 @@ struct ServerAppearanceChoices: View {
     ]
 
     var body: some View {
+        Section("Card style") {
+            MenuChoice("App default", picked: deployment().cardDensity == nil) { setCardDensity(nil) }
+            ForEach(ServerCardDensity.allCases) { density in
+                MenuChoice(density.title, picked: deployment().cardDensity == density) { setCardDensity(density) }
+            }
+        }
         Section("Card size") {
             MenuChoice("App default", picked: deployment().cardSize == nil) { setCardSize(nil) }
             ForEach(ServerCardSize.allCases) { size in

@@ -71,6 +71,7 @@ import com.skaymer.gryonixnexus.app.ui.design.AdvancedSection
 import com.skaymer.gryonixnexus.app.ui.design.FieldRow
 import com.skaymer.gryonixnexus.app.ui.design.GroupedContentPadding
 import com.skaymer.gryonixnexus.app.ui.design.GroupedRow
+import com.skaymer.gryonixnexus.app.ui.design.InfoContentButton
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSection
 import com.skaymer.gryonixnexus.app.ui.design.GroupedSpacing
 import com.skaymer.gryonixnexus.app.ui.design.Gryonix
@@ -324,10 +325,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.servicesStep(
                         model.update { CategorySelection.toggleCategory(it, category, on) }
                     },
                     showDivider = picker || category != categories.last(),
-                    infoNote = if (category == ServiceCategory.SINGLE_SIGN_ON) {
-                        stringResource(R.string.authelia_note)
-                    } else {
-                        null
+                    infoContent = {
+                        ServiceComparisonTable(category, form.scope, form.services)
+                        if (category == ServiceCategory.SINGLE_SIGN_ON) {
+                            Text(
+                                stringResource(R.string.authelia_note),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Gryonix.colors.secondaryLabel,
+                                modifier = Modifier.padding(top = 14.dp),
+                            )
+                        }
                     },
                 )
                 if (picker) {
@@ -377,7 +384,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.servicesStep(
     }
     if (ServiceRegistry.selection(ServiceCategory.AI, form.services).isNotEmpty()) {
         item {
-            GroupedSection(header = stringResource(R.string.wizard_model_backend_header)) {
+            GroupedSection(
+                header = stringResource(R.string.wizard_model_backend_header),
+                note = stringResource(
+                    when (form.serviceSettings.modelBackend) {
+                        ModelBackend.HERE -> R.string.wizard_model_backend_here_cost
+                        ModelBackend.HOME -> R.string.wizard_model_backend_home_cost
+                        ModelBackend.EXTERNAL -> R.string.wizard_model_backend_external_cost
+                    },
+                ),
+            ) {
                 ModelBackendRow(
                     value = form.serviceSettings.modelBackend,
                     onChoose = { backend ->
@@ -386,19 +402,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.servicesStep(
                         }
                     },
                 )
-                GroupedRow(showDivider = form.serviceSettings.modelBackend != ModelBackend.EXTERNAL) {
-                    Text(
-                        stringResource(
-                            when (form.serviceSettings.modelBackend) {
-                                ModelBackend.HERE -> R.string.wizard_model_backend_here_cost
-                                ModelBackend.HOME -> R.string.wizard_model_backend_home_cost
-                                ModelBackend.EXTERNAL -> R.string.wizard_model_backend_external_cost
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Gryonix.colors.secondaryLabel,
-                    )
-                }
                 if (form.serviceSettings.modelBackend != ModelBackend.EXTERNAL) {
                     ToggleRow(
                         title = stringResource(R.string.wizard_ollama_gpu),
@@ -408,20 +411,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.servicesStep(
                                 it.copy(serviceSettings = it.serviceSettings.copy(ollamaUsesGPU = uses))
                             }
                         },
+                        showDivider = false,
+                        infoNote = stringResource(
+                            if (form.serviceSettings.ollamaUsesGPU) {
+                                R.string.wizard_ollama_gpu_on_cost
+                            } else {
+                                R.string.wizard_ollama_gpu_off_cost
+                            },
+                        ),
                     )
-                    GroupedRow(showDivider = false) {
-                        Text(
-                            stringResource(
-                                if (form.serviceSettings.ollamaUsesGPU) {
-                                    R.string.wizard_ollama_gpu_on_cost
-                                } else {
-                                    R.string.wizard_ollama_gpu_off_cost
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Gryonix.colors.secondaryLabel,
-                        )
-                    }
                 }
             }
         }
@@ -816,22 +814,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dnsStep(
     onAcknowledge: (Boolean) -> Unit,
 ) {
     item {
-        GroupedSection(header = stringResource(R.string.wizard_dns_header)) {
-            GroupedRow(showDivider = form.scope.maintainsItsOwnDNSRecords) {
+        GroupedSection(
+            header = stringResource(R.string.wizard_dns_header),
+            note = listOfNotNull(
+                stringResource(R.string.wizard_dns_footer),
+                stringResource(R.string.wizard_dns_dynamic_hint).takeIf { form.scope.maintainsItsOwnDNSRecords },
+                stringResource(R.string.wizard_dns_import_hint),
+            ).joinToString("\n\n"),
+        ) {
+            GroupedRow(showDivider = false) {
                 Text(
                     stringResource(R.string.wizard_dns_records_instruction),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Gryonix.colors.label,
                 )
-            }
-            if (form.scope.maintainsItsOwnDNSRecords) {
-                GroupedRow(showDivider = false) {
-                    Text(
-                        stringResource(R.string.wizard_dns_dynamic_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Gryonix.colors.secondaryLabel,
-                    )
-                }
             }
         }
     }
@@ -851,11 +847,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dnsStep(
                 DNSZoneRecordsCard(
                     zone = zone,
                     showHeading = zones.size > 1,
-                    footer = if (index == zones.lastIndex) {
-                        artifactSaveError ?: stringResource(R.string.wizard_dns_import_hint)
-                    } else {
-                        null
-                    },
+                    footer = artifactSaveError.takeIf { index == zones.lastIndex },
                     onSave = onSaveArtifact,
                 )
             }
@@ -868,7 +860,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dnsStep(
     }
 
     item {
-        GroupedSection(footer = stringResource(R.string.wizard_dns_footer)) {
+        GroupedSection {
             ToggleRow(
                 title = stringResource(R.string.wizard_dns_ack),
                 checked = acknowledged,
@@ -1123,11 +1115,29 @@ private fun ServicePickerSheet(
     val offered = ServiceRegistry.services(category, form.scope, form.services)
     IOSSheet(title = categoryTitle(category), onClose = onClose, closeLabel = stringResource(R.string.close)) {
         GroupedSection {
+            GroupedRow(
+                showDivider = false,
+                trailing = {
+                    InfoContentButton(title = categoryTitle(category)) {
+                        ServiceComparisonTable(category, form.scope, form.services)
+                    }
+                },
+            ) {
+                Text(
+                    stringResource(R.string.cmp_compare),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Gryonix.colors.label,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        GroupedSection {
             offered.forEach { service ->
                 val note = CategorySelection.note(service.id)
                 CheckRow(
                     title = service.displayName,
-                    subtitle = note?.let { stringResource(it.resource) },
+                    subtitle = stringResource(R.string.cmp_needs_memory, memoryText(service.resources.memoryMB)),
+                    infoNote = note?.let { stringResource(it.resource) },
                     checked = service.id in form.services,
                     onClick = { onSet(setOf(service.id)) },
                     showDivider = service != offered.last(),

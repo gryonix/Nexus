@@ -79,7 +79,7 @@ private struct AppTourMacCard: View {
     let framed: Bool
 
     var body: some View {
-        AppTourCard(step: step, bars: TabBarSettings.shared,
+        AppTourCard(step: step,
                     onBack: { AppTour.shared.back() },
                     onNext: { AppTour.shared.next() },
                     onSkip: { AppTour.shared.finish() },

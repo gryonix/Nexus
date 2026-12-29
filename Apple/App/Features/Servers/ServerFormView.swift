@@ -33,7 +33,7 @@ struct ServerFormView: View {
     let mode: Mode
     let onSave: (Deployment) -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     @State private var name: String
     @State private var topology: Topology
@@ -96,10 +96,14 @@ struct ServerFormView: View {
 
     private let existingID: UUID?
 
+    private let onCredentialsChanged: (() -> Void)?
+
     init(mode: Mode,
+         onCredentialsChanged: (() -> Void)? = nil,
          onSave: @escaping (Deployment) -> Void) {
         self.mode = mode
         self.onSave = onSave
+        self.onCredentialsChanged = onCredentialsChanged
         switch mode {
         case .add:
             _name = State(initialValue: "")
@@ -166,7 +170,7 @@ struct ServerFormView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ScrollViewReader { scroll in
             Form {
                 if mode.isAdd {
@@ -179,7 +183,7 @@ struct ServerFormView: View {
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             #endif
             #if DEBUG
             .task {
@@ -203,7 +207,7 @@ struct ServerFormView: View {
             .safeAreaInset(edge: .bottom) {
                 if mode.isAdd { addActionBar }
             }
-            .sheet(isPresented: $adopting, onDismiss: handleAdoptionDismiss) {
+            .paneSheet(isPresented: $adopting, onDismiss: handleAdoptionDismiss) {
                 if #available(macOS 15.0, *) {
                     AdoptServerSheet(
                         deployment: makeDeployment(),
@@ -267,16 +271,39 @@ struct ServerFormView: View {
         .controlSize(.large)
         .disabled(addStep == .connection ? (!canConnect || probe == .checking) : !canSave)
         .padding(.horizontal, 20)
+        .padding(.top, 10)
         .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        #if os(tvOS)
+        .background(.regularMaterial)
+        #else
+        .background(.bar)
+        #endif
     }
 
     @ViewBuilder
     private var editSections: some View {
         detailsSection
         appearanceSection
-        ConnectionSettingsSection()
         connectionSection
+        if let existingID {
+            ServerKeyMaintenanceSection(deploymentID: existingID,
+                                        showsNewKey: !usesPasswordAuth,
+                                        onKeyReplaced: showReplacedKey,
+                                        onCredentialsChanged: { onCredentialsChanged?() })
+        }
         advancedSection
+    }
+
+    private func showReplacedKey(_ result: Result<String, Error>) {
+        switch result {
+        case .success(let key):
+            publicKey = key
+            keyError = nil
+        case .failure(let error):
+            keyError = (error as? LocalizedError)?.errorDescription
+                ?? UIL10n.string("Could not create the key")
+        }
     }
 
     private var detailsSection: some View {
@@ -301,7 +328,7 @@ struct ServerFormView: View {
 
     @ViewBuilder
     private var shapePicker: some View {
-        WrappingPicker("Server shape", selection: shapeBinding) {
+        WrappingPicker("Server type", selection: shapeBinding) {
             ForEach(ScenarioOption.all) { option in
                 Text(option.title).tag(option.id)
             }
@@ -382,10 +409,6 @@ struct ServerFormView: View {
                 probeFooter
             }
 
-            if !usesPasswordAuth {
-                keySection
-            }
-
             if topology == .vpsRelayWithHomeBackend {
                 Section {
                     formField("User", prompt: "root", text: $homeUser)
@@ -402,6 +425,10 @@ struct ServerFormView: View {
                     InfoSectionHeader("Local server", note: "The app reaches this machine through the VPS over the tunnel. The network address is the way in when the VPS is down — it only works while this device is on the same network, and it is never exported with the server.")
                 }
             }
+
+            if !usesPasswordAuth {
+                keySection
+            }
         }
     }
 
@@ -417,7 +444,7 @@ struct ServerFormView: View {
                 get: { access.sftpDirectory ?? "" },
                 set: { access.sftpDirectory = $0.isEmpty ? nil : $0 }
             ))
-            NavigationLink {
+            PaneLink {
                 BastionPicker(selection: $access.bastion, fleet: fleet, excluding: existingID)
             } label: {
                 LabeledContent("Bastion server") {
@@ -425,7 +452,7 @@ struct ServerFormView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            NavigationLink {
+            PaneLink {
                 FallbackAddressView(fallback: $access.fallback, fleet: fleet,
                                     excluding: existingID, primary: currentEndpoint)
             } label: {
@@ -434,7 +461,7 @@ struct ServerFormView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            NavigationLink {
+            PaneLink {
                 ProxyPickerView(selection: $access.proxyID)
             } label: {
                 LabeledContent("Proxy") {
@@ -452,11 +479,20 @@ struct ServerFormView: View {
     }
 
     @ViewBuilder
+    private var keyFooterText: some View {
+        if topology == .vpsRelayWithHomeBackend {
+            Text("Run the copied command on both machines — in the provider's console, or in an SSH session you already have. It adds this key to the account it runs as and prints that account's name; it must be the user entered above for that machine.")
+        } else {
+            Text("Run the copied command on the server — in the provider's console, or in an SSH session you already have. It adds this key to the account it runs as and prints that account's name; it must be the user above.")
+        }
+    }
+
+    @ViewBuilder
     private var keySection: some View {
         Section {
             if let keyError {
                 Label(keyError, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(StatusColor.critical)
             } else if publicKey.isEmpty {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
@@ -485,11 +521,11 @@ struct ServerFormView: View {
             Text("App SSH key")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Run the copied command on the server — in the provider's console, or in an SSH session you already have. It adds this key to the account it runs as and prints that account's name; it must be the user above.")
+                keyFooterText
                 if let copied {
                     Label(copied == .command ? "Command copied" : "Public key copied",
                           systemImage: "checkmark.circle")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(StatusColor.ok)
                 }
             }
         }
@@ -537,10 +573,10 @@ struct ServerFormView: View {
             }
         case .ok:
             Label("Connected.", systemImage: "checkmark.circle")
-                .foregroundStyle(.green)
+                .foregroundStyle(StatusColor.ok)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.red)
+                .foregroundStyle(StatusColor.critical)
                 .textSelection(.enabled)
         }
     }
@@ -764,7 +800,7 @@ struct ServerFormView: View {
                     .lineLimit(1)
             }
         }
-        .sheet(isPresented: $namingGroup) {
+        .paneSheet(isPresented: $namingGroup) {
             NameEditSheet(title: "New group", fieldTitle: "Group", initial: "",
                           valid: { ServerGroups.clean($0) != nil }) { name in
                 if let name = ServerGroups.clean(name), !isMember(of: name) { toggle(group: name) }

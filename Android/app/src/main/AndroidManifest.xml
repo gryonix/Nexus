@@ -36,6 +36,25 @@
          then draws on top of what the owner opened, which for this app is a
          screen asking for a server password (StrandHogg / task hijacking).
          An empty affinity is a name nothing else can claim. -->
+    <queries>
+        <package android:name="com.nextcloud.client" />
+        <package android:name="com.x8bit.bitwarden" />
+        <package android:name="app.alextran.immich" />
+        <package android:name="org.jellyfin.mobile" />
+        <package android:name="io.homeassistant.companion.android" />
+        <package android:name="com.seafile.seadroid2" />
+        <package android:name="com.passbolt.mobile.android" />
+        <package android:name="com.psono.psono" />
+        <package android:name="com.mojang.minecraftpe" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.tailscale.ipn" />
+        <package android:name="com.wireguard.android" />
+        <package android:name="org.amnezia.vpn" />
+        <package android:name="com.skaymer.gryonixvpn" />
+        <package android:name="net.openvpn.openvpn" />
+        <package android:name="com.anythingllm" />
+    </queries>
+
     <application
         android:name=".app.GryonixApplication"
         android:taskAffinity=""
@@ -338,6 +357,17 @@
                 android:resource="@xml/widget_load" />
         </receiver>
         <receiver
+            android:name=".app.widgets.QuickActionsReceiver"
+            android:exported="true"
+            android:label="@string/widget_quick_actions">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_actions" />
+        </receiver>
+        <receiver
             android:name=".app.widgets.VPNStatusReceiver"
             android:exported="true"
             android:label="@string/widget_vpn">
@@ -388,5 +418,14 @@
             </intent-filter>
         </service>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
     </application>
 </manifest>

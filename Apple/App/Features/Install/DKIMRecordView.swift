@@ -40,7 +40,7 @@ struct DKIMRecordView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle("DKIM records")
         #if os(iOS) || os(tvOS)

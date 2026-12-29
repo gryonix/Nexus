@@ -25,12 +25,20 @@ struct AirPlayOutputPicker: View {
                 }
             }
             .infoNote("Sound output", "The sound card the music plays through, as this machine reports it.")
+            .onChange(of: output) { mixer = Self.defaultMixer(for: output, current: mixer, in: outputs) }
             Picker("Volume control", selection: $mixer) {
                 Text("Software").tag("")
                 ForEach(mixers, id: \.self) { Text(verbatim: $0).tag($0) }
             }
             .infoNote("Volume control", "Lets the phone move the sound card's own volume. Software scales the sound inside the speaker instead, which works with every card.")
         }
+    }
+
+    /// The card's first volume control when the user has none
+    static func defaultMixer(for output: String, current: String, in outputs: [Gryonixnexusd_V1_AudioOutput]) -> String {
+        let own = outputs.first { $0.device == output }?.mixers ?? []
+        if own.contains(current) { return current }
+        return output.hasPrefix("hw:") ? own.first ?? "" : ""
     }
 
     private var choices: [Gryonixnexusd_V1_AudioOutput] {

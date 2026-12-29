@@ -61,7 +61,7 @@ final class ServerTunnelClients: ObservableObject {
 
 /// Server, then protocol, then which configuration this device uses
 struct TunnelConfigurationMenu: View {
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
     @ObservedObject var clients: ServerTunnelClients
     let servers: [Deployment]
     let width: CGFloat
@@ -98,7 +98,7 @@ struct TunnelConfigurationMenu: View {
 
 /// This device's own configuration, then other devices'
 struct TunnelConfigurationChoices: View {
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
     @ObservedObject var clients: ServerTunnelClients
     let deployment: Deployment
     let protocolID: ServiceID
@@ -137,7 +137,7 @@ struct TunnelConfigurationChoices: View {
 
 /// Tunnels imported from other servers, and adding one
 struct ImportedTunnelChoices: View {
-    @ObservedObject var tunnel: TunnelController
+    var tunnel: TunnelController
     let onImport: () -> Void
 
     var body: some View {

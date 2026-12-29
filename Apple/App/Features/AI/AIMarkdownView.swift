@@ -6,11 +6,16 @@ struct AIMarkdownView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(MarkdownBlocks.parse(text).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 blockView(block)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var blocks: [MarkdownBlock] {
+        MarkdownBlocks.readable(MarkdownBlocks.parse(
+            MarkdownBlocks.hidingSecrets(text, as: UIL10n.string("hidden"))))
     }
 
     @ViewBuilder
@@ -53,14 +58,13 @@ struct AICodeBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(verbatim: code)
-                    .font(.system(.footnote, design: .monospaced))
-                    .fixedSize()
-                    .textSelection(.enabled)
-                    .padding(8)
-            }
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            Text(verbatim: code)
+                .font(.system(.footnote, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                .padding(8)
+                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
             HStack {
                 Text("Check before you run it — the AI can be wrong.")
                     .font(.caption2)

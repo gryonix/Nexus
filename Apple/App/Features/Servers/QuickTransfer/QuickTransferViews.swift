@@ -4,11 +4,11 @@ import SwiftUI
 /// The sending side: QR code, the question, the dots
 struct QuickTransferSendView: View {
     @StateObject var model: QuickTransferSendModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var scatteredAt: Date?
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 VStack(spacing: 24) {
                     stage
@@ -46,13 +46,13 @@ struct QuickTransferSendView: View {
             QuickTransferDotsView(from: QuickTransferDevice.current, to: "iphone").padding(.vertical, 60)
         case .sent:
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 72)).foregroundStyle(.green)
+                .font(.system(size: 72)).foregroundStyle(StatusColor.ok)
                 .symbolEffect(.bounce, value: model.phase)
                 .sensoryFeedback(.success, trigger: model.phase)
                 .padding(.vertical, 40)
         case .failed:
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 56)).foregroundStyle(.orange).padding(.vertical, 40)
+                .font(.system(size: 56)).foregroundStyle(StatusColor.warning).padding(.vertical, 40)
         }
     }
 
@@ -118,10 +118,10 @@ struct QuickTransferSendView: View {
 /// The receiving side: camera, the code, the arrival
 struct QuickTransferReceiveView: View {
     @StateObject var model: QuickTransferReceiveModel
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             ScrollView {
                 VStack(spacing: 24) {
                     stage
@@ -163,7 +163,7 @@ struct QuickTransferReceiveView: View {
             QuickTransferArrivalView(names: names)
         case .failed:
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 56)).foregroundStyle(.orange).padding(.vertical, 40)
+                .font(.system(size: 56)).foregroundStyle(StatusColor.warning).padding(.vertical, 40)
         }
     }
 
@@ -215,7 +215,7 @@ struct QuickTransferCodeBadge: View {
             .kerning(10)
             .padding(.horizontal, 28)
             .padding(.vertical, 14)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .glassPanel(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .transition(.scale.combined(with: .opacity))
             .accessibilityIdentifier("quicktransfer.code")
     }

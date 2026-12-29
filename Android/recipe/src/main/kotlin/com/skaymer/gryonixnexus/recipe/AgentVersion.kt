@@ -1,6 +1,15 @@
 package com.skaymer.gryonixnexus.recipe
 
 object AgentVersion {
+    /** Agents before this date ignore the post-quantum Reality setting */
+    const val FIRST_WITH_REALITY_POST_QUANTUM = "26.12.5"
+
+    /** Does this agent version apply the post-quantum Reality setting? */
+    fun appliesRealityPostQuantum(version: String?): Boolean {
+        if (version.isNullOrBlank()) return false
+        return version == FIRST_WITH_REALITY_POST_QUANTUM || isNewer(version, FIRST_WITH_REALITY_POST_QUANTUM)
+    }
+
     /** Numeric components, ignoring anything that is not a number */
     internal fun components(version: String): List<Int>? {
         val trimmed = version.trim()
@@ -25,7 +34,7 @@ object AgentVersion {
     internal fun orderingKey(parts: List<Int>, today: java.time.LocalDate): List<Int> {
         if (parts.size < 3 || parts[0] != 26 || parts[1] != 11) return parts
         val day = parts[2]
-        val inFuture = day > 30 || java.time.LocalDate.of(2026, 11, day).isAfter(today)
+        val inFuture = day !in 1..30 || java.time.LocalDate.of(2026, 11, day).isAfter(today)
         return if (inFuture) listOf(26, 11, 0) + parts.drop(2) else parts
     }
 }

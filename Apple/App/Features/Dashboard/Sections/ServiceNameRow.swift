@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The name a service shows on this server
 struct ServiceNameRow: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    var viewModel: DashboardViewModel
     let service: any ManagedService
 
     var body: some View {

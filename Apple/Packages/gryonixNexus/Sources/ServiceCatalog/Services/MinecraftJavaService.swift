@@ -45,6 +45,7 @@ public struct MinecraftJavaService: ManagedService {
             environment.append(#"      MODRINTH_PROJECTS: "\#(mods)""#)
             environment.append(#"      MODRINTH_DOWNLOAD_DEPENDENCIES: "required""#)
         }
+        environment += AppSettingEnv.lines(context, AppSettingEnv.java)
         return ComposeFile(
             directory: path,
             composeContents: """

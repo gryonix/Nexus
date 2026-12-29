@@ -7,7 +7,7 @@ struct InstallFlowView: View {
     @ObservedObject private var viewModel: InstallViewModel
     private let deployment: Deployment
     private let isSheet: Bool
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
     @State private var showDKIM = false
 
     init(deployment: Deployment, bundle: GeneratedBundle) {
@@ -28,7 +28,7 @@ struct InstallFlowView: View {
             phaseSections
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         #endif
         .screenTitle("Installation")
         .raisedNavigationTitle()
@@ -50,8 +50,8 @@ struct InstallFlowView: View {
             bottomBar
         }
         .ownsBottomEdge()
-        .sheet(isPresented: $showDKIM) {
-            NavigationStack {
+        .paneSheet(isPresented: $showDKIM) {
+            PaneStack {
                 DKIMRecordView(records: viewModel.dkimRecords, onDone: {
                     showDKIM = false
                     openServer()
@@ -268,9 +268,7 @@ struct InstallFlowView: View {
                     .foregroundStyle(.red)
             }
         } header: {
-            Text("Step 1 — grant access")
-        } footer: {
-            Text("Run the copied command on each server below — in the provider's console or an existing SSH session, signed in as the install user for that server (putting sudo in front is fine). It adds the app's public key to that account's authorized_keys and prints the account it authorized: that name must match the install user below. The access is temporary — the script removes the key again at the end of the installation, leaving only the restricted control user. Machines you sign in to with a password need none of this.")
+            InfoSectionHeader("Step 1 — grant access", note: "Run the copied command on each server below — in the provider's console or an existing SSH session, signed in as the install user for that server (putting sudo in front is fine). It adds the app's public key to that account's authorized_keys and prints the account it authorized: that name must match the install user below. The access is temporary — the script removes the key again at the end of the installation, leaving only the restricted control user. Machines you sign in to with a password need none of this.")
         }
 
         if let key = viewModel.publicKey {
@@ -361,9 +359,7 @@ struct InstallFlowView: View {
             .rowActionButtonStyle()
             .dangerTint()
         } header: {
-            Text("Installing")
-        } footer: {
-            Text("You can minimise the app: the installation keeps running on the server, and the app picks it up when you come back.")
+            InfoSectionHeader("Installing", note: "You can minimise the app: the installation keeps running on the server, and the app picks it up when you come back.")
         }
     }
 
@@ -425,9 +421,7 @@ struct InstallFlowView: View {
                         .font(.callout)
                 }
             } header: {
-                Text("Needs attention")
-            } footer: {
-                Text("The rest of the install finished — these are non-fatal steps that did not, and can be fixed by re-running setup afterward.")
+                InfoSectionHeader("Needs attention", note: "The rest of the install finished — these are non-fatal steps that did not, and can be fixed by re-running setup afterward.")
             }
         }
         ForEach(viewModel.reports) { report in

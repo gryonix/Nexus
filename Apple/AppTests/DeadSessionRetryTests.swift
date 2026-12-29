@@ -1,4 +1,5 @@
 import AgentClient
+import NIOCore
 import ServerControl
 import XCTest
 
@@ -28,6 +29,19 @@ final class DeadSessionRetryTests: XCTestCase {
         }
         XCTAssertEqual(answer, 42)
         XCTAssertEqual(attempts, 2, "a dead session has to be rebuilt and the work run again")
+    }
+
+    /// A link the phone lost in the background
+    func testADroppedSSHLinkIsTriedAgainOnAFreshSession() async throws {
+        let model = model()
+        var attempts = 0
+        let answer = try await model.onLiveSession { () -> Int in
+            attempts += 1
+            if attempts == 1 { throw ChannelError.ioOnClosedChannel }
+            return 7
+        }
+        XCTAssertEqual(answer, 7)
+        XCTAssertEqual(attempts, 2, "a dropped SSH link has to be rebuilt and the work run again")
     }
 
     /// Twice and no more

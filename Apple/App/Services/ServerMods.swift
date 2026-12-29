@@ -75,7 +75,7 @@ enum ServerMods {
     }
 
     private static func operations(_ deployment: Deployment) async throws -> (AgentModOperations, AgentConnection.Session) {
-        let session = try await AgentConnection.open(deployment: deployment)
+        let session = try await AgentConnection.open(deployment: deployment, shared: true)
         return (AgentModOperations(client: session.client), session)
     }
 
@@ -95,7 +95,7 @@ enum ServerMods {
         var outcome = SearchOutcome()
         do {
             let (mods, session) = try await operations(deployment)
-            defer { Task { await session.runner.disconnect() } }
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             let result = try await mods.search(query: query,
                                                gameVersion: gameVersion,
                                                loader: loader,
@@ -127,7 +127,7 @@ enum ServerMods {
         }
         do {
             let (mods, session) = try await operations(deployment)
-            defer { Task { await session.runner.disconnect() } }
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             let versions = try await mods.versions(project: project.slug.isEmpty ? project.projectID : project.slug,
                                                    gameVersion: gameVersion,
                                                    loader: loader)
@@ -147,7 +147,7 @@ enum ServerMods {
         var result = Files()
         do {
             let (mods, session) = try await operations(deployment)
-            defer { Task { await session.runner.disconnect() } }
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             result = Files(try await mods.files())
         } catch {
             result.failure = message(for: error)
@@ -173,7 +173,7 @@ enum ServerMods {
         var result = Files()
         do {
             let (mods, session) = try await operations(deployment)
-            defer { Task { await session.runner.disconnect() } }
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             result = Files(try await mods.upload(name: name, slot: slot, content: content))
         } catch {
             result.failure = message(for: error)
@@ -193,7 +193,7 @@ enum ServerMods {
         var result = Files()
         do {
             let (mods, session) = try await operations(deployment)
-            defer { Task { await session.runner.disconnect() } }
+            defer { Task { await session.release(deploymentID: deployment.id) } }
             result = Files(try await mods.delete(name: name, slot: slot))
         } catch {
             result.failure = message(for: error)

@@ -65,29 +65,11 @@ enum TunnelPresentation {
     }
 
     static func age(of date: Date, now: Date = Date()) -> String {
-        let seconds = now.timeIntervalSince(date)
-        if seconds < 90 { return UIL10n.string("just now") }
-        return date.formatted(date: .omitted, time: .shortened)
+        ReadingAge.text(of: date, now: now)
     }
 
     static var noProfilesNotice: LocalizedStringKey {
         "No tunnel yet. Open a device on one of your servers and choose “Use on this device”."
-    }
-}
-
-/// The session timer
-struct TunnelSessionTimer: View {
-    let since: Date
-    var font: Font = .body.monospacedDigit()
-    /// A bound keeps the timer's reserved width sane
-    static let longestShown: TimeInterval = 10_000 * 3600 - 1
-
-    var body: some View {
-        Text(timerInterval: since...since.addingTimeInterval(Self.longestShown), countsDown: false)
-            .font(font)
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
     }
 }
 

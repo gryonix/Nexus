@@ -29,6 +29,11 @@ public protocol ManagedService: Sendable {
     func serviceRecords(_ context: ServiceContext) -> [ServiceRecord]
     func reportSteps(_ context: ServiceContext) -> [String]
 
+    /// The service's own phone apps, best first
+    var companionApps: [CompanionApp] { get }
+    /// Web-admin path on the service site, if it has one
+    var adminPath: String? { get }
+
     func actions(_ context: ServiceContext) -> ServiceActions
     func updateSpec(_ context: ServiceContext) -> UpdateSpec
     func extraSudoers(_ context: ServiceContext) -> [PrivilegedCommand]

@@ -34,7 +34,7 @@ struct AdvancedRulesView: View {
                 Section { Text("\(skipped.count) country rules are not used.").foregroundStyle(.secondary) }
             }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .screenTitle("Rules")
     }
 

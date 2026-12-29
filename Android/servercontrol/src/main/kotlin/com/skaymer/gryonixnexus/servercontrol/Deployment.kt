@@ -36,6 +36,13 @@ enum class ServerCardSize {
     @SerialName("compact") COMPACT,
 }
 
+/** Large or small card for one server */
+@Serializable
+enum class ServerCardDensity {
+    @SerialName("large") LARGE,
+    @SerialName("small") SMALL,
+}
+
 @Serializable
 enum class NodeCapability {
     @SerialName("ingress") INGRESS,
@@ -146,6 +153,8 @@ data class Deployment(
     val iconSymbol: String? = null,
     val tintName: String? = null,
     val cardSize: ServerCardSize? = null,
+    /** Large or small card; absent follows the app setting */
+    val cardDensity: ServerCardDensity? = null,
     val scope: DeploymentScope = DeploymentScope.PUBLIC_INTERNET,
     /** Machines beyond what [entry]/[homeWGAddress] can describe */
     val storedNodes: List<DeploymentNode>? = null,
@@ -155,6 +164,8 @@ data class Deployment(
     val wakeOnLANBroadcast: String? = null,
     /** Runs the VPN on the relay instead of at home */
     val vpnOnRelay: Boolean? = null,
+    /** Quantum-safe SSH key exchange on this device; null is on */
+    val postQuantumSsh: Boolean? = null,
     /** Login on the home machine; null reuses the entry user */
     val homeUser: String? = null,
     /** Services closed on the relay */

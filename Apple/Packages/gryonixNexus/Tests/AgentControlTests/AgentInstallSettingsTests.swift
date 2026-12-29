@@ -22,6 +22,13 @@ final class AgentInstallSettingsTests: XCTestCase {
         XCTAssertEqual(map["xray_reality_sni"], "www.cloudflare.com")
     }
 
+    func testQuantumSafeVLESSIsSentAsAnExplicitChoice() {
+        XCTAssertEqual(AgentInstallSettings.map(from: ServiceSettings())["xray_reality_post_quantum"], "false")
+        var settings = ServiceSettings()
+        settings.xrayRealityPostQuantum = true
+        XCTAssertEqual(AgentInstallSettings.map(from: settings)["xray_reality_post_quantum"], "true")
+    }
+
     func testFlagsAndPortsAreSentInTheFormTheAgentParses() {
         var settings = ServiceSettings()
         settings.vaultwardenAllowSignups = false
@@ -31,6 +38,16 @@ final class AgentInstallSettingsTests: XCTestCase {
         XCTAssertEqual(map["vaultwarden_allow_signups"], "false")
         XCTAssertEqual(map["xray_reality_port"], "9443")
         XCTAssertEqual(map["forgejo_ssh_port"], "0")
+    }
+
+    func testAppSettingsTravelOnlyOnceTheyAreStored() {
+        XCTAssertNil(AgentInstallSettings.map(from: ServiceSettings())["nextcloud_upload_limit"])
+        var settings = ServiceSettings()
+        settings.appSettings["nextcloud_upload_limit"] = "4G"
+        settings.appSettings["unknown_key"] = "x"
+        let map = AgentInstallSettings.map(from: settings)
+        XCTAssertEqual(map["nextcloud_upload_limit"], "4G")
+        XCTAssertNil(map["unknown_key"])
     }
 
     func testAddingAProtocolKeepsTheOnesAlreadyInstalled() {

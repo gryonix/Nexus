@@ -7,7 +7,7 @@ import VPNTunnel
 struct ServerThisDeviceSection: View {
     let deployment: Deployment
     let protocolID: ServiceID
-    @ObservedObject private var tunnel = TunnelController.shared
+    private var tunnel = TunnelController.shared
 
     private var carried: Bool {
         ThisDeviceTunnelChoices.protocols(for: deployment).contains(protocolID)
@@ -21,7 +21,7 @@ struct ServerThisDeviceSection: View {
 
     private var runsHere: Bool {
         guard running, let ownProfile else { return false }
-        return tunnel.state.profileID == ownProfile.id
+        return tunnel.profileID == ownProfile.id
     }
 
     private var runsElsewhere: TunnelProfile? {

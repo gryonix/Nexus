@@ -4,7 +4,8 @@ public enum AgentInstallSettings {
     /// The whole deployment's knobs, ready to hand to `AgentInstallContext`
     public static func map(from settings: ServiceSettings) -> [String: String] {
         [mail(settings), passwords(settings), media(settings), ai(settings),
-         games(settings), git(settings), network(settings), vpn(settings), security(settings)]
+         games(settings), git(settings), network(settings), vpn(settings), security(settings),
+         settings.appSettingEntries]
             .reduce(into: [:]) { $0.merge($1) { _, new in new } }
     }
 
@@ -14,6 +15,7 @@ public enum AgentInstallSettings {
         out["mailu_path"] = settings.mailuPath
         out["mailu_subnet"] = settings.mailuSubnet
         out["docker_mailserver_path"] = settings.dockerMailserverPath
+        out["stalwart_path"] = settings.stalwartPath
         return out
     }
 
@@ -53,6 +55,9 @@ public enum AgentInstallSettings {
         out["shairport_options"] = settings.shairportOptions
         out["uxplay_name"] = settings.uxplayName
         out["speaker_name"] = settings.speakerName
+        out["spotify_output"] = settings.spotifyOutput
+        out["spotify_mixer"] = settings.spotifyMixer
+        out["power_options"] = settings.powerOptions
         out["odio_path"] = settings.odioPath
         out["odio_hostname"] = settings.odioHostname
         return out
@@ -144,6 +149,7 @@ public enum AgentInstallSettings {
         out["xray_reality_path"] = settings.xrayRealityPath
         out["xray_reality_port"] = String(settings.xrayRealityPort)
         out["xray_reality_sni"] = settings.xrayRealitySNI
+        out["xray_reality_post_quantum"] = settings.xrayRealityPostQuantum ? "true" : "false"
         out["openvpn_path"] = settings.openVPNPath
         out["openvpn_port"] = String(settings.openVPNPort)
         return out
@@ -157,7 +163,7 @@ public enum AgentInstallSettings {
 
     /// Every key [`map(from:)`] produces, as data
     public static let keys: Set<String> = [
-        "mailcow_path", "mailu_path", "mailu_subnet", "docker_mailserver_path",
+        "mailcow_path", "mailu_path", "mailu_subnet", "docker_mailserver_path", "stalwart_path",
         "vaultwarden_hostname", "vaultwarden_container", "vaultwarden_data_path",
         "vaultwarden_allow_signups",
         "psono_hostname", "psono_path", "passbolt_hostname", "passbolt_path",
@@ -166,7 +172,7 @@ public enum AgentInstallSettings {
         "jellyfin_hostname", "jellyfin_path", "jellyfin_media_path",
         "home_assistant_hostname", "home_assistant_path", "machine_at_home",
         "shairport_path", "shairport_mode", "shairport_name", "shairport_output",
-        "shairport_options", "uxplay_name", "speaker_name", "odio_path", "odio_hostname",
+        "shairport_options", "uxplay_name", "speaker_name", "spotify_output", "spotify_mixer", "power_options", "odio_path", "odio_hostname",
         "anythingllm_path", "anythingllm_hostname", "qdrant_path", "searxng_path", "openclaw_path", "openclaw_hostname",
         "minecraft_java_path", "minecraft_java_version", "minecraft_java_flavour",
         "minecraft_java_memory_mb", "minecraft_java_port", "minecraft_java_accepts_eula",
@@ -188,7 +194,7 @@ public enum AgentInstallSettings {
         "vpn_hostname", "vpn_client_access", "wireguard_vpn_port",
         "amnezia_wg_path", "amnezia_wg_port",
         "shadowsocks_path", "shadowsocks_port",
-        "xray_reality_path", "xray_reality_port", "xray_reality_sni",
+        "xray_reality_path", "xray_reality_port", "xray_reality_sni", "xray_reality_post_quantum",
         "openvpn_path", "openvpn_port",
         "crowdsec_enabled"
     ]

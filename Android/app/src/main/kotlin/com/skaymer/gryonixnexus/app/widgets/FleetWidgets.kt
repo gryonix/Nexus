@@ -7,6 +7,18 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
+import androidx.glance.layout.width
+import androidx.glance.layout.padding
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.Row
+import androidx.glance.layout.Box
+import androidx.glance.layout.Alignment
+import androidx.glance.background
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.LocalSize
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
@@ -30,8 +42,9 @@ abstract class SnapshotWidget : GlanceAppWidget() {
         val snapshot = FleetSnapshotStore(context).read()
         val widget = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrNull()
         val server = widget?.let { WidgetServerChoice(context).server(it) }
+        val look = WidgetLook.read(context)
         provideContent {
-            CompositionLocalProvider(LocalChosenServer provides server) {
+            CompositionLocalProvider(LocalChosenServer provides server, LocalWidgetLook provides look) {
                 GlanceTheme { Content(snapshot) }
             }
         }
@@ -66,6 +79,8 @@ abstract class SnapshotWidget : GlanceAppWidget() {
 }
 
 class FleetHealthWidget : SnapshotWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(ServerLoadWidget.SMALL, ServerLoadWidget.MEDIUM, ServerLoadWidget.LARGE))
+
     @Composable
     override fun Content(snapshot: FleetSnapshot?) {
         val context = LocalContext.current
@@ -78,11 +93,33 @@ class FleetHealthWidget : SnapshotWidget() {
             context.getString(R.string.widget_services_on, snapshot.totalServices, snapshot.serversWithServiceReadings.size),
             snapshot.unreachableServerCount.takeIf { it > 0 }?.let { context.getString(R.string.widget_unreachable, it) },
         ).joinToString(" · ")
-        StatusCard(
-            WidgetPresentation.fleet(snapshot), title,
-            if (attention == 0) context.getString(R.string.widget_all_well) else context.getString(R.string.widget_need_attention, attention),
-            detail, WidgetPresentation.age(context, snapshot.oldestReadingAt),
-        )
+        val headline = if (attention == 0) context.getString(R.string.widget_all_well) else context.getString(R.string.widget_need_attention, attention)
+        if (LocalSize.current.width < ServerLoadWidget.MEDIUM.width) {
+            return StatusCard(WidgetPresentation.fleet(snapshot), title, headline, detail, WidgetPresentation.age(context, snapshot.oldestReadingAt))
+        }
+        val rows = if (LocalSize.current.height >= ServerLoadWidget.LARGE.height) 8 else 3
+        WidgetFrame {
+            Column(GlanceModifier.fillMaxSize()) {
+                WidgetHeader(headline, WidgetPresentation.fleet(snapshot))
+                Spacer(GlanceModifier.height(8.dp))
+                snapshot.servers.take(rows).forEach { FleetRow(it) }
+                Spacer(GlanceModifier.defaultWeight())
+                WidgetText(detail, size = 11.sp, secondary = true)
+            }
+        }
+    }
+}
+
+/** One server: dot, name, CPU segments */
+@Composable
+private fun FleetRow(server: FleetSnapshot.Server) {
+    Row(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        WidgetText("●", size = 10.sp, color = WidgetPresentation.tint(WidgetPresentation.server(server)))
+        Spacer(GlanceModifier.width(6.dp))
+        Box(GlanceModifier.defaultWeight()) { WidgetText(server.name, size = 12.sp, weight = FontWeight.Medium) }
+        Box(GlanceModifier.width(70.dp)) { SegmentBar(server.freshMetrics?.cpuPercent, segments = 8) }
+        Spacer(GlanceModifier.width(6.dp))
+        WidgetText(WidgetPresentation.percent(server.freshMetrics?.cpuPercent), size = 11.sp)
     }
 }
 
@@ -143,27 +180,73 @@ class UpdatesWidget : SnapshotWidget() {
 }
 
 class ServerLoadWidget : SnapshotWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
+
     @Composable
     override fun Content(snapshot: FleetSnapshot?) {
         val context = LocalContext.current
         val server = chosen(snapshot) { it.metrics != null }
         val reading = server?.metrics
             ?: return UnavailableCard(context.getString(R.string.widget_load), snapshot != null, R.string.widget_open_dashboard_once)
+        val size = LocalSize.current
         WidgetFrame {
             Column(GlanceModifier.fillMaxSize()) {
-                WidgetText(server.name, size = 14.sp, weight = FontWeight.Bold)
-                WidgetText(listOfNotNull(reading.machineLabel.takeIf { it != server.name && it.isNotEmpty() },
-                    WidgetPresentation.age(context, reading.takenAt)).joinToString(" · "), size = 11.sp, secondary = true)
+                WidgetHeader(server.name, WidgetPresentation.server(server))
+                if (LocalWidgetLook.current.showsMachine && reading.machineLabel != server.name && reading.machineLabel.isNotEmpty()) {
+                    WidgetText(reading.machineLabel, size = 11.sp, secondary = true)
+                }
+                Spacer(GlanceModifier.height(8.dp))
+                MetricRow(context.getString(R.string.widget_cpu), reading.cpuPercent)
                 Spacer(GlanceModifier.height(6.dp))
-                LoadBar(context.getString(R.string.widget_cpu), reading.cpuPercent)
-                Spacer(GlanceModifier.height(4.dp))
-                LoadBar(context.getString(R.string.widget_memory), reading.memoryPercent)
-                Spacer(GlanceModifier.height(4.dp))
-                LoadBar(context.getString(R.string.widget_disk), reading.diskPercent)
-                if (server.failure != null) {
-                    WidgetText(context.getString(R.string.widget_last_failed), size = 11.sp, color = WidgetPresentation.ORANGE)
+                MetricRow(context.getString(R.string.widget_memory), reading.memoryPercent)
+                Spacer(GlanceModifier.height(6.dp))
+                MetricRow(context.getString(R.string.widget_disk), reading.diskPercent)
+                if (size.height >= LARGE.height) ServerTiles(server)
+                Spacer(GlanceModifier.defaultWeight())
+                if (LocalWidgetLook.current.showsUpdated) {
+                    WidgetPresentation.age(context, reading.takenAt)?.let { WidgetText(it, size = 11.sp, secondary = true) }
                 }
             }
+        }
+    }
+
+    companion object {
+        val SMALL = DpSize(140.dp, 140.dp)
+        val MEDIUM = DpSize(250.dp, 140.dp)
+        val LARGE = DpSize(250.dp, 280.dp)
+    }
+}
+
+/** Services, attacks, backups and updates of one server */
+@Composable
+private fun ServerTiles(server: FleetSnapshot.Server) {
+    val context = LocalContext.current
+    Spacer(GlanceModifier.height(10.dp))
+    Row(GlanceModifier.fillMaxWidth()) {
+        Tile(server.services?.let { "${it.total - it.needingAttention}/${it.total}" } ?: "—",
+            context.getString(R.string.widget_tile_services), Gap.END)
+        Tile(server.security?.alertsLast24h?.toString() ?: "—", context.getString(R.string.widget_tile_attacks), Gap.NONE)
+    }
+    Spacer(GlanceModifier.height(6.dp))
+    Row(GlanceModifier.fillMaxWidth()) {
+        Tile(server.backups?.let { WidgetPresentation.cadence(context, it) } ?: "—",
+            context.getString(R.string.widget_backups), Gap.END)
+        Tile(server.updates?.waiting?.toString() ?: "—", context.getString(R.string.widget_tile_updates), Gap.NONE)
+    }
+}
+
+private enum class Gap { END, NONE }
+
+@Composable
+private fun androidx.glance.layout.RowScope.Tile(value: String, caption: String, gap: Gap) {
+    Box(GlanceModifier.defaultWeight().padding(end = if (gap == Gap.END) 6.dp else 0.dp)) {
+        Column(
+            GlanceModifier.fillMaxWidth().cornerRadius(12.dp)
+                .background(if (LocalWidgetLook.current.isDark) Color(0x1FFFFFFF) else Color(0x80FFFFFF))
+                .padding(8.dp),
+        ) {
+            WidgetText(value, size = 16.sp, weight = FontWeight.Bold)
+            WidgetText(caption, size = 10.sp, secondary = true)
         }
     }
 }
@@ -227,3 +310,4 @@ class UpdatesReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget
 class ServerLoadReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ServerLoadWidget() }
 class VPNStatusReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = VPNStatusWidget() }
 class DevicesReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DevicesWidget() }
+class QuickActionsReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = QuickActionsWidget() }

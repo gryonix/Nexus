@@ -27,6 +27,24 @@ class MetricsPreferencesTests {
         )
     }
 
+    @Test
+    fun `swap joins a stored offer that has memory, once`() {
+        val store = InMemorySettingsStore()
+        store.setStringList(MetricsPreferences.Keys.METRICS, listOf(HistoryMetric.CPU.key, HistoryMetric.MEMORY.key))
+        val preferences = MetricsPreferences(store)
+        assertEquals(listOf(HistoryMetric.CPU, HistoryMetric.MEMORY, HistoryMetric.SWAP), preferences.metrics)
+
+        preferences.setMetric(HistoryMetric.SWAP, offered = false)
+        assertEquals(listOf(HistoryMetric.CPU, HistoryMetric.MEMORY), MetricsPreferences(store).metrics)
+    }
+
+    @Test
+    fun `swap stays away from a stored offer without memory`() {
+        val store = InMemorySettingsStore()
+        store.setStringList(MetricsPreferences.Keys.METRICS, listOf(HistoryMetric.CPU.key))
+        assertEquals(listOf(HistoryMetric.CPU), MetricsPreferences(store).metrics)
+    }
+
     /** The last one cannot be removed */
     @Test
     fun `the last standing choice stays`() {

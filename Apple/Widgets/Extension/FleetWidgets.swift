@@ -26,11 +26,19 @@ struct FleetHealthWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
             FleetHealthWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .gryonixWidget()
         }
         .configurationDisplayName("Fleet")
-        .description("How many services need attention, across every server.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Every server at a glance: what needs attention, and each one's load.")
+        .supportedFamilies(Self.families)
+    }
+
+    private static var families: [WidgetFamily] {
+        #if os(iOS)
+        [.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline]
+        #else
+        [.systemSmall, .systemMedium, .systemLarge]
+        #endif
     }
 
     struct Provider: TimelineProvider {
@@ -46,10 +54,13 @@ struct FleetHealthWidget: Widget {
         }
 
         func getTimeline(in context: Context, completion: @escaping (Timeline<FleetEntry>) -> Void) {
-            let store = FleetSnapshotStore().read()
-            completion(Timeline(entries: [FleetEntry(date: Date(), snapshot: store,
-                                                     available: store != nil)],
-                                policy: .rereadSoon))
+            Task {
+                await WidgetFeed().refresh()
+                let store = FleetSnapshotStore().read()
+                completion(Timeline(entries: [FleetEntry(date: Date(), snapshot: store,
+                                                         available: store != nil)],
+                                    policy: .rereadSoon))
+            }
         }
     }
 }
@@ -62,7 +73,7 @@ struct SecurityWidget: Widget {
                                intent: ServerSelectionConfiguration.self,
                                provider: Provider()) { entry in
             SecurityWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .gryonixWidget()
         }
         .configurationDisplayName("Security")
         .description("Attacks blocked on one server, as the app last read them.")
@@ -84,8 +95,9 @@ struct SecurityWidget: Widget {
 
         func timeline(for configuration: ServerSelectionConfiguration,
                       in context: Context) async -> Timeline<ServerSectionEntry> {
-            Timeline(entries: [FleetTimeline.chosen(configuration) { $0.security != nil }],
-                     policy: .rereadSoon)
+            await WidgetFeed().refresh()
+            return Timeline(entries: [FleetTimeline.chosen(configuration) { $0.security != nil }],
+                            policy: .rereadSoon)
         }
     }
 }
@@ -98,7 +110,7 @@ struct BackupsWidget: Widget {
                                intent: ServerSelectionConfiguration.self,
                                provider: Provider()) { entry in
             BackupsWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .gryonixWidget()
         }
         .configurationDisplayName("Backups")
         .description("Whether unattended backups are armed, and over how much.")
@@ -120,8 +132,9 @@ struct BackupsWidget: Widget {
 
         func timeline(for configuration: ServerSelectionConfiguration,
                       in context: Context) async -> Timeline<ServerSectionEntry> {
-            Timeline(entries: [FleetTimeline.chosen(configuration) { $0.backups != nil }],
-                     policy: .rereadSoon)
+            await WidgetFeed().refresh()
+            return Timeline(entries: [FleetTimeline.chosen(configuration) { $0.backups != nil }],
+                            policy: .rereadSoon)
         }
     }
 }
@@ -134,7 +147,7 @@ struct UpdatesWidget: Widget {
                                intent: ServerSelectionConfiguration.self,
                                provider: Provider()) { entry in
             UpdatesWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .gryonixWidget()
         }
         .configurationDisplayName("Updates")
         .description("How many services on one server have something to pull.")
@@ -156,8 +169,24 @@ struct UpdatesWidget: Widget {
 
         func timeline(for configuration: ServerSelectionConfiguration,
                       in context: Context) async -> Timeline<ServerSectionEntry> {
-            Timeline(entries: [FleetTimeline.chosen(configuration) { $0.updates != nil }],
-                     policy: .rereadSoon)
+            await WidgetFeed().refresh()
+            return Timeline(entries: [FleetTimeline.chosen(configuration) { $0.updates != nil }],
+                            policy: .rereadSoon)
         }
+    }
+}
+
+/// Buttons into the app's sections
+struct QuickActionsWidget: Widget {
+    static let kind = "gryonixNexus.QuickActions"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Self.kind, provider: FleetHealthWidget.Provider()) { entry in
+            QuickActionsWidgetView(entry: entry)
+                .gryonixWidget()
+        }
+        .configurationDisplayName("Quick actions")
+        .description("Open servers, metrics, the VPN or the configurator in one tap.")
+        .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

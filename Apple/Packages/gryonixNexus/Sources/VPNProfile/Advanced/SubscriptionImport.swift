@@ -61,6 +61,9 @@ public enum SubscriptionImport {
         var fields = transportFields(parts.query, security: security, network: network)
         fields["uuid"] = parts.userInfo
         if security != "none", let flow = parts.query["flow"] { fields["flow"] = flow }
+        let encryption = parts.query["encryption"] ?? "none"
+        guard ProxyLinkConfig.carriedEncryption(encryption) else { return skip(parts, link, "encryption") }
+        if encryption.hasPrefix("mlkem768x25519plus.") { fields["encryption"] = encryption }
         return .success(AdvancedServer(kind: .vless, name: parts.fragment, host: parts.host,
                                        port: port, fields: fields))
     }

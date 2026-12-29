@@ -44,7 +44,7 @@ struct ProxySettingsView: View {
             }
         }
         #if os(macOS)
-        .formStyle(.grouped)
+        .groupedForm()
         .formRowButtons()
         #endif
         .bottomBarClearance()
@@ -59,7 +59,7 @@ struct ProxySettingsView: View {
             }
             #endif
         }
-        .sheet(item: $editing) { proxy in
+        .paneSheet(item: $editing) { proxy in
             ProxyEditorView(proxy: proxy) { saved, password in
                 var list = ProxyStore.all()
                 if let index = list.firstIndex(where: { $0.id == saved.id }) {
@@ -82,7 +82,7 @@ struct ProxyEditorView: View {
 
     @State private var draft: ProxyProfile
     @State private var password = ""
-    @Environment(\.dismiss) private var dismiss
+    @PaneDismiss private var dismiss
 
     init(proxy: ProxyProfile, onSave: @escaping (ProxyProfile, String?) -> Void) {
         self.proxy = proxy
@@ -91,7 +91,7 @@ struct ProxyEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PaneStack {
             Form {
                 Section {
                     field("Name", prompt: "Office", text: $draft.name)
@@ -119,13 +119,11 @@ struct ProxyEditorView: View {
                     field("User", prompt: "optional", text: $draft.username)
                     SecureTechnicalField(title: "Password", text: $password)
                 } header: {
-                    Text("Sign-in")
-                } footer: {
-                    Text("Left empty, the proxy is used without a sign-in. The password is kept in this device's keychain, never in the server list.")
+                    InfoSectionHeader("Sign-in", note: "Left empty, the proxy is used without a sign-in. The password is kept in this device's keychain, never in the server list.")
                 }
             }
             #if os(macOS)
-            .formStyle(.grouped)
+            .groupedForm()
             .formRowButtons()
             .frame(minWidth: 420, minHeight: 320)
             #endif

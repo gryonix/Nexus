@@ -92,6 +92,8 @@ enum WidgetSnapshotReader {
 }
 
 extension TimelineReloadPolicy {
-    /// Reads the shared snapshot again within a quarter hour
-    static var rereadSoon: TimelineReloadPolicy { .after(Date().addingTimeInterval(15 * 60)) }
+    /// Reads the shared snapshot again at the chosen interval
+    static var rereadSoon: TimelineReloadPolicy {
+        .after(Date().addingTimeInterval(TimeInterval(WidgetStyleStore().read().rereadMinutes * 60)))
+    }
 }

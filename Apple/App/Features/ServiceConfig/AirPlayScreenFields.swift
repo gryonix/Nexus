@@ -6,9 +6,5 @@ struct AirPlayScreenFields: View {
 
     var body: some View {
         TechnicalField(title: "Screen name", prompt: "gryonix TV", text: $name, spokenName: true)
-        Label("DRM-protected video (Netflix and similar) cannot be shown — that is an Apple restriction.",
-              systemImage: "info.circle")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 }

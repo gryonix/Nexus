@@ -4,6 +4,7 @@ import com.skaymer.gryonixnexus.catalog.ArchiveBackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupPlan
 import com.skaymer.gryonixnexus.catalog.BackupSpec
 import com.skaymer.gryonixnexus.catalog.BackupWrapperSpec
+import com.skaymer.gryonixnexus.catalog.CompanionApp
 import com.skaymer.gryonixnexus.catalog.ComposeFile
 import com.skaymer.gryonixnexus.catalog.FirewallPort
 import com.skaymer.gryonixnexus.catalog.L10nServices
@@ -28,6 +29,7 @@ import com.skaymer.gryonixnexus.catalog.embedding
 class VPNPanelService : ManagedService {
     override val id = ServiceID.VPN_PANEL
     override val displayName = "VPN Panel"
+    override val adminPath: String? = "/"
     override val systemImage = "shield.checkerboard"
     override val category = ServiceCategory.IMPLICIT
     /** The VPN protocols brought it — see `ManagedService.displayCategory` */

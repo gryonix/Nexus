@@ -24,6 +24,14 @@ object MailboxRouting {
         if (!hasEngine) return ServiceControlRoute.SSH
         return ServiceControlRouting.route(usesAgent, agentTransportAvailable)
     }
+
+    /** The engine whose mailboxes the app manages */
+    fun engine(services: Set<ServiceID>, usesAgent: Boolean): ServiceID? {
+        if (usesAgent && ServiceID.STALWART in services) return ServiceID.STALWART
+        if (ServiceID.DOCKER_MAILSERVER in services) return ServiceID.DOCKER_MAILSERVER
+        if (!usesAgent) return null
+        return listOf(ServiceID.MAILCOW, ServiceID.MAILU, ServiceID.STALWART).firstOrNull { it in services }
+    }
 }
 
 /** Mailbox management for the docker-mailserver engine */

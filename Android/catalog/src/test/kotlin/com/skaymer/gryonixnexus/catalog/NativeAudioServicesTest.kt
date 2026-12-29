@@ -135,6 +135,39 @@ class NativeAudioServicesTest {
         assertEquals(PackagedAudioService.SNAPSERVER.setupSteps(context()).single().lines().size, 7)
     }
 
+    private fun spotify(settings: ServiceSettings) = PackagedAudioService.RASPOTIFY.setupSteps(context(settings)).single()
+
+    @Test
+    fun spotifyPlaysThroughTheChosenCardWithItsHardwareVolume() {
+        val text = spotify(ServiceSettings(spotifyOutput = "hw:CARD=T8,DEV=0", spotifyMixer = "PCM"))
+        for (line in listOf(
+            "sed -i '/^LIBRESPOT_DEVICE=/d' /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_DEVICE=\"plughw:CARD=T8,DEV=0\"' >> /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_MIXER=\"alsa\"' >> /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_ALSA_MIXER_DEVICE=\"hw:CARD=T8\"' >> /etc/raspotify/conf\n",
+            "echo 'LIBRESPOT_ALSA_MIXER_CONTROL=\"PCM\"' >> /etc/raspotify/conf\n",
+        )) assertTrue(text.contains(line), line)
+    }
+
+    @Test
+    fun spotifyWithoutAControlScalesTheVolumeInSoftware() {
+        val text = spotify(ServiceSettings(spotifyOutput = "hw:1,0"))
+        assertTrue(text.contains("LIBRESPOT_DEVICE=\"plughw:1,0\""), text)
+        assertTrue(text.contains("LIBRESPOT_MIXER=\"softvol\""), text)
+        assertFalse(text.contains("echo 'LIBRESPOT_ALSA"))
+        val hdmi = spotify(ServiceSettings(spotifyOutput = "hw:CARD=vc4hdmi0,DEV=0", spotifyMixer = "PCM"))
+        assertTrue(hdmi.contains("LIBRESPOT_DEVICE=\"hdmi:CARD=vc4hdmi0,DEV=0\"") && hdmi.contains("softvol"), hdmi)
+        assertTrue(spotify(ServiceSettings(spotifyOutput = "hw:2,0", spotifyMixer = "PCM")).contains("LIBRESPOT_ALSA_MIXER_DEVICE=\"hw:2\""))
+    }
+
+    @Test
+    fun spotifyDefaultOutputClearsTheKeysAndUnsetLeavesThem() {
+        val cleared = spotify(ServiceSettings(spotifyOutput = "default"))
+        assertTrue(cleared.contains("sed -i '/^LIBRESPOT_DEVICE=/d'"))
+        assertFalse(cleared.contains("echo 'LIBRESPOT_DEVICE"))
+        assertFalse(spotify(ServiceSettings(spotifyMixer = "PCM")).contains("LIBRESPOT_MIXER"))
+    }
+
     @Test
     fun theMusicLibraryAnswersOnItsOwnPortAndRemovalKeepsSharedUnits() {
         val text = PackagedAudioService.MYMPD.setupSteps(context()).single()

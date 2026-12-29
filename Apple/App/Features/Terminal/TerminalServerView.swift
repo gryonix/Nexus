@@ -18,7 +18,7 @@ struct TerminalServerView: View {
     }
 
     var body: some View {
-        List {
+        GroupedList {
             TerminalLoginsContent(deployment: deployment, model: model)
         }
         .bottomBarClearance()
@@ -57,7 +57,7 @@ struct TerminalLoginsContent: View {
 
         if showsAccountCreation {
             Section {
-                NavigationLink {
+                PaneLink {
                     CreateShellUserSheet(deployment: deployment)
                 } label: {
                     Label("Create an account on the server", systemImage: "person.badge.plus")
@@ -71,15 +71,15 @@ struct TerminalLoginsContent: View {
         Button { adding = true } label: {
             Label("Add a login", systemImage: "plus")
         }
-        .navigationDestination(item: $opening) { profile in
+        .paneDestination(item: $opening) { profile in
             TerminalScreen(deployment: deployment, profile: profile)
         }
-        .sheet(isPresented: $adding) {
+        .paneSheet(isPresented: $adding) {
             TerminalLoginSheet(deployment: deployment) { profile in
                 model.add(profile)
             }
         }
-        .sheet(item: $editing) { profile in
+        .paneSheet(item: $editing) { profile in
             TerminalLoginSheet(deployment: deployment, editing: profile) { updated in
                 model.update(updated)
             }

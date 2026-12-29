@@ -100,6 +100,7 @@ final class CloudSyncRun {
         changedServers = true
     }
 
+    #if !STORE_EDITION
     // MARK: - Imported tunnels
 
     func tunnels(_ controller: TunnelController) async {
@@ -133,6 +134,8 @@ final class CloudSyncRun {
         case .nothing: break
         }
     }
+
+    #endif
 
     // MARK: - Shared steps
 

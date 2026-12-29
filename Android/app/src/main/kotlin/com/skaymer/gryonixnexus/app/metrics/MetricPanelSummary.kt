@@ -24,6 +24,7 @@ object MetricPanelSummary {
             HistoryMetric.DISK_IO -> pair(words(R.string.metrics_disk_read), total("read"), words(R.string.metrics_disk_write), total("write"))
             HistoryMetric.CPU -> plain(values("cpu"), words) { "${it.roundToInt()} %" }
             HistoryMetric.MEMORY -> plain(values("mem"), words) { "${it.roundToInt()} %" }
+            HistoryMetric.SWAP -> plain(values("swap"), words) { "${it.roundToInt()} %" }
             HistoryMetric.DISK -> plain(values("disk"), words) { "${it.roundToInt()} %" }
             HistoryMetric.LOAD -> plain(values("load"), words) { String.format(java.util.Locale.ROOT, "%.2f", it) }
             HistoryMetric.TEMPERATURE -> plain(values("temp"), words) { MetricsFormat.temperature(it) }

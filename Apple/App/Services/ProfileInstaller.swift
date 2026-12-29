@@ -1,5 +1,5 @@
 import Foundation
-import VPNProfile
+import ProfileHandoff
 #if os(iOS) || os(tvOS)
 import UIKit
 #else
@@ -51,9 +51,15 @@ enum ProfileInstaller {
             await server.stop()
             throw InstallError.couldNotOpen
         }
+        let grace = BackgroundGrace { Task { await server.stop() } }
         guard await UIApplication.shared.open(url) else {
             await server.stop()
+            grace.end()
             throw InstallError.couldNotOpen
+        }
+        Task {
+            await server.waitUntilServed()
+            grace.end()
         }
         return .openSettings
         #endif
