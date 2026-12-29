@@ -13,7 +13,7 @@ public enum AgentBootstrapSections {
     public static let unpackRoot = "/opt/gryonixnexus-agent-src"
 
     /// The agent version the SOURCES IN THIS APP build to
-    public static let bundledVersion = "26.11.16"
+    public static let bundledVersion = "26.12.29"
 
     public static func wrapper(user: String) -> String {
         #"""
